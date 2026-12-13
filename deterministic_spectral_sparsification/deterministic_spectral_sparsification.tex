@@ -1,0 +1,721 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor,enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black,pdfusetitle]{hyperref}
+\setlist[enumerate]{itemsep=2pt,topsep=4pt}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\tr}{\operatorname{Tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\off}{\operatorname{offdiag}}
+\newcommand{\sgn}{\sigma}
+\newcommand{\bb}{\mathsf b}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+\title{Deterministic Spectral Sparsification in Almost-Linear Time}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+For any prescribed $g(n)\to\infty$ we give a deterministic almost-linear-time
+algorithm for spectral sparsification with $O(n g(n))$ edges at fixed accuracy.
+One may take $g(n)=\log^* n$. The proof uses a common choice of signs for
+three matrices. A signed adjacency bound controls vectors of high graph
+energy. On vectors of low energy we use two more accurate estimates after
+averaging by a random walk of a single length. We obtain all three
+estimates by reducing matrix powers to scalar polynomials in the signs.
+A spanning forest lets us treat all weight scales in one unweighted graph.
+\end{abstract}
+
+\section{The result}
+
+For an edge $e=uv$ let $b_e=e_u-e_v$, where $e_u$ is the $u$th coordinate
+vector. Write $L_G=\sum_e w_e b_e b_e^\top$ for the Laplacian of $G$.
+We count the edges of a reweighted subgraph by its positive weights.
+
+\begin{theorem}\label{thm:main}
+Fix $0<\eps\le 1/2$ and any positive integer-valued $g(n)\to\infty$
+evaluable in $n^{o(1)}$ time. Given an undirected weighted multigraph $G$
+with $n$ vertices and $m\le n^{O(1)}$ edges, a deterministic algorithm
+constructs a reweighted subgraph $H$ satisfying
+\[
+ (1-\eps)L_G\preceq L_H\preceq(1+\eps)L_G,\qquad
+ |E(H)|\le\min\{m,O_{\eps,g}(n g(n))\}.
+\]
+The time is $(m+n)^{1+o(1)}$, where the rate in the exponent may depend
+on $g$. We assume positive weights with polylogarithmic-bit dyadic
+descriptions after a common scaling.
+\end{theorem}
+
+The rate at which $g$ diverges can be chosen arbitrarily slowly.
+Choosing $g=1$ is still out of reach of the argument. In the other
+direction we can fix a small loss in the running-time exponent.
+
+\begin{corollary}\label{cor:linear}
+For every fixed $\alpha>0$ the same proof gives $O_{\eps,\alpha}(n)$
+edges in time $(m+n)^{1+o(1)}+O_{\eps,\alpha}(n^{1+\alpha})$.
+In particular, if $m\ge n^{1+\theta}$ for fixed $\theta>0$, linear
+support suffices in almost-linear time.
+\end{corollary}
+
+For context, Batson, Spielman and Srivastava~\cite{BSS} showed how
+to obtain linear support at fixed accuracy in polynomial time.
+The deterministic construction of Li and Vaughn~\cite{LV} gives
+$O_\eps(n\log^{24+o(1)} n)$ edges in $m^{1+o(1)}+n^{2+o(1)}$ time
+for polynomial weight spread. Here we focus on the time needed when
+the input itself can have very few edges per vertex.
+
+\paragraph{Why a partial signing suffices.}
+Suppose we can assign $z_e\in\{-1,0,1\}$ to the edges so that a
+constant fraction have nonzero signs and for every $x$,
+\[
+ \left|\sum_e z_e w_e (b_e^\top x)^2\right|
+                \le \delta\, x^\top L_G x .
+\]
+Replacing $w_e$ by $(1+z_e)w_e$ then costs relative error at most
+$\delta$. By reversing all signs if necessary we delete a constant
+fraction of the edges. The densities $m/n$ decrease geometrically.
+Consequently an error of order $1/\log^2(m/n)$ per round has a tail
+tending to zero as the stopping density tends to infinity. This
+weak requirement is the reason fixed accuracy admits a shorter proof.
+
+\paragraph{What the algorithm has to do.}
+First we reduce the weighted round to one unweighted signing.
+In the unweighted graph split high degrees, solve small dense pieces
+separately, and cut an Euler tour into short trails. Alternating signs
+along each trail keeps the signed degrees small. Each trail still has
+a free choice of its first sign. We choose these signs together.
+
+The difficulty is that a small signed adjacency norm only controls
+an absolute error. To get relative error on low-energy vectors, we
+also test a signed Laplacian and its centered square between two
+copies of a long walk. The length is chosen so that even from a
+fixed starting point very few walks can visit a prescribed small
+collection of trails at the middle. This makes much stronger estimates
+possible for the two averaged tests. The last section explains how
+to choose signs by repeatedly squaring inside small groups. All choices
+are deterministic.
+
+All parameter logarithms are base two. Use the common ambient bound
+$N=(16n)^{10}$ after merging parallel edges, and put
+$L=\lceil\log N\rceil$. Norms are Euclidean and induced operator norms.
+We discard loops and keep one original representative for each merged edge.
+
+\section{From one unweighted signing to the theorem}\label{sec:weighted}
+
+We first state the unweighted operation. We prove it in the remaining
+sections. Its asymptotics are uniform as the density and the ambient
+size tend to infinity together, with no condition on their relative rates.
+
+\begin{lemma}\label{lem:unweighted}
+On a simple unweighted graph $J$ with $M$ edges and $v$ nonisolated
+vertices, let $D=M/v\to\infty$. In $(M+v)N^{o(1)}$ time we can sign at
+least $M/4$ edges, leaving the other signs zero, with
+\[
+ \left|\sum_{e\in E(J)}z_e(b_e^\top x)^2\right|
+       \le O(\log^{-2}D)\,x^\top L_Jx\qquad\text{for every }x.
+\]
+Here $M,v\le n^2$ up to an absolute constant.
+\end{lemma}
+
+\paragraph{A single weighted round.}
+Write $m$ for the current number of edges and take
+$d=2^{\lfloor\log(m/n)\rfloor}$, $r=(\log d)^2$. We will use the
+round only when $d$ is sufficiently large. Split each dyadic weight
+interval $[2^i,2^{i+1})$ into $r$ equal subintervals. For each edge
+let $a_e$ be the left endpoint of its subinterval. Then
+\[
+                a_e\le w_e\le(1+1/r)a_e .
+\]
+These representatives are used only to find the signs. We will
+delete or double the actual weights. If we made a separate copy of
+every vertex in every interval, even the number of vertices could
+exceed our target. We use the heavy edges of a forest to avoid this.
+
+Build a maximum spanning forest by processing edges in decreasing
+weight order. Fix one subinterval of $[2^i,2^{i+1})$. Start with
+the forest edges of weight at least $2^i$. These connect the two
+ends of each edge in this subinterval. Delete forest edges lighter
+than $d^2 2^i$. Over all subintervals there are at most $2nr\log d$
+such deletions, since a forest edge lies in $[2^i,d^2 2^i)$ for
+at most $2\log d$ values of $i$.
+
+Tour each remaining tree in depth-first order, using every edge twice.
+Give a traversal of $f$ length
+\[
+ \lambda_{if}=2^{-\lfloor(\lfloor\log w_f\rfloor-i-2\log d)/2\rfloor}.
+\]
+This is at most one. We have $\lambda_{if}^2 w_f\ge d^2 2^i$ and
+$\sum_i\lambda_{if}\le4$ over the scales where $f$ remains, by the
+geometric series. Cut a tour just when taking the next step would
+make the length exceed one, discarding the separating step. Each
+cut consumes more than one unit of length including that step.
+Thus there are $O(nr)$ cuts in total.
+
+List a vertex's incidences from the chosen subinterval at its first
+visit. Within each tour piece, split this list in order into groups
+of $d$ incidences and possibly a shorter last group. This creates
+at most $2m/d$ further cuts over all lists. Make one vertex per group,
+keeping subintervals disjoint. Each original edge gives one unweighted
+edge between its two groups. In an initial tree with no deletions or
+cuts, every such edge is a loop. With $k\ge1$ deletions and cuts
+the tree yields at most $k+1\le2k$ groups. The resulting multigraph
+therefore has only $O(nr\log d)$ vertices incident to nonloops.
+
+\paragraph{Transferring the signs.}
+Fix $x$, put $E=x^\top L_Gx$ and $y_e=\sqrt{a_e}\,b_e^\top x$.
+Give each group the value $\sqrt{a_e}\,x_u$ at its first listed
+incidence, whose original vertex is $u$. This is well-defined since
+the group uses one subinterval. Write $\bar y_e$ for the resulting
+difference on the new edge, oriented as before.
+For an incidence at $v$ in the group of $u$, Cauchy--Schwarz on
+the intervening tour segment gives
+\[
+ a_e(x_v-x_u)^2
+ \le\sum_{f\text{ on segment}}\frac{a_e}{\lambda_{if}}(b_f^\top x)^2
+ \le\frac{2}{d^2}\sum_{f\text{ on segment}}
+                  \lambda_{if} w_f(b_f^\top x)^2 .
+\]
+Different groups in a tour use disjoint segments, each group has at
+most $d$ incidences, and each forest edge is traversed twice. Summing
+over all subintervals and using the bound on $\sum_i\lambda_{if}$
+gives $\norm{y-\bar y}^2=O(rE/d)$, accounting for both endpoints
+with $(a-b)^2\le2a^2+2b^2$. Also $\norm y^2\le E$.
+
+Sign all loops freely and pair parallel edges with opposite signs.
+Leave the remaining signs zero if this handles at least $m/2$ edges.
+Otherwise apply Lemma~\ref{lem:unweighted}
+to the remaining simple graph after dropping isolated vertices. Its density is at least
+$\Omega(d/(r\log d))$, so its logarithmic density is $\Omega(\log d)$.
+In either case at least $m/8$ edges are signed. For $Z=\diag(z_e)$,
+loops and pairs contribute zero on $\bar y$, so
+\[
+ \left|\sum_e z_e w_e(b_e^\top x)^2\right|
+ \le E/r+|\bar y^\top Z\bar y|+\norm{y-\bar y}\norm{y+\bar y}
+ \le O\left(r^{-1}+\log^{-2}d+\sqrt{r/d}\right)E
+ =O(\log^{-2}d)E .
+\]
+This proves the desired bound with a single call to the unweighted
+procedure.
+
+\paragraph{Stopping and work.}
+Reverse the signs if necessary to delete at least $m/16$ edges.
+Repeat until $m\le n g(n)$. The sum of relative errors is
+$O(\sum_{j\ge\lfloor\log g(n)\rfloor} j^{-2})=o(1)$, since only
+constantly many rounds have a given value of $\log d$.
+Once this is at most $\eps/2$, multiplying the approximation factors
+gives the required error. On a finite initial range one can return
+the input and increase the implicit constant in the edge bound.
+
+There are $O(\log n)$ rounds. Surviving weights at most double each
+round, so their bit lengths and the number of subintervals remain
+polylogarithmic. Traversing the forest anew per occupied subinterval
+is affordable. The unweighted calls all have density tending to
+infinity, so the total work is $(n+m)^{1+o(1)}$.
+
+\paragraph{Proof of Corollary~\ref{cor:linear}.}
+Run with a free stopping density
+$R$ in place of $g(n)$. As $R,n\to\infty$ jointly the error tends
+to zero and the work is $(m+n)^{1+o(1)}$. Thus for any fixed
+$\alpha>0$ a sufficiently large constant $R$ gives error at most
+$\eps$ in $O_{\eps,\alpha}((m+n)^{1+\alpha})$ time. Otherwise there
+would be counterexamples with both $R$ and $n$ tending to infinity.
+First applying the theorem with $g(n)=\lceil\log(2n)\rceil$ and
+then this constant-density version with exponent $1+\alpha/2$,
+both at accuracy $\eps/4$, gives the stated additive time bound.
+
+\section{The unweighted algorithm}\label{sec:unweighted}
+
+We prove Lemma~\ref{lem:unweighted}, choosing the degree parameter $d$ afresh. Let $M,v,D$ be as in the lemma,
+and put
+\[
+ \ell=\left\lfloor\min\{\log(D/2),L^{1/4}\}\right\rfloor,\qquad
+ d=2^\ell,\qquad p=2^{\lfloor\sqrt\ell\rfloor},\qquad
+ h=\lceil\sqrt L\rceil .
+\]
+Here $d$ is the degree bound, $p$ sets the trail length and $h$ is the
+averaging length. Capping $\ell$ keeps $d^{O(h)}=N^{o(1)}$. We will
+obtain relative error $O(1/p)$. This suffices even when the cap applies,
+since $\ell=\Omega((\log D)^{1/4})$ and hence $1/p=O(\log^{-2}D)$.
+
+\paragraph{Preparing the graph.}
+Use the deterministic expander decomposition of Chuzhoy
+\cite[Theorem 2.10]{Chu} on $J$ with crossing fraction $1/4$.
+This takes almost-linear time and the induced clusters have conductance
+at least $L^{-10}$ for sufficiently large $N$.
+Omit crossing edges and edges touching a vertex of cluster degree
+below $d/8$. We have omitted at most $M/4+vd/8\le5M/16$ edges.
+Give omitted edges sign zero. At each vertex split the remaining
+incidences into packets of $d$, with possibly a shorter last packet.
+Create a copy of the vertex for each packet. There are at most
+$v+2M/d\le3M/d$ copies and the graph is still simple.
+
+For a test vector $x$ on $J$ subtract its degree-weighted mean $\bar x_C$
+in each cluster $C$, then copy the centered coordinates to the packets
+to obtain $y$. All retained differences are unchanged. By the normalized
+Cheeger inequality,
+\begin{equation}\label{eq:copy}
+ d\norm y^2\le9\sum_C\sum_{u\in C}\deg_C(u)(x_u-\bar x_C)^2
+              \le18L^{20}x^\top L_J x ,
+\end{equation}
+since $d\lceil\deg_C(u)/d\rceil\le9\deg_C(u)$ at any copied vertex.
+
+\paragraph{Ensuring that walks spread out.}
+Visit each copy once. In its current radius-$h$ ball repeatedly remove
+vertices of degree below $b=\lceil d^{3/4}\rceil$ within the ball.
+If any edges survive this local computation, save them as one piece and
+delete just these edges from the working graph. Balls can only shrink.
+A subgraph of minimum degree at least $b$ in a final ball would have
+survived when its center was visited, so its edges would have been deleted.
+Each ball has at most $(d+1)^{h+1}=N^{o(1)}$ vertices. We can afford a
+polynomial-time algorithm on each piece. Use Lemma~\ref{lem:piece}
+below to sign at least half its edges with relative error $O(1/\sqrt b)$.
+
+Finally peel vertices of remaining degree below $cd$, $c=2^{-10}$,
+omitting at most $3cM$ further edges. Write $F$ for the remaining
+graph, with $s$ vertices and degrees in $[cd,d]$. We will sign all
+its edges, giving more than $M/4$ signed edges overall. We may skip
+this step if $F$ is empty. Let $A_F,D_F$ be the adjacency and degree
+matrices of $F$. On any radius-$h$ ball $I$ of $F$ we have
+\begin{equation}\label{eq:ball}
+                     \norm{A_F[I,I]/d}\le2\sqrt{b/d}\le d^{-1/10}.
+\end{equation}
+Indeed, orient edges according to a peeling order in the ball.
+The directed part has maximum row sum at most $b$ and maximum
+column sum at most $d$, so its norm is at most $\sqrt{bd}$.
+Add its transpose.
+
+\paragraph{Keeping the diagonal small.}
+We will control the signed adjacency by a matrix norm estimate.
+A signed degree is a whole row sum, so it could be much larger.
+To handle the degrees we partition the edges into trails of length
+at most $3p$ such that each vertex occurs as an endpoint only
+$O(d/p+1)$ times.
+
+Within each component pair odd vertices by artificial edges and open
+an Euler tour at one vertex. Divide the internal positions of the tour
+into successive blocks of $p$ positions, ignoring the last incomplete
+block. We want one cut per full block. Label each candidate position
+by its vertex. Pair the candidates within each block, and view each
+pair as an auxiliary edge between the two labels. Orient the auxiliary
+multigraph with in- and outdegrees differing by at most one using Euler
+tours after pairing odd vertices. Keep the head of each pair.
+A label with $q$ occurrences retains at most $(q+1)/2$.
+After $\log p$ repetitions exactly one candidate remains per full block
+and each vertex receives $O(d/p+1)$ cuts. Cut at these positions and
+remove the artificial edges. This adds at most one endpoint per odd
+vertex. Opening the tour added at most two at one vertex.
+Two consecutive full blocks put successive cuts at distance at most
+$2p$, and the short final block fits in the $3p$ bound.
+The total time is $O((s+|E(F)|)\log p)$.
+
+Alternate fixed signs $\xi_e$ on each trail $j$ and give the trail one
+free sign $\sigma_j$. With $z_e=\xi_e\sigma_j$, set
+\[
+ S_j=\frac1d\sum_{e\in j}\xi_e b_e b_e^\top,\qquad
+ S=\sum_j\sigma_j S_j,\qquad
+ \Delta=\sum_j S_j^2 .
+\]
+At each internal visit the incident signs cancel, so the diagonal of
+$S$ has norm $O(1/p)$. Also
+\begin{equation}\label{eq:mean}
+ \Delta\preceq 6p L_F/d^2
+\end{equation}
+because $\norm{S_jx}^2\le (3p/d^2)\sum_{e\in j}2(b_e^\top x)^2$.
+For independent uniform trail signs $\Delta$ would be $\E S^2$.
+
+\paragraph{Three simultaneous estimates.}
+Write $A_z$ for the signed adjacency of $F$, $P=D_F^{-1}A_F$ and
+$U=P^h$. In Section~\ref{sec:tests} we show how to choose the trail
+signs in $(s+|E(F)|)N^{o(1)}$ time satisfying
+\begin{equation}\label{eq:tests}
+ \norm{A_z/d}\le1/p,\qquad
+ \norm{U^\top S U}\le 2^{-60h},\qquad
+ \norm{U^\top(S^2-\Delta)U}\le 2^{-60h}.
+\end{equation}
+The first estimate and the diagonal bound give $\norm S=O(1/p)$.
+The other two can afford much smaller right hand sides because of
+the two averaging walks. Subtracting $\Delta$ preserves the part of
+the square that depends on the choice of signs.
+
+\paragraph{Why one averaging length suffices.}
+For any $x$ on $F$ put $E=x^\top L_Fx/d+L^{-40}\norm x^2$.
+Split $x=u+v$ into the eigenspaces of $P$ of eigenvalues at most
+$1/2$ and greater than $1/2$, respectively. These spaces are orthogonal
+in the $D_F$ inner product since $D_F P=A_F$ is symmetric.
+Using $L_F=D_F(I-P)$ and $cdI\preceq D_F\preceq dI$ gives
+\[
+ \norm u^2\le2E/c,\qquad v^\top L_Fv/d\le E,\qquad
+ v=Uz,\quad \norm z^2\le 4^h\norm x^2/c .
+\]
+For the last estimate invert $P^h$ only on the second space. This
+costs at most $2^h$ in the $D_F$ norm. The split is used only in the proof.
+
+It follows from \eqref{eq:tests} that $|v^\top S v|$ and
+$|v^\top(S^2-\Delta)v|$ are at most
+$2^{-58h}L^{40}E/c\le d^{-4}E$.
+By \eqref{eq:mean}, $\norm{Sv}^2\le(6p/d+d^{-4})E$.
+This also controls the mixed term, giving
+\[
+ |x^\top Sx|\le\norm S\norm u^2+2\norm u\norm{Sv}+|v^\top S v|
+       \le O(1/p+\sqrt{p/d}+d^{-4})E=O(E/p).
+\]
+Apply this to the restriction of $y$ from \eqref{eq:copy} and
+multiply by $d$. The extra $dL^{-40}\norm y^2$ costs at most
+$18L^{-20}$ times the original energy. The $F$ energy and the
+separate piece energies sum to at most the original energy by edge
+disjointness. Since $1/\sqrt b=O(1/p)$, this proves
+Lemma~\ref{lem:unweighted} subject to \eqref{eq:tests}.
+
+\begin{lemma}\label{lem:piece}
+An unweighted graph with $s$ vertices and $k>0$ edges admits a deterministic
+polynomial-time signing on at least half its edges with relative error
+$O(\sqrt{s/k})$.
+\end{lemma}
+\begin{proof}
+Use the barrier method of Batson, Spielman and Srivastava~\cite{BSS}.
+Ground one vertex per component and write $H=\sum_i v_i v_i^\top$
+for the resulting Laplacian with $v_i=b_i$ restricted to the
+remaining coordinates. Let $\theta$ be the smallest power of two at
+least $\sqrt{8s/k}$. If $\theta>1/2$, arbitrary signs suffice.
+Starting with $I$ empty, keep
+\[
+ P_\pm=\theta H+\sum_{i\in I}(\theta\pm\sigma_i)v_i v_i^\top\succ0,
+ \qquad \sum_\pm\tr(HP_\pm^{-1})\le2s/\theta .
+\]
+The initial trace sum is at most $2s/\theta$. For either $P$, the
+quantity $\tr(HP^{-1})$ sums $v_i^\top P^{-1}v_i$ over all $k$ edges.
+Before each of $\lceil k/2\rceil$ choices at least $k/2$ vectors remain,
+so one has both scores $a=v^\top P^{-1}v\le4s/(k\theta)\le\theta/2$.
+For either matrix the update by $t vv^\top$, $t=\theta\pm1$, has $1+ta>0$,
+preserves positivity and decreases its trace term by
+$(v^\top P^{-1}HP^{-1}v)t/(1+ta)$ by the rank-one inverse formula.
+The average of the last factor over both signs is
+$(\theta-(1-\theta^2)a)/((1+\theta a)^2-a^2)\ge0$.
+Choose a sign preserving the trace bound. Positivity at the end gives
+relative error at most $2\theta$, since $\sum_{i\in I}v_i v_i^\top
+\preceq H$. Subtracting componentwise constants extends the estimate to
+the original coordinates. All calculations use rational outer
+products with polynomial bit complexity by determinant bounds.
+\end{proof}
+
+\section{Implementing the three tests}\label{sec:tests}
+
+We use a common way of representing all three matrices. A \emph{record}
+from $u$ to $v$ contributes $c\prod_{i\in I}\sigma_i$ to matrix entry
+$(u,v)$. Each matrix has a fixed number $r\in\{1,2\}$ of distinct
+labels per record. Reversal is an involution on records exchanging
+their endpoints and preserving the labels and coefficient, so the
+matrices are symmetric. We count walks of consecutive records with
+multiplicity. The parity of a walk is the set of labels occurring
+an odd number of times along it.
+
+The lemma below turns two counting estimates into a deterministic
+signing. The first says that most walks retain many labels after
+canceling pairs. The second limits the number of walks that keep
+returning to a particular small set of labels. We give the proof in
+Section~\ref{sec:abstract}.
+
+\begin{lemma}[Signing walks]\label{lem:sign}
+Consider at most three such matrices, each with at most $N$ coordinates,
+sharing at most $N$ signs. Let $t\to\infty$ be integral with
+$t\le(\log L)/20$, put $w=2^t$, and fix $\gamma=10^{-4}$, $K=10^8$.
+For each matrix separately choose a positive integer $\bb\le L/t$ and
+$A\ge1$ and set
+\[
+ D=2^\bb,\qquad k=\left\lceil\frac{KL}{t\bb}\right\rceil,\qquad R=D^k .
+\]
+Suppose $w(1+\log A+\log(t+1))=o(\bb)$.
+Each row has at most $D$ records of magnitude at most $A/D$.
+Assume the following bounds on walks of length $k$.
+\begin{enumerate}
+\item From any fixed start, at most $R^{1-\gamma}$ walks have
+parity size less than $3kr/4$.
+\item For any set $Y$ of at most $L^3$ labels and any $1\le u\le k$,
+the number of walks over \emph{all starts} with a label in $Y$
+at $u$ or more steps is at most
+\begin{equation}\label{eq:marks}
+               R\,2^{o(k\bb/w)}\binom{k}{u}D^{-\gamma u}.
+\end{equation}
+\end{enumerate}
+Then one can deterministically give all the matrices norm at most
+one with the same signs. The cost is the total number of coordinates,
+records and signs times $N^{O(1/t)}$, given coefficients on a common
+rational grid per matrix of bit length $N^{O(1/t)}$.
+\end{lemma}
+
+\paragraph{The matrices.}
+Use $t=\lfloor(\log\ell)/8\rfloor$ for all three tests.
+The first matrix is $(p/d)A_z$, with $D=d$, $A=p$ and $r=1$.
+Each orientation of an edge has the label of its trail.
+For the other tests multiply $U^\top S U$ and
+$U^\top(S^2-\Delta)U$ by $2^{60h}$. Expand $U$ into length-$h$
+walks. In the middle use the four entries of each edge Laplacian
+as separate records. For the square use ordered pairs with distinct
+trail labels, since the other terms make up $\Delta$.
+We have $r=1,2$ respectively and take
+\[
+                  D=d^{2h+4},\qquad A=2^{60h}c^{-2h}d^4 .
+\]
+Indeed there are at most $d$ choices per outside step, with weight
+at most $1/(cd)$ even for a reversed transition, and at most $(2d)^2$
+middle choices from a given vertex, of magnitude at most one.
+For the direct test $w\log p\le\ell^{5/8}$. For the averaged tests
+$\log A=O(h+\ell)$ and $\bb=(2h+4)\ell=O(L^{3/4})$.
+Thus all the parameter bounds hold. The lists can be generated by
+enumeration in $N^{o(1)}$ time per vertex. A common denominator divides
+$d^2(d!)^{2h}$, of bit length $N^{o(1)}$.
+
+\paragraph{The averaged tests.}
+Mark records meeting a fixed set $Y$ of at most $L^3$ trail labels.
+There are $O(p|Y|d)$ possible marked middles in the graph. Indeed
+a marked edge has at most $O(d)$ choices of a second incident edge.
+Let $T$ be the set of starting vertices of these middles.
+From any fixed start the first $h$ steps stay in its radius-$h$ ball.
+By \eqref{eq:ball} the number of prefixes ending in $T$ is at most
+$d^h d^{-h/10}\sqrt{|T|}$, by multiplying the restricted count
+matrix to the $h$th power by the indicator of $T$.
+As $\log(2+|T|)=O(\ell+\log L)=o(h\ell)$, even allowing all subsequent
+choices gives at most $D^{1-1/100}$ marked records in a row.
+Over all rows there are at most $O(p|Y|d^{2h+1})$ marked records by
+extending the middle in both directions. The logarithm of this upper
+bound for nonempty $Y$ is $O(L^{3/4})=o(k\bb/w)$.
+
+For \eqref{eq:marks} choose $u$ positions, specify the first marked
+record anywhere in the graph, and extend backwards and forwards.
+Each further mark costs a factor at most $D^{-1/100}$ compared with
+the $D$ choices at an ordinary step. The total count at the first
+mark fits within $D^{1-1/100}2^{o(k\bb/w)}$, proving the bound.
+For the first condition of the lemma, a walk of small parity has at
+least $kr/8$ repeated occurrences, since each can reduce parity size
+by at most two compared with using fresh labels. At least $k/8$ steps
+therefore repeat an earlier label. At each such step take $Y$ to be
+all labels in the prefix, at most $kr\le L^3$. The row bound gives at
+most $2^k R D^{-k/800}\le R^{1-\gamma}$ walks per start.
+
+\paragraph{The direct adjacency test.}
+When $d$ grows very slowly, the edges of $Y$ can fill an entire row.
+We instead use the operator norm of their adjacency matrix.
+Write $C=A_F/d$ and let $C_Y$ keep only marked edges in $C$.
+It is supported on a vertex set $T$ of size at most $6p|Y|$.
+From any start, the row sum of $C_Y^h$ is bounded by
+$d^{-h/10}\sqrt{|T|}$, again by \eqref{eq:ball}. Symmetry and the
+row sum bound give $\norm{C_Y}\le d^{-1/20}$ for large $N$.
+For $u$ specified marks the count divided by $R$ is
+\[
+       \one^\top C^{j_0}C_Y C^{j_1}\cdots C_Y C^{j_u}\one ,
+\]
+where $j_0,\ldots,j_u$ count the unmarked positions between the
+specified marks and at the two ends. The two outside vectors have
+entries at most one since $C$ is substochastic. Restrict both to $T$
+and use $\norm C\le1$ between marks. The expression is at most
+$|T|d^{-u/20}$. This gives \eqref{eq:marks} since
+$\log(2+|T|)=o(k\bb/w)$.
+
+To count walks of small parity, associate to each repeat at position
+$b$ with previous occurrence at $a<b$ the interval of steps ending
+at $b$ of length $q=\min\{b-a,h\}$. Given the prefix before this
+interval, there are at most $d^{q-q/20}$ choices for the interval.
+For $q<h$ the repeated label must be the last label of the prefix.
+For $q=h$ it can be any label in the prefix. In either case the last
+vertex must touch an edge bearing one of the allowed labels. By
+\eqref{eq:ball} the number of walks of length $q$ from the current
+vertex ending in that set is at most
+\[
+             d^{q-q/10}\sqrt{6p}\quad(q<h),\qquad
+             d^{q-q/10}\sqrt{6pL^3}\quad(q=h).
+\]
+Both are at most $d^{q-q/20}$ since $\log p=o(\ell)$ and
+$\log L=o(h\ell)$.
+
+Select disjoint intervals by repeatedly taking a longest one and
+removing all that meet it. Extending each chosen interval on both
+sides by its length covers all intervals it removed. There were at
+least $k/8$ different right endpoints, so the chosen intervals have
+total length at least $k/24$. There are at most $4^k$ choices for their
+sets of left and right endpoints. Filling the walk from left to right
+now gives at most $4^k R d^{-k/480}\le R^{1-\gamma}$ walks per start.
+This completes the application of Lemma~\ref{lem:sign}.
+
+\section{Choosing all signs together}\label{sec:abstract}
+
+We prove Lemma~\ref{lem:sign}. The main point of the construction is
+that we can reduce the size of the coordinate blocks without listing
+all pairs of terms in a matrix square. Suppose a column is the sum of
+$g$ vectors $b_1,\ldots,b_g$, each supported in a single smaller block.
+By Cauchy--Schwarz,
+\[
+        \Big(\sum_i b_i\Big)\Big(\sum_i b_i\Big)^\top
+                  \preceq g\sum_i b_i b_i^\top .
+\]
+The right hand side has no interactions between different blocks.
+We will use groups of terms of about the same size, so that the factor
+$g$ is affordable. We must also keep two terms in a group from sharing
+too many signs, since shared signs cancel in the product. Taking a
+power first gives us enough labels per term to meet both requirements.
+
+Fix one test matrix $Z$. In this section the letters $D,k,R,r,A$
+have the meanings in Lemma~\ref{lem:sign}. We construct constraints
+separately for each matrix, then satisfy all the constraints together.
+
+\paragraph{From norms to scalar constraints.} We have yet to fix any signs.
+A walk contributes to $Z^k$ a coefficient of magnitude at most $A^k/R$ times the product of the signs in its parity.
+Discard walks having fewer than $3kr/4$ odd labels. Their matrix is symmetric by reversal and has absolute row sums at most $A^kR^{-\gamma}\le1/4$.
+Multiply the remaining matrix by four. Save its diagonal entries as scalar polynomials and call its off-diagonal part $X_0$. Every polynomial we save will be required to have absolute value at most one.
+
+\paragraph{Records under refinement.}
+Starting with a single block of coordinates, at level $j<t$ we split each block into smaller ones. The symmetric matrix $X_j$ is supported within the current blocks.
+The next matrix will consist of products of pairs of records from the same column, with both rows in one new block.
+For the analysis remember the two factors producing each new
+record. Recursing through its factors gives a binary tree.
+A level-$j$ record has $l=2^j$ original walks as leaves. Its parity is the symmetric difference of their parities.
+Call two records conflicting if their current parities intersect in at least $\alpha_j lkr$ labels, where
+\[
+ \alpha_j=\frac{2^j}{16w}.
+\]
+We only pair nonconflicting records. Thus the parity size divided by $lkr$ drops from the average of the two input ratios by at most $\alpha_j$. Since $\sum_{j<t}\alpha_j<1/16$, every record has parity of size at least $lkr/2$.
+
+\paragraph{How large should a group be?}
+We want the squares of individual records in the Cauchy--Schwarz
+bound to contribute much less than one. If the absolute row sum
+bound is $a$, groups of size $h$ will make this contribution
+$O(a^2/h)$. The price is that each record may take part in $O(h)$
+products. We track this growth with $H$, the product of all earlier
+group sizes. Round $A$ up to a power of two and set
+\[
+ H_0=1,\qquad a_0=4A^k,\qquad
+ h_j=4096a_j^2,\qquad H_{j+1}=h_jH_j,\qquad a_{j+1}=32a_j^2 .
+\]
+At level $j$, abbreviate $(H_j,a_j,h_j)$ to $(H,a,h)$.
+Including the diagonal before saving it, each row will have at most $RH$ records of magnitude at most $a/(RH)$.
+Each original directed walk will appear in at most $lH$ leaf positions over the entire level. These assertions hold at level zero, and the construction below verifies the induction.
+We have
+\[
+ KL/t\le\log R=k\bb\le(K+1)L/t,\qquad
+ \log(aHh)=O(lk(1+\log A))=o(lk\bb/w).
+\]
+
+We use \eqref{eq:marks} with $Y$ a current parity, of size at most $wkr=O(L^{21/20})<L^3$.
+Every record of parity $Y$ has some leaf meeting $Y$ in at least $\lceil k/2\rceil$ steps, since each step contributes at most $r$ labels.
+Likewise a record conflicting with a fixed record of parity $Y$ has a leaf meeting $Y$ in at least $\lceil\alpha_j k\rceil$ steps.
+Multiply \eqref{eq:marks} by $lH$ in each case. Since $k+\log w=o(k\bb/w)$, the binomial factor costs at most $2^{o(k\bb/w)}$. Thus with $c_*=\gamma/100$,
+\begin{align}
+ J_j&:=\max_Y\#\{\text{records of parity }Y\}
+ \le RH R^{-10c_*},\label{eq:mult}\\
+ F_j&:=\max_{\text{record }e}\#\{\text{records conflicting with }e\}
+ \le RH\,2^{-\gamma lk\bb/(32w)},\qquad hF_j=o(RH).\label{eq:conf}
+\end{align}
+In the second bound the walk count
+then saves a factor $2^{-\gamma\alpha_j k\bb}$ before the binomial
+and other lower-order factors. The remaining saving absorbs $h$.
+Take empty maxima to be zero. The first estimate also holds at level $t$.
+
+\paragraph{Splitting the blocks.}
+We want the blocks to shrink by a factor $Q$ at each of $t$ levels.
+A partition by size alone might put all the conflicts of a record
+in one child. We first spread these conflicts across colors and
+then split the color classes by size.
+Let $Q=2^{\lfloor c_*\log R\rfloor}$ and $T=H2^{\lceil(1-2c_*)\log R\rceil}$.
+For every cell $(u,v)$ of $X_j$ with $p\ge T$ records, save the polynomial $8RH(X_j)_{uv}/p_0$, where $p_0$ is the largest power of two at most $p$.
+Remove these cells symmetrically, leaving $Y_j$. If the saved constraints hold, the removed matrix has absolute row sums at most $1/8$.
+
+The purpose of removing these cells is to keep one row from
+contributing too many conflicts to a column. For each remaining record in column $v$, give row $u$ weight $b_u$ equal to the number of other records in cell $(u,v)$ conflicting with that record. Thus $b_u\le T$ and $\sum_u b_u\le F_j$.
+We color the rows with $Q$ colors so that for each such weight vector each color receives weight at most $2F_j/Q+O(TL)$.
+Indeed, sum over the vectors and colors $z$ the quantities
+\[
+ 2^{-m_0}\prod_{u:\,\mathrm{color}(u)=z}(1+b_u/T),
+ \qquad m_0=\left\lceil\frac{2\sum_u b_u}{QT}\right\rceil+10L .
+\]
+For independent uniform colors the expected product is at most $\exp(\sum_u b_u/(QT))$, so the expected sum is below one, with at most $NRHQ=N^{1+o(1)}$ terms.
+Successively choose colors minimizing the conditional expectation. The claimed bound follows from $1+x\ge 2^x$ on $[0,1]$.
+
+Within each block of size $s$, cut each color class into pieces of size $\lceil s/Q\rceil$ with at most one shorter piece.
+These at most $2Q$ pieces form its children.
+In each column, separately within each child of its block, greedily color the conflict graph of the records.
+Its maximum degree is at most $2F_j/Q+O(TL)$.
+Break each independent color class into groups of $h$ records with at most one shorter group.
+The total number of groups in column $v$ satisfies
+\[
+ g_v\le RH/h+O(Q+F_j+QTL)\le 8RH/h,
+\]
+by \eqref{eq:conf} and $hQTL/(RH)\le R^{-c_*+o(1)}$.
+
+\paragraph{Squaring inside groups.}
+Let $b_{vg}$ be the column vector of signed sums in group $g$ of column $v$.
+By symmetry and Cauchy--Schwarz,
+\[
+ Y_j^2=\sum_v\Big(\sum_g b_{vg}\Big)\Big(\sum_g b_{vg}\Big)^\top
+ \preceq Z_j:=\sum_v g_v\sum_g b_{vg}b_{vg}^\top .
+\]
+This matrix is supported within children. Products of distinct records in a group have nonempty parity. Hence $\Delta_j=\E Z_j$ for independent uniform signs consists only of individual squares and satisfies
+\[
+ 0\preceq\Delta_j\preceq RH\cdot(8RH/h)\cdot (a/(RH))^2 I=(8a^2/h)I .
+\]
+Save the diagonal of $4(Z_j-\Delta_j)$ and set $X_{j+1}=4\off(Z_j)$.
+In the ordered products of distinct records each first factor has at most $h$ partners. Thus there are at most $RHh$ records per row of magnitude at most $4(8RH/h)(a/(RH))^2=32a^2/(RHh)$.
+Counting both positions gives at most $2h$ copies of each old record, proving the leaf bound at the next level.
+
+Here $\off$ sets the diagonal to zero. If the saved constraints hold and $\norm{X_{j+1}}\le1$, then
+\[
+ \norm{X_j}\le 1/8+\sqrt{\norm{Z_j}}\le 1/8+\sqrt{1/4+1/4+8a^2/h}<1.
+\]
+As $Q^t\ge N$, the final block sizes are at most $\lceil N/Q^t\rceil=1$, giving $X_t=0$. Working backwards and restoring the first diagonal and discarded walks yields $\norm{Z^k}\le3/4$. Symmetry gives $\norm Z\le1$.
+
+\paragraph{Choosing the common signs.}
+For each saved polynomial $f=\sum_I c_I\prod_{i\in I}\sgn_i$, combine equal parities and define
+\[
+ E(f)=\sum_I(2t-1)^{|I|}c_I^2.
+\]
+The point of the weight is that $E(f)^t$ cannot increase on
+average when we fix one sign. We first check the initial size.
+Before weighting, Cauchy--Schwarz within each parity bounds $\sum_I c_I^2$ by $a^2J_j/(RH)$ for a diagonal and by $256a^2J_j/p$ for a removed cell.
+Indeed, a sum of $b$ records of magnitude at most $\mu$ has
+squared coefficient sum at most $b\mu^2 J_j$ after combining parities.
+For a diagonal take $b\le RH$, $\mu=a/(RH)$. For a removed cell
+take $b=p$ and $\mu=8a/p_0\le16a/p$.
+Since $(2t-1)^{wkr}=R^{o(1)}$, \eqref{eq:mult} and $p\ge T$ give $E(f)\le R^{-6c_*}$ in both cases.
+There are $N^{1+o(1)}$ or fewer constraints over all matrices and $R^{6c_*t}\ge N^{600}$ for each one. Hence $\sum_f E(f)^t<1$.
+
+Write $f=f_0+\sgn_i f_1$ at the next sign. If $u,v$ are the coefficient vectors of $f_0,f_1$ weighted by $(2t-1)^{|I|/2}$, then
+\[
+ \tfrac12\big(\norm{u+v}^{2t}+\norm{u-v}^{2t}\big)
+ \le\big(\norm u^2+(2t-1)\norm v^2\big)^t=E(f)^t .
+\]
+Indeed expand in the inner product, bound it in absolute value by $\norm u\norm v$, and apply $\binom{2t}{2i}\le\binom ti(2t-1)^i$, obtained by cancelling the even factors.
+We can therefore fix each sign without increasing the sum. Finally $E(f)=|f|^2$, so all constraints hold.
+
+\paragraph{Bit cost.}
+All of $R,H,h,Q$ are $N^{O(1/t)}$.
+Enumerating walks and testing all pairs within columns costs a polynomial in these quantities and $L$ per coordinate. In the coloring step only incident products need updating, each with at most $RH$ factors. For an uncolored row its factor is $1+b_u/(QT)$, so all conditional expectations have dyadic denominators with $N^{O(1/t)}$ bits, including the factor $2^{-m_0}$.
+For the sign choices, list the polynomials incident to each label and recompute just these for each trial. Each polynomial has at most $RH$ records and degree at most $wkr$. Coefficients use at most $wk$ original grid factors and integer or dyadic multipliers of polynomial bit length in $L$ per product node. Thus a common denominator of $N^{O(1/t)}$ bits suffices even after taking powers and combining the grids of at most three matrices. Exact arithmetic and sorting preserve the stated cost.
+\hfill$\square$
+
+\begin{thebibliography}{9}
+\raggedright
+\setlength{\itemsep}{2pt}
+\bibitem{BSS}
+Joshua Batson, Daniel A. Spielman and Nikhil Srivastava.
+\emph{Twice-Ramanujan Sparsifiers}. SIAM Journal on Computing, 2012.
+\href{https://arxiv.org/abs/0808.0163}{arXiv:0808.0163}.
+\bibitem{Chu}
+Julia Chuzhoy.
+\emph{A Distanced Matching Game, Decremental APSP in Expanders, and Faster Deterministic Algorithms for Graph Cut Problems}.
+SODA 2023. Full version, \href{https://arxiv.org/abs/2211.10556}{arXiv:2211.10556}, Theorem 2.10.
+\bibitem{LV}
+Jason Li and Trevor Vaughn.
+\emph{Deterministic Spectral Sparsification in Almost-Linear Time for Dense Graphs}.
+\href{https://arxiv.org/abs/2608.13910}{arXiv:2608.13910}, 2026.
+\end{thebibliography}
+\end{document}

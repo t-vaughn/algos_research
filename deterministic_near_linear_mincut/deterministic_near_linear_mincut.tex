@@ -1,0 +1,749 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor,enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black,pdfusetitle]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\cut}{\partial}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+\title{Simpler and Faster Deterministic Minimum Cut}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a deterministic algorithm for exact global minimum cut in
+an undirected graph with arbitrary nonnegative capacities. It takes
+$O((m+n)\log^7 n)$ arithmetic and comparison operations. For positive minimum cut value we construct
+one order of the vertices in which every minimum cut changes sides
+$O(\log n)$ times. The main step pairs a constant fraction of the
+vertices of a graph of weighted degree two so that every cut of
+weight at most five separates only a constant number of pairs. The pairing
+algorithm makes one scan of each region using fixed-size PageRank
+pushes. A test that stops early finds a small part, and we charge its
+boundary to the scales skipped by that part. We use one tree packing rule
+both to form the graphs on which we make pairs and to recover an
+exact cut. A refinement takes $O((m+n)\log^6 n)$ operations.
+\end{abstract}
+
+\section{The order}
+
+Let $G=(V,E,c)$ be an undirected graph on $n\ge2$ vertices with
+nonnegative capacities. Write $c(\cut S)$ for the weight of a cut,
+$\lambda$ for the minimum over nontrivial cuts, and $L=\lceil\log_2(2n)\rceil$.
+
+\begin{theorem}\label{main}
+An exact minimum cut can be found deterministically in $O((m+n)L^7)$
+arithmetic, comparison and indexed operations. The algorithm uses no
+flow routine. Its work is independent of the ratio of positive capacities.
+\end{theorem}
+
+Discard loops and zero edges. If the remaining graph is disconnected,
+return a component. Combine parallel edges by two counting sorts.
+Below $n-1\le m<n^2$ counts the remaining edges. Break ties by input
+order. We use exact arithmetic and make no bit complexity claim.
+
+\paragraph{Why pair vertices?}
+A distribution on spanning trees can cross an unknown minimum cut
+only a few times on average and still have too many trees to examine.
+We will extract a single useful order from this distribution.
+
+Start with $U=V$ and a forest of isolated vertices. We call the
+vertices in $U$ terminals. Until only one terminal remains, do the
+following.
+\begin{enumerate}
+\item Form a graph $H$ on $U$ by averaging the cycles in which the
+trees visit the terminals. More precisely, take one marked occurrence
+of each terminal in each tree tour. Every weighted degree in $H$ is
+two. Every original optimum restricted to $U$ has weight at most five.
+\item Make at least $|U|/20$ disjoint pairs of terminals such that
+every cut of weight at most five in $H$ separates at most a constant
+number of pairs. Add the pairs to the forest and drop one endpoint
+of each from $U$.
+\end{enumerate}
+Each component always has one surviving terminal. Since each round leaves at most $19|U|/20$ terminals, after $O(L)$ rounds the forest is a tree, possibly using pairs outside $G$. Any original
+optimum crosses $O(1)$ new tree edges per round, since we always look
+at its original labels on the surviving vertices. A dropped vertex
+can disagree with its representative. That disagreement has already
+been counted. In the order of first visits in the final tree, every
+optimum has $O(L)$ changes of side, since a traversal uses each edge twice.
+
+\paragraph{The idea behind the pairing.}
+Suppose every cut we care about has at most $s$ vertices on one side
+inside a region. Start a diffusion at a vertex. If it stays concentrated,
+it reveals a sparse set small enough to improve the bound just by its
+size. If it spreads out, it sends a noticeable fraction of its mass
+out of every set of size $s$. Few such starts can lie on the small
+side of a cheap cut, since little mass can cross that cut. We use this
+observation to certify the whole remainder after removing the sparse
+sets. The algorithm scans the vertices once per region.
+
+The packing builds on Karger~\cite{karger} and Chekuri--Quanrud~\cite{cq}.
+The small-side invariant is motivated by Henzinger, Li, Rao and
+Wang~\cite[Section 5]{hlrw}. Our local computation is a version of
+the PageRank push of Andersen, Chung and Lang~\cite{acl}. We give
+its analysis below. The only specialized graph algorithm we invoke
+in the proof of Theorem~\ref{main} is decremental minimum spanning
+forest~\cite{hdt}. Appendix~\ref{faster} gives the six-logarithm
+refinement.
+
+\section{One rule for packing trees}\label{packing}
+
+Consider any connected graph with positive capacities $a_e$, at most
+$n$ vertices, no parallel edges and minimum cut $\kappa$. Put
+$\rho=9/8$ and $K=128L$. Start all loads $y_e$ at zero. Maintain a
+minimum spanning tree under prices
+\[
+ k_e=\lfloor y_e/a_e\rfloor,\qquad z_e=\rho^{k_e}/a_e.
+\]
+Increase the loads of the current tree edges at unit speed. Whenever a
+load reaches another multiple of its capacity, update its price. Stop
+when any load reaches $Ka_e$. Let $T_0$ denote elapsed time.
+
+\begin{lemma}\label{pack}
+We have $.4K\kappa\le T_0\le K\kappa$. The time average of the number
+of tree edges crossing any cut $S$ is at most $2.5a(\cut S)/\kappa$.
+\end{lemma}
+\begin{proof}
+For nonnegative prices $z$, the minimum tree price is at most
+$(2/\kappa)\sum_e a_ez_e$. Indeed, if the edges of price at most $p$
+form $k$ components, Kruskal takes $k-1$ edges above $p$. When $k>1$ the
+component boundaries sum to at least $k\kappa$, so the capacity above
+$p$ is at least $k\kappa/2$. Integrate the resulting inequality for
+$k-1$ over $p\ge0$.
+
+The continuous potential
+\[
+ \Phi=\sum_e \rho^{k_e}\bigl(1+(\rho-1)(y_e/a_e-k_e)\bigr)
+\]
+has derivative $(\rho-1)\sum_{e\text{ in tree}}z_e$ between events.
+The tree price bound and $\sum_e a_ez_e\le\Phi$ give
+$\Phi'\le 2(\rho-1)\Phi/\kappa$. It starts below $n^2$ and ends at least $\rho^K$.
+Consequently
+\[
+ T_0\ge\frac{\kappa(K\ln\rho-2\ln n)}{2(\rho-1)}\ge .4 K\kappa,
+\]
+using $\ln(9/8)>.117$. Every tree crosses a minimum cut, so
+$T_0\le K\kappa$. The average on any cut is
+$y(\cut S)/T_0\le Ka(\cut S)/T_0$.
+\end{proof}
+
+\paragraph{The first use.}
+Run the rule on $G$ and set $u=2.5T_0/K$. Thus
+$\lambda\le u\le2.5\lambda$. Keep a starting tree, a sequence of
+edge exchanges and their times. Each price changes at most $K$ times
+and one increase causes at most one exchange. A heap stores the next
+event time of each tree edge. Freeze its load on exit and schedule the
+remaining time on entry. At ties process all due increases before time
+advances, even if an edge leaves during the tie.
+
+Preinstall the $K+1$ prices of each edge as parallel copies and delete
+the current cheapest copy when the price rises. If desired, subdivide
+each copy with a permanent edge cheaper than all priced edges. The
+permanent edges form a forest and contracting them recovers the intended
+graph. With lexicographic keys the decremental minimum spanning forest
+algorithm of Holm, de Lichtenberg and Thorup~\cite[Theorem 6]{hdt}
+takes $O(mL\log^2(n+mL))$ total time including initialization. Ignore
+exchanges between copies of the same original edge. The heap takes
+$O(mL^2)$ work. The indices $k_e$ are maintained by increments.
+
+\paragraph{Projecting onto terminals.}
+Put a marker loop at every vertex and replace each tree edge by its
+two arcs. Keep a cyclic Euler tour. Read just the markers in $U$ to
+form a cycle, counting both arcs when $|U|=2$. Average these cycles by
+duration, forgetting directions, to obtain $H$. Deleting terms from
+a cyclic binary sequence cannot create changes. Thus for any original
+minimum cut the induced cut has weight at most $2\cdot2.5=5$.
+
+To replay an exchange, remove both arcs of the old edge to get two
+cyclic tours. Open them at the new endpoints' markers and splice using
+the new arcs. Use a balanced sequence tree storing the first and last
+retained markers in each subsequence. To account for projected arcs,
+view a cyclic list as a linear list with a closing arc. Joining two lists
+with retained markers creates just the arc from the last marker of the
+first to the first marker of the second. Splitting undoes this. Account
+separately for the closing arc when opening or closing a tour. At time
+$t'$ enter $-t'$ for each created arc and $+t'$ for each destroyed arc.
+Close out all remaining arcs at $T_0$. Summing by unordered pair and
+dividing by $T_0$ gives exactly the desired weights. There are $O(mL)$
+records and the time per terminal set is $O(mL^2)$ including sorting.
+
+\section{Pairing terminals}\label{parents}
+
+Let $t=|U|$ and let $M$ be the number of positive pairs of $H$.
+Call a cut of $H$ of weight at most five a \emph{target}. Round weights
+down to multiples of $1/Q$, where $Q=\lceil1000M/t\rceil$. Use binary
+search on $[0,2Q]$ and drop pairs rounded to zero. The loss is at most
+$t/1000$. In the resulting graph, with weights $w$, targets still cost
+at most five and visiting all neighbors of a vertex costs $O(Q)$,
+since its weighted degree is at most two. We use this rounding only
+to construct the pairs.
+
+A region $C$ has \emph{bound} $s$ if every target has at most $s$
+vertices on one side within $C$. Start with $U$ of bound $t/2$.
+In each region put
+\[
+ d=\max(1,\lceil\log_2(2s)\rceil),\qquad
+ \tau=10^4\min(L,d^2),\qquad
+ \gamma=10^4\tau^2,\qquad
+ \beta=\frac{s}{10^4\gamma}.
+\]
+We stop when $\beta<1$. Here $1/\tau$ is the boundary budget per
+vertex per level, $\gamma$ governs how far mass spreads, and $\beta$ is the
+mass we give to each successful start.
+
+\begin{lemma}\label{split}
+If $\beta\ge1$, in $O(Q|C|L^4)$ work we can partition $C$ into parts
+\emph{all} having bound $.95s$. Each part $Z$ receives an integer
+$j\in\{0,\ldots,d-1\}$ with $|Z|/2\le2^{-j}s$ if $j>0$. The total
+weight between parts is at most $\sum_Z(j+1)|Z|/\tau$.
+The partition can have just one part.
+\end{lemma}
+
+Recurse on each part $Z$ with bound $\min(.95s,|Z|/2)$. The depth is $O(L)$,
+even if a region never shrinks. Sizes sum to at most $t$ per depth,
+so the total work is $O(QtL^5)=O((M+t)L^5)$ per terminal set.
+We prove the lemma in the next section.
+
+\paragraph{Why allow a larger charge for a smaller part?}
+A test that stops early finds a small part. This can lower the
+bound by many powers of two at once. Spending the corresponding
+boundary budget immediately will let us use shorter diffusions.
+
+To see the total cost, follow a vertex down the recursion.
+It pays the first $1/\tau$ at most fourteen times at any $d$, since
+$.95^{14}<1/2$. For the extra $j/\tau$, the next value $d'$ satisfies
+$d'\le d-j$ by the size guarantee when $j>0$.
+Pay $1/\tau$ from each of the $j$ levels $d,d-1,\ldots,d-j+1$.
+These ranges are disjoint and the rate $1/\tau$ only increases as
+the level decreases. Thus the total charge per vertex is at most
+\[
+ \frac{15}{10^4}\sum_{d=1}^L(1/L+1/d^2)<.004 .
+\]
+Using $\tau\le 10^4 L$ keeps $\gamma=O(L^2)$. The dependence on $d$ makes
+the stopping bound absolute, since at a leaf
+$s<10^4\gamma\le10^{16}d^4$ and $d=O(1+\log(2s))$.
+Let $r$ be the maximum of one and the ceilings of the leaf bounds.
+
+\paragraph{Making the pairs.}
+Since $H$ started with weight $t$, rounding and partitioning leave
+more than $.99t$ weight internal to the final regions.
+Call a remaining internal edge heavy if $w_e\ge1/(4r)$.
+If heavy weight is at least $t/4$, take a maximal matching of heavy
+edges. Its endpoints meet every heavy edge and have weighted degree
+at most two each. It therefore contains at least $t/16$ edges. A
+target separates at most $20r$ of them.
+
+Otherwise the internal light weight exceeds $.74t$. At least $.48t$
+vertices have internal light degree at least one, by the degree sum.
+Pair these vertices arbitrarily within each region. Every region
+containing such a vertex has more than $4r$ vertices, so at most
+$t/(4r)$ vertices are left unpaired among them. For a target, each
+separated pair has an endpoint on the smaller side in its region.
+This endpoint has at most $r/(4r)$ light weight to its own side
+and hence at least $3/4$ across the cut. These charges are disjoint.
+Thus at least $t/20$ pairs are made in either case, and each target
+separates at most $20r$ pairs.
+
+\section{One scan of a region}\label{pr}
+
+We prove Lemma~\ref{split}. Use the same induced graph on $C$ even
+as we set parts aside. Write $y(S)=\sum_{v\in S}y_v$. For its weighted
+Laplacian $\mathcal L$ put
+\[
+             M_0=I+\gamma\mathcal L,\qquad R=M_0^{-1},\qquad p_i=Re_i.
+\]
+The positive definite matrix $M_0$ has a symmetric stochastic
+inverse, used only for the proof.
+Indeed, $M_0\mathbf1=\mathbf1$ and a negative minimum of $f$ would
+give $(M_0 f)_v\le f_v<0$ at a minimizing vertex $v$. Thus $M_0f\ge0$
+implies $f\ge0$. Think of the PageRank column $p_i$ as the result of
+spreading one unit from $i$.
+
+\paragraph{One operation.}
+For an input vector $z$ to which we add nonnegative mass, keep an
+estimate $y$ and residual $h=z-M_0y$, initially zero. Add each input
+increment to $h$. Whenever $h_v>.01$, put $\eta=.01/(1+2\gamma)$
+and perform the push
+\[
+                  y_v\gets y_v+\eta,\qquad
+                  h\gets h-\eta M_0e_v .
+\]
+The residual stays nonnegative since the diagonal of $M_0$ is at
+most $1+2\gamma$ and the off-diagonal entries are nonpositive. Process
+a queue of violations until none remain, requeuing a vertex if needed.
+Then
+\[
+               y\le Rz=y+Rh\le y+.01\,\mathbf1 .
+\]
+Each push consumes $\eta$ total residual and scans $O(Q)$ entries.
+Thus all additions together cost $O(Q\gamma\|z\|_1)$ plus the time
+to list them. Local runs clear only touched entries.
+
+\subsection{The algorithm}
+
+Let $B$ be the vertices already set aside and $I_+$ the successful
+starts. Both sets begin empty. Keep one running estimate $a$ of
+$A=R(\mathbf1_B+\beta\mathbf1_{I_+})$.
+A high score means a vertex has already received mass.
+By symmetry a start with low score mostly reaches new vertices. The local test doubles the input
+until it reaches $1.5s$. Index the steps by the number of doublings
+left, so the input at step $j$ is $k_j=1.5s/2^j$.
+
+Visit each $i\in C$ once in input order.
+\begin{enumerate}
+\item Skip $i$ if $i\in B$ or $a_i\ge .1$.
+\item Otherwise start a fresh estimate $u$ at zero. For
+$j=d,d-1,\ldots,0$, bring the total local input at $i$ up to $k_j$
+and finish the pushes, so $u$ estimates $k_j p_i$. Stop if
+\begin{equation}\label{test}
+   |\{v\in C\setminus B:u_v\ge1\}|\ \ge\ \frac{k_j}{100(j+1)^2}.
+\end{equation}
+\item If the test stops, set aside the sparsest upper level of $u$
+outside $B$ at a threshold between $.9$ and $1$, as specified below.
+Call this part $Z$. Add its vertices to $B$ and one unit at each of
+them to the input of $a$.
+\item If the test never stops, declare $i$ successful. Add it to $I_+$
+and add $\beta$ units at $i$ to the input of $a$.
+\end{enumerate}
+Finish updating $a$ before visiting the next vertex. Return the
+parts $Z$ with their stopping indices $j$, and the whole remainder
+$C\setminus B$ with index zero if nonempty.
+
+\subsection{When the mass stays concentrated}
+
+Suppose the test stops at $j$. Write $k=k_j$ and $U'=C\setminus B$.
+We have $k\ge1$ since some $u_v\ge1$ and $\sum_v u_v\le k$, so $j<d$.
+Choose the set $Z=\{v\in U':u_v>q\}$ with $.9\le q<1$ minimizing
+$w(Z,U'\setminus Z)/|Z|$. Every such set has at least $k/(100(j+1)^2)$
+vertices, and at most $k/.9$. Thus we can use the bound $|Z|/2\le k/1.8=(5/6)2^{-j}s$. Also, \emph{every such set
+contains $i$}. At a positive maximum of $u$ we have
+$(M_0u)_v\ge u_v>0$, whereas $M_0u\le ke_i$.
+
+To find a cheap boundary, let $g$ be $u-.9\,\mathbf1$ clipped to $[0,.1]$.
+Set $H_g=\sum_{v\in U'}g_v^2\ge k/(10^4(j+1)^2)$. Taking differences along
+edges, clipping preserves their signs and only decreases their magnitudes.
+Thus
+\[
+ \gamma g^\top\mathcal L g\le\gamma g^\top\mathcal L u
+      =g^\top(M_0u-u)\le .1k .
+\]
+Integrating the sizes of $\{v\in U':g_v^2>x\}$ for $0\le x<.01$
+gives $H_g$. Integrating their boundaries inside $U'$ gives, by
+Cauchy--Schwarz and the degree bound,
+\[
+ \sum_{\{v,w\}\subseteq U'}w_{vw}|g_v^2-g_w^2|
+ \le \sqrt{g^\top\mathcal L g}
+ \sqrt{\sum_{\{v,w\}\subseteq U'}w_{vw}(g_v+g_w)^2}
+ \le 2\sqrt{H_g\,g^\top\mathcal L g}.
+\]
+The smallest ratio is at most the ratio of the integrals. Hence
+\[
+ \frac{w(Z,U'\setminus Z)}{|Z|}
+ \le 2\sqrt{\frac{.1k}{\gamma H_g}}
+ \le 2\sqrt{1000/\gamma}\,(j+1)\le (j+1)/\tau .
+\]
+We pay for each crossing edge when its first part is set aside.
+This explains the square in~\eqref{test}. Allowing $j+1$ times
+as much boundary lets us ask for $(j+1)^2$ times fewer vertices.
+
+\subsection{When the mass spreads out}
+
+The same square makes the following sum converge. Fix a successful
+start $i$, with $A,B$ taken just before the test. Put $D=\{v\notin B:A_v<1\}$.
+We claim that for \emph{every} set $S$ of at most $s$ vertices,
+\begin{equation}\label{gain}
+                        p_i(D\setminus S)\ge .19.
+\end{equation}
+This will prove both that the scan is cheap and that the remaining
+part has a smaller bound.
+
+\paragraph{The local test bounds the mass on $S$ outside $B$.}
+Set $t_j=1.01/k_j$. There are fewer than $k_j/(100(j+1)^2)$
+vertices outside $B$ with $p_i(v)\ge t_j$, since all of them have
+$u_v\ge1$ at step $j$. Charge the first $t_0$ of each coordinate
+in $S\setminus B$ directly. For the portion between $t_j$ and
+$t_{j+1}=2t_j$, charge $t_j$ to each vertex reaching $t_j$.
+Since $t_d>1$, this accounts for all the mass, giving
+\[
+ p_i(S\setminus B)
+ \le s t_0 + \sum_{j=0}^{d-1}\frac{t_j k_j}{100(j+1)^2}
+ \le \frac{1.01}{1.5}+\frac{2.02}{100}<.70 .
+\]
+
+\paragraph{The running score bounds the mass outside $D$.}
+Set $f=(\mathbf1-A)_+$ coordinatewise. Then $M_0f\le\mathbf1_D$.
+Indeed, at a zero of $f$ the left side is nonpositive. At a positive
+entry, clipping only raises neighbors, so
+\[
+ (M_0 f)_v\le (M_0(\mathbf1-A))_v
+           =1-\mathbf1_B(v)-\beta\mathbf1_{I_+}(v).
+\]
+Multiplying by $p_i^\top$ gives $p_i(D)\ge f_i\ge1-a_i-.01>.89$,
+proving~\eqref{gain}. Although $D$ changes, the column $p_i$ stays
+the same throughout the scan.
+
+\subsection{Why the remainder already has a smaller bound}
+
+For any target take its smaller side $S$ within $C$, so $|S|\le s$.
+We use the fact that little mass can cross this cut. For $z\ge0$
+and $y=Rz$, sum $y-z=-\gamma\mathcal L y$ over $S$. Only boundary
+differences remain. The boundary weighs at most five, and $R$ is
+stochastic, so
+\begin{equation}\label{leak}
+ |y(S)-z(S)|\le5\gamma\|y\|_\infty\le 5\gamma\|z\|_\infty .
+\end{equation}
+
+Use the final $I_+,B,A$. Each success in $S$ sends at least $.19$
+of its unit outside $S$ by~\eqref{gain}. Applying~\eqref{leak} to
+$z=\mathbf1_{I_+\cap S}$ gives $.19|I_+\cap S|\le5\gamma$.
+Thus $|I_+\cap S|\le27\gamma$. Applying it to the input of $A$ gives
+\[
+ A(S)\le |B\cap S|+\beta|I_+\cap S|+5\gamma(1+\beta).
+\]
+Every vertex left in $S\setminus B$ was successful or skipped with
+score at least $.1$, since a stopped test sets aside its own start.
+Scores never decrease. Hence, using $\beta\ge1$,
+\[
+ .1|S\setminus B|\le A(S)+.1|I_+\cap S|
+       \le |B\cap S|+40\beta\gamma
+       \le s-|S\setminus B|+.004s .
+\]
+Thus $|S\setminus B|\le .95s$, as needed.
+
+\subsection{Work}
+
+A test stopping at $k=k_j$ costs $O(Q\gamma k)$ for pushes. Maintain
+the count in~\eqref{test} by incrementing it when a vertex outside
+$B$ first reaches one. For the sweep sort just the at most $k/.9$
+entries above $.9$ outside $B$. Scan their incident edges as they
+enter, grouping ties, in $O(k(L+Q))$ work including sorting.
+Since $k\le100(j+1)^2|Z|$ and the parts are disjoint, the sum
+of these $k$ is $O(L^2|C|)$.
+
+To pay for a success $i$, use~\eqref{gain} with
+$S=\{v:\beta p_i(v)>1\}$, of size at most $\beta\le s$.
+Charge the increment $\beta p_i(v)$ to each $v\in D\setminus S$.
+This pays at least $.19\beta$ per success. A vertex pays at most
+two in total, since it pays only while $A_v<1$ and each charge is
+at most one. Thus there are $O(|C|/\beta)$ successes, each costing
+$O(Q\gamma s)$. Maintaining $a$ itself costs $O(Q\gamma |C|)$
+since its total input is $|B|+\beta|I_+|=O(|C|)$.
+
+With $\gamma=O(L^2)$ and $s/\beta=10^4\gamma$, even including
+forming the child graphs the total work is
+\[
+ O\bigl(|C|\bigl[L^2(Q\gamma+L)+Q\gamma s/\beta\bigr]\bigr)
+ = O(Q|C|L^4).
+\]
+This proves Lemma~\ref{split}.
+
+Within a scan the pushes change entries in multiples of $\eta/Q$.
+The inputs have a common denominator with $O(L)$ bits, since $s$
+comes from halving a size and at most $O(L)$ multiplications by
+$19/20$, and the tests divide by powers of two up to $2^d$. The scan
+therefore uses only $O(L)$-bit rationals on the rounded graph.
+
+\section{Exact recovery from the order}\label{recover}
+
+Here $r$ denotes the largest leaf bound, rounded up to at least one,
+over all terminal rounds. There are at most $20L$ such rounds. Each introduces at most $20r$
+crossings of any given optimum. Consequently every optimum has at most
+$q=800rL$ changes in the order. To use this fact, round the original
+capacities and add a light path in the order. The path will keep every cut worth
+at least $\lambda$ while adding little to an optimum.
+
+\subsection{Rounding on interval rectangles}
+
+For a quantum $\omega>0$, cap every pair at $u$ and orient it once.
+In units of $\omega$, keep the integer parts exactly and put the
+fractional parts in a matrix $X$, with rows and columns indexed by our
+order. We round $X$ to a nonnegative integer matrix with at most $m$
+positive entries and error at most $4L^2$ on every interval rectangle.
+
+Recursively bisect the rows into contiguous halves, giving a tree
+of height at most $L-1$. For a node $A$
+let $F_A(p)$ be the original mass on these rows in columns $1,\ldots,p$.
+The integer prefixes at the root are $G_V(p)=\lfloor F_V(p)\rfloor$.
+For an internal node $A$ with children $A_1,A_2$, lay out its mass in
+column order, within each column putting $A_1$ first. Write $C_A(z)$
+for the amount from $A_1$ among the first $z$ units, extended constantly
+past the total. Define
+\[
+ G_{A_1}(p)=\lfloor C_A(G_A(p))\rfloor,\qquad
+ G_{A_2}(p)=G_A(p)-G_{A_1}(p).
+\]
+Both are nondecreasing, since for integers $x\le y$ the change of
+$\lfloor C_A\rfloor$ is between zero and $y-x$. Both $C_A(z)$ and
+$z-C_A(z)$ are $1$-Lipschitz, and
+$C_A(F_A(p))=F_{A_1}(p)$. Each child's prefix error is therefore at most
+the parent's error plus one. At all nodes this is at most $L$. Column
+intervals have error at most $2L$, and a row interval splits into at
+most $2L$ tree nodes. The leaf increments give the promised matrix.
+
+At each depth there are at most $m$ original nonzero entries to
+aggregate and at most $\lfloor\sum X\rfloor\le m$ integer increments.
+Scan the sorted child mass segments and the nondecreasing integer
+prefix queries together. Floors of these quantities are bounded by
+$m$, so binary searches suffice. Including the initial sort this costs
+$O((m+n)L^2)$. Interpret the resulting entries as undirected edges,
+discard loops and combine parallels. New endpoint pairs are allowed.
+
+\subsection{Protecting cuts with many changes}
+
+Let $P$ be the path along the order. Set $a=64q$, $K_*=16L^2a^2$,
+and $\omega=u/K_*$.
+The initial integer parts of capped capacities are at most $K_*$, so
+their floors also cost $O(L)$ by binary search. For a cut with $k\ge1$
+changes on $P$, orient its shore away from the first vertex. The two
+shores use at most $k$ and $k+1$ intervals. Their directed rectangles
+in both directions number at most $2k(k+1)\le4k^2$. Thus the absolute
+rounding error is at most $16L^2k^2\omega=u(k/a)^2$.
+
+Now add capacity $u/a$ to every edge of $P$, an integer multiple of
+$\omega$, and call this graph $J$. The capped input has minimum cut
+$\lambda$, since any cut affected by capping already contains a pair
+now worth $u\ge\lambda$. No edge of an optimum exceeds $u$, so it keeps its original value. If
+$z=k/a\le1$, the added capacity $uz$ covers the possible downward
+error $uz^2$. If $z\ge1$, the path alone costs at least $u$.
+Consequently
+\[
+ \lambda(J)\ge\lambda,\qquad
+ c_J(\cut S_*)\le \lambda+u(1/64+1/64^2)<1.07\lambda
+\]
+for an optimum $S_*$ with at most $q$ changes. The integer graph
+$J/\omega$ has $O(m+n)$ distinct edges after combining parallels.
+
+\subsection{The second use of the packing rule}
+
+Run Section~\ref{packing} on $J/\omega$. The capacities are positive
+integers, so the next event is always at an integer time. Simply
+recompute the minimum spanning tree by Kruskal at each integer time
+and increment every load on the tree by one. The minimum cut of the
+integer graph is at most $1.07\lambda/\omega\le1.07K_*$. By
+Lemma~\ref{pack} the number of unit steps is at most $1.07KK_*$,
+and the average number of crossings of $S_*$ is at most
+$2.5\cdot1.07<3$. Thus some tree crosses $S_*$ at most twice.
+
+\subsection{Inspecting a tree}
+
+We give an elementary $O(mL^2)$ implementation. Root the tree.
+Give each nonroot vertex an index for its entering edge, and the
+root a dummy index $0$. A nontrivial cut crossing at most two tree
+edges is specified up to complementation by distinct indices $i,j$,
+one of which may be $0$. The side of a vertex is the parity of the
+chosen real edges on its root path.
+
+For an original edge $e$, let $P_e$ be the set of real indices on
+its tree path. It crosses the cut exactly when $P_e$ contains one
+of $i,j$ and misses the other. Let $b_i$ be the total original
+weight of paths containing $i$, with $b_0=0$. The cost is
+\[
+                  b_i+b_j-2\sum_{e:\ i,j\in P_e} c_e.
+\]
+So it suffices to support addition on a tree path and a global
+minimum, both in $O(L)$ time.
+
+\paragraph{The sweep.}
+Make the rooted tree binary by replacing large child lists by binary
+trees, keeping each original edge as the edge entering its original
+child. New edges have no index and never participate in minima.
+At each nonleaf mark the edge to a largest child as heavy. Number
+the original nonroot vertices consecutively along each resulting
+chain, including its top when eligible. A path gives $O(L)$ intervals,
+since going down a light edge at least halves the subtree size.
+Find the intervals by climbing chain tops, with prefix counts of
+real indices on each chain.
+
+Compute all $b_i$ by ordinary interval additions. Initialize a
+value at each $j$ to $b_j$ and sweep $i$ through the real indices.
+Upon entering an interval of $P_e$, add $-2c_e$ on the \emph{whole
+tree path} $P_e$. Undo this on leaving the interval. For each $i$,
+temporarily exclude $i$ from the minimum and add $b_i$ to the
+minimum over the remaining indices, including $0$. This gives the
+best cost with first index $i$. Remember a minimizing pair and
+recover its cut by traversal. Keep the best cut over all trees.
+
+\paragraph{Path additions.}
+Here are details of the data structure. One can use ordinary balanced
+segment trees on the chains, paying an extra logarithm. To avoid it
+we only have to change how they are balanced.
+
+Let $N_v$ be the subtree size at $v$. Give $v$ weight $w_v=1$ plus
+the size of its light child's subtree, if any. On a chain starting
+at $t$, these weights sum to $N_t$ by telescoping. Build an ordered
+tree on the chain, splitting into the portion before a weighted
+median, the median leaf, and the portion after it. Recurse on the
+two portions. At a leaf $v$ attach the tree for its light child if
+present. The resulting nested tree has depth $O(L)$. Indeed the
+cost of reaching $v$ from the top of its chain is
+$O(1+\log(N_t/w_v))$, since each recursive portion has at most half
+the weight. If we continue to a new chain at $t'$, then
+$N_{t'}\le w_v$. Thus the logarithms telescope and there are only
+$O(L)$ chains on a descent.
+
+At every segment store two minima with witnesses, one over its own
+chain entries and one over the attached subtrees. A lazy addition
+to the chain entries changes only the first. A root path visits a
+prefix on each of its chains. Descend to its endpoint in the nested
+tree, adding to the chain entries of earlier siblings and to the
+entry at each chain exit, including the final endpoint. Push pending additions on descent and
+recompute both minima on return. This takes $O(L)$ time, as does
+temporarily disabling a single index. An arbitrary path addition
+is the sum of two root path additions minus twice the root path
+addition to the lowest common ancestor. The dummy root cancels.
+Find these ancestors in $O(L)$ time by climbing chain tops.
+
+Building the trees takes $O(nL)$ time by scanning at each depth.
+There are $O(mL)$ interval events, sortable in $O(mL^2)$ time,
+so the claimed bound follows.
+
+\section{Total work}
+
+The first packing costs $O(mL^3)$. Each projection costs $O(mL^2)$
+and produces $M=O(mL)$ pairs. The total work to construct the order is
+dominated by
+\[
+ \underbrace{O(L)}_{\text{terminal rounds}}\cdot
+ \underbrace{O(mL)}_{\text{projected size}}\cdot
+ \underbrace{O(L)}_{\text{partition depth}}\cdot
+ \underbrace{O(L^4)}_{\text{work per unit of size}}
+ =O(mL^7).
+\]
+Rounding takes $O(mL^2)$. Since $K_*=O(L^4)$, the second packing
+uses $O(L^5)$ trees, each costing $O(mL)$ to generate and $O(mL^2)$
+to inspect. Thus exact recovery also costs $O(mL^7)$.
+Including preprocessing proves Theorem~\ref{main}. The constants are large, in particular the absolute leaf bound.
+
+\begin{thebibliography}{9}
+\raggedright
+\setlength{\itemsep}{2pt}
+\bibitem{acl}
+R. Andersen, F. Chung and K. Lang.
+\emph{Local Graph Partitioning using PageRank Vectors}.
+FOCS 2006. \href{https://snap.stanford.edu/class/cs224w-readings/andersen06localgraph.pdf}{Paper}.
+\bibitem{cq}
+C. Chekuri and K. Quanrud.
+\emph{Near-Linear Time Approximation Schemes for Some Implicit Fractional
+Packing Problems}. SODA 2017.
+\href{https://chekuri.cs.illinois.edu/papers/mwu-implicit-packing.pdf}{Author copy}.
+
+\bibitem{gmw}
+P. Gawrychowski, S. Mozes and O. Weimann.
+\emph{Minimum Cut in $O(m\log^2 n)$ Time}.
+ICALP 2020, Article 57.
+\href{https://doi.org/10.4230/LIPIcs.ICALP.2020.57}{doi:10.4230/LIPIcs.ICALP.2020.57}.
+
+\bibitem{hlrw}
+M. Henzinger, J. Li, S. Rao and D. Wang.
+\emph{Deterministic Near-Linear Time Minimum Cut in Weighted Graphs}.
+SODA 2024.
+\href{https://arxiv.org/abs/2401.05627}{arXiv:2401.05627}.
+
+\bibitem{hdt}
+J. Holm, K. de Lichtenberg and M. Thorup.
+\emph{Poly-Logarithmic Deterministic Fully-Dynamic Algorithms for
+Connectivity, Minimum Spanning Tree, 2-Edge, and Biconnectivity}.
+Journal of the ACM 48(4), 723--760, 2001.
+\href{https://doi.org/10.1145/502090.502095}{doi:10.1145/502090.502095}.
+
+\bibitem{karger}
+D. R. Karger.
+\emph{Minimum Cuts in Near-Linear Time}.
+Journal of the ACM 47(1), 46--76, 2000.
+\href{https://doi.org/10.1145/331605.331608}{doi:10.1145/331605.331608}.
+\end{thebibliography}
+\appendix
+\section{Giving more mass to successful starts}\label{faster}
+
+\begin{samepage}
+We can save one more logarithm. The key observation is that successful
+starts see very little of one another. At the time of a success we
+know this only for the \emph{earlier} starts. Symmetry turns this
+one-sided information into a bound on the largest final score.
+\par
+\end{samepage}
+
+\begin{proposition}
+The same scan, with a different starting mass and stopping rule,
+constructs the order in $O(mL^6)$ work. With the fixed-tree algorithm
+of Gawrychowski, Mozes and Weimann~\cite[Theorem 7]{gmw}, the entire
+minimum-cut algorithm takes $O((m+n)L^6)$ work.
+\end{proposition}
+
+Set $\sigma=\min(1,L/d^3)$ and $\beta=s/(10^4\gamma\sigma)$.
+Stop if $\beta^2<s$. The leaf bound is still absolute since then
+$s<10^{32}d^8$. Since $\min(L,d^2)\ge d$ and $\sigma\ge1/d^2$,
+we have $\beta\le s/10^{16}$. Thus during a scan $\beta\ge\sqrt s$,
+$s\ge10^{32}$, $d\ge100$ and $\beta\sigma\ge\sqrt{s}/d^2\ge1$.
+In particular the proof of~\eqref{gain} is unchanged.
+
+\paragraph{Bounding the final score.}
+Write $y=R\mathbf1_{I_+}$ for the final set of successes. We claim
+$\|y\|_\infty\le\sigma$. First, every success has
+$p_i(i)\le a=1/(10d^2)$. Indeed, at the first doubling reaching
+$k_j\ge12d^2$, we have $j\ge d/2$ because
+$k_{\lceil d/2\rceil}\ge12d^2$ for $d\ge100$. Thus
+$k_j<24d^2\le100(j+1)^2$. Even one entry reaching one outside $B$
+would stop the test. As $i$ is still outside $B$,
+$k_j p_i(i)<1.01$.
+
+Let $I_x=\{i\in I_+:y_i>x\}$ for $x\ge0$. Clipping as in
+Section~\ref{pr} gives $M_0(y-x\mathbf1)_+\le\mathbf1_{I_x}$.
+Indeed, the left side is nonpositive where $y_i\le x$ and at most
+$\mathbf1_{I_+}(i)-x$ elsewhere. Multiply by $R$ to obtain
+$(y-x\mathbf1)_+\le R\mathbf1_{I_x}$.
+Hence at every $i\in I_{x+2a}$ we have $(R\mathbf1_{I_x})_i>2a$,
+of which at most $a$ comes from $i$ itself. Order the successes by
+time. At a success $i$ the sum of $R_{ih}$ over earlier successes
+$h$ is at most $.11/\beta$ by the skip test. Counting each unordered
+pair in $I_x$ at its later endpoint gives
+\[
+ a|I_{x+2a}|
+ \le \sum_{\substack{i,h\in I_x\\i\ne h}}R_{ih}
+ \le (.22/\beta)|I_x|.
+\]
+Since $\beta\ge\sqrt{s}>2^{d/2-1}$ and $4.4d^2\le2^{d/4}$,
+the ratio $2.2d^2/\beta$ is at most $2^{-d/4}$. After
+$\lceil4L/d\rceil$ steps the size is at most $n2^{-L}<1$. The clipping inequality
+then bounds $y$ everywhere by $2a\lceil4L/d\rceil\le L/d^3$.
+Also $y\le\mathbf1$, proving the claim.
+
+\paragraph{Leakage and work.}
+Use the first inequality of~\eqref{leak}, bounding the discrepancy
+by $5\gamma\|Rz\|_\infty$. For $z=\mathbf1_{I_+\cap S}$ this gives
+$|I_+\cap S|\le27\gamma\sigma$, since $Rz\le y$. For the running
+input we have $A\le(1+\beta\sigma)\mathbf1$. Thus the same remainder
+proof now gives
+\[
+ .1|S\setminus B|
+ \le |S\cap B|+40\gamma\beta\sigma= |S\cap B|+.004s .
+\]
+
+Sum work along the recursion for one vertex. Successful tests cost
+$O(Q\gamma^2\sigma)$ per vertex of the region by the same charging
+argument. There are at most fourteen visits per $d$, and
+\[
+ \sum_{d=1}^L\gamma^2\sigma
+ = O\left(L\sum_{d\le\sqrt L}d^5
+        +L^5\sum_{d>\sqrt L}d^{-3}\right)=O(L^4).
+\]
+A stopped test charges $O(QL^2(j+1)^2)$ per vertex set aside.
+The skipped levels are disjoint, so $\sum(j+1)=O(L)$ and
+$\sum(j+1)^2=O(L^2)$ along each branch. The running estimate and
+child construction cost $O(QL^2)$ per vertex per depth. This gives
+$O(QtL^4)$ per terminal round and $O(mL^6)$ for the order.
+
+Finally inspect each of the $O(L^5)$ trees in $O(mL)$ work
+by~\cite[Theorem 7]{gmw}. Use the original graph, inserting missing
+tree edges with objective weight zero. Equivalently give them
+infinitesimal positive weights and compare sums lexicographically.
+The first coordinate then gives the exact original cut value.
+\end{document}
