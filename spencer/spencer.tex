@@ -1,0 +1,328 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor,caption,enumitem}
+\usepackage{float,aliascnt}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\Crefname{theorem}{Theorem}{Theorems}
+\Crefname{lemma}{Lemma}{Lemmas}
+\Crefname{algorithm}{Algorithm}{Algorithms}
+\Crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+\newcommand{\E}{\mathbb E}
+
+\DeclareMathOperator{\nnz}{nnz}
+\DeclareMathOperator{\sgn}{sign}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\title{A Simpler and Faster Algorithm for Spencer's Theorem\\
+by Sign Descent}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\hypersetup{pdftitle={A Simpler and Faster Algorithm for Spencer's Theorem by Sign Descent},pdfauthor={Trevor Vaughn}}
+\date{}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Given an $m\times n$ matrix $A$ with entries in $[-1,1]$, we find signs
+$x$ with $\norm{Ax}_\infty=O(\sqrt{n\log(2+m/n)})$ in
+$O(m+n+\nnz(A)\log(2m))$ expected time.
+
+In each phase we give every remaining column a random target sign.
+We pick a column, compare its target to a scaled weighted average of its
+entries, and take one step in the direction of the difference. Only
+rows meeting the column need their weights updated. To show that we
+can keep moving, we prove that if some choice of row weights could
+predict most of the targets, then a small multiset of rows could do
+so as well. There are too few such multisets.
+\end{abstract}
+
+\section{Introduction}
+Given $n$ subsets of an $n$-element set, can we split the elements
+into two parts so that every set is split nearly evenly? For a single
+set, a random split leaves an imbalance of at most $\sqrt n$ in
+expectation. Spencer~\cite{Spencer} showed that some split has
+imbalance at most $6\sqrt n$ on \emph{every} set.
+
+Write the sets as the rows of their incidence matrix $A$, and let
+$x_j\in\{-1,1\}$ indicate the part containing element $j$. Then the
+largest imbalance is $\norm{Ax}_\infty$. We give a simple algorithm
+for the general case of $m$ rows with entries in $[-1,1]$.
+
+\begin{theorem}\label{thm:main}
+Given $A\in[-1,1]^{m\times n}$, a randomized algorithm finds
+$x\in\{-1,1\}^n$ satisfying
+\[
+                  \norm{Ax}_\infty=O\big(\sqrt{n\log(2+m/n)}\big)
+\]
+in expected time
+\[
+       O\left(m+n+\nnz(A)\left\lceil
+                    \frac{\log(2m)}{\log(2+m/n)}\right\rceil\right).
+\]
+\end{theorem}
+
+For $m=n$ this is $O(n+\nnz(A)\log(2n))$ time. For $m\ge n^{1+\delta}$
+with any fixed $\delta>0$, it is linear in the input size.
+Every returned signing satisfies the bound.
+
+Bansal~\cite{Bansal} gave the first polynomial-time algorithm for
+Spencer's bound. Lovett and Meka~\cite{LM} gave an elementary random
+walk. Jain, Sah, and Sawhney~\cite{JSS} brought the running time down
+to nearly the number of nonzeros. Jambulapati, Reis, and
+Tian~\cite[Theorem~8]{JRT} gave a bound of $\nnz(A)\log^5 n$ up to
+factors polynomial in $\log\log n$, with constant success probability.
+
+\paragraph{Why use a random target?}
+A random signing can have exponentially little chance of working.
+For a square matrix of independent random signs and a fixed signing,
+the row sums independently exceed $C\sqrt n$ in absolute value with
+probability bounded away from zero for fixed $C$ and large $n$.
+Thus the expected fraction of good signings is exponentially small,
+so some fixed matrix has this property.
+
+Following the sign descent approach to spectral sparsification~\cite{V},
+we use the random signs as targets. Start at $x=0$ and imagine moving
+one coordinate at a time toward its target. We want to intervene
+when a row sum gets large. For example, if the sum in a row is large
+and positive, we would like to decrease the coordinates with positive
+entries in this row and increase those with negative entries.
+
+Give such a row a large weight, and include the negative of each row
+to handle negative sums in the same way. Suppose we pick column $j$
+and its target is $+1$. If the weighted average of its entries is
+negative, increasing $x_j$ helps both the target and the weighted
+sum of the rows. We are also willing to pay a small positive cost to
+approach the target. If the average is sufficiently positive, however,
+we \emph{decrease} $x_j$. Scaling the average to a number $g_j$, we
+move in direction $\sgn(\sigma_j-g_j)$ unless $\sigma_j$ and $g_j$ are
+close.
+
+We will bound the total distance the algorithm can move. Thus it
+suffices to show that until many coordinates reach endpoints, a
+constant fraction of the columns still allow a move. Otherwise the
+\emph{same} row weights would have to predict nearly all the targets.
+This is where we use the randomness of the targets.
+
+\section{How many signs can row averages predict?}\label{sec:target}
+We work in phases. At the start of a phase let $p$ be the number of
+coordinates strictly between $-1$ and $1$. Restrict the rows to these
+coordinates and write $a_1,\ldots,a_{2m}$ for the rows and their
+negatives. Set $L=\lceil\log_2(2+m/p)\rceil$, $D=\sqrt{pL}$, and $c=1/64$.
+Our goal is to bring at least $p/16$ coordinates to endpoints while
+changing each row sum by $O(D)$. Since we can move a total distance
+of order $p$ toward the targets, one unit of discrepancy should cost
+us on the order of $p/D$ units of progress. This explains the scaling
+in the following lemma.
+
+\begin{lemma}\label{lem:target}
+Choose $\sigma$ uniformly from $\{-1,1\}^p$. With probability at least
+$1/2$, every weighted average $g$ of the vectors $(cp/D)a_i$ satisfies
+\[
+                    \#\{j:|\sigma_j-g_j|\ge1/2\}\ge p/8 .
+\]
+\end{lemma}
+
+\begin{proof}
+If $p<128L$ then every $|g_j|\le cp/D<1/2$. Otherwise fix a weighted
+average $g$ violating the conclusion. Sample
+$k=\lceil p/(128L)\rceil$ rows independently according to its weights,
+and let $\widehat g$ be the average of the sampled rows scaled by $cp/D$.
+Then $\E\widehat g=g$. Each unscaled entry has variance at most one, so
+\[
+      \E\norm{\widehat g-g}_2^2
+        =\sum_{j=1}^p\operatorname{Var}(\widehat g_j)
+        \le p\left(\frac{cp}{D}\right)^2\frac1k
+        =\frac{c^2p^2}{kL}\le\frac p{32}.
+\]
+Some sample therefore has $|\widehat g_j-g_j|\ge1/2$ on at most $p/8$
+coordinates. Outside these and the fewer than $p/8$ exceptions for $g$,
+we have $|\widehat g_j-\sigma_j|<1$. Thus the signs of $\widehat g$,
+breaking ties arbitrarily but consistently, predict $\sigma$ with
+fewer than $p/4$ mistakes.
+
+There are few possible predictions because the order of the samples
+does not matter. Since $p/(128L)\le k\le p/(64L)$ and $m/p\le2^L$,
+\[
+ \log_2\binom{2m+k-1}{k}
+ \le k\log_2\big(e(1+2m/k)\big)
+ \le \frac{p}{64L}\log_2\big(e(1+256L\,2^L)\big)
+ \le \frac p8 ,
+\]
+where the last logarithm is at most $8L$ for $L\ge2$.
+Each prediction covers at most
+\[
+             \sum_{j\le p/4}\binom pj
+          \le 2^{p/4}\sum_{j=0}^p\binom pj 2^{-j}
+           = 2^{p/4}(3/2)^p
+\]
+targets. Since $(3/2)^5<2^3$, the predictions together cover at most
+$2^{p/8+p/4+3p/5}=2^{39p/40}<2^{p-1}$ targets.
+\end{proof}
+
+When $m=p$, for example, we can afford to sample a small constant
+fraction of the rows. Counting ordered lists would cost a factor of
+$\log p$ in the number of bits needed to describe the sample.
+
+\section{One column at a time}\label{sec:walk}
+Start at zero and assign arbitrary signs to empty columns. Use a single
+grid throughout the algorithm, with
+\[
+ b=\lceil\log_2(2m)\rceil,\qquad L_0=\lceil\log_2(2+m/n)\rceil,\qquad
+ K=\lceil b/L_0\rceil,\qquad h=1/K .
+\]
+Both endpoints lie on the grid, so a step of length $h$ from the
+interior cannot go past an endpoint. The two inequalities we need
+are $b\ge\log(2m)$ and $bh\le L_0\le L$. Unmarked logarithms are natural.
+
+At the start of a phase save the point $x^0$ and write $y=x-x^0$ on
+the $p$ remaining coordinates. If none remain, return $x$. If $p\le L$,
+round them arbitrarily and finish. Otherwise set aside the
+$\lfloor p/32\rfloor$ remaining columns with the most nonzeros for
+this phase. This is only for the running time. Run \Cref{alg:phase}.
+On failure restore $x^0$ and try again with fresh randomness.
+On success begin the next phase.
+
+\begin{algorithm}[H]
+\caption{One attempt to fix at least $p/16$ coordinates}\label{alg:phase}
+Choose independent uniform target signs $\sigma_1,\ldots,\sigma_p$.
+Give every signed row weight $w_i=1$ and maintain $W=\sum_i w_i$.
+Repeat up to $512pK$ times.
+\begin{enumerate}[leftmargin=2em,itemsep=3pt,topsep=4pt]
+\item Pick a uniform column $j$ among the original $p$. Skip this iteration
+if $j$ is set aside or has reached an endpoint.
+\item Compute
+$\displaystyle g_j=\frac{cp}{D}\sum_i\frac{w_i}{W}a_{ij}$.
+Skip this iteration if $|\sigma_j-g_j|<1/2$.
+\item Put $s=\sgn(\sigma_j-g_j)$ and $x_j\gets x_j+hs$.
+For each signed row meeting column $j$, set
+\[
+                  z_i=\frac{bh}{D}s a_{ij},\qquad
+                  w_i\gets w_i(1+z_i+z_i^2).
+\]
+\item Succeed as soon as at least $p/16$ coordinates have reached endpoints.
+\end{enumerate}
+If the loop ends without success, report failure.
+\end{algorithm}
+
+\subsection{What a step costs}
+We would like row $i$ to have weight $\exp(b a_i^\top y/D)$.
+Then a row sum of $D$ alone would give the row at least as much weight
+as all the rows had initially. A step changes the exponent by $z_i$.
+We use $1+z_i+z_i^2$ as a convenient upper bound on $e^{z_i}$.
+Indeed $|z_i|\le bh/D\le L/D\le1$ since $p>L$, and the terms of degree
+at least two in the exponential series sum to at most $(e-2)z_i^2$.
+Consequently $w_i\ge \exp(b a_i^\top y/D)$ and $W\ge2m$,
+where the second inequality follows by pairing opposite rows.
+
+To see how much we can afford to increase the weights, consider
+\[
+                  F=\frac{cp}{b}\log\frac W{2m}-\sigma^\top y .
+\]
+The first term charges for discrepancy and the second rewards progress
+toward the targets. The potential starts at zero and stays above $-2p$.
+By $\log(1+u)\le u$ the change in the first term is at most
+\[
+        \frac{cp}{b}\sum_i\frac{w_i}{W}(z_i+z_i^2)
+          \le hs g_j+\frac{cp}{b}\frac{b^2h^2}{D^2}
+          = hs g_j+ch\frac{bh}{L}.
+\]
+The linear term is exactly the weighted average used to decide which
+way to move, times the signed step length. Since $bh\le L$, we get
+\[
+      \Delta F\le hs(g_j-\sigma_j)+ch
+                 =-h|g_j-\sigma_j|+ch\le-h/4 .
+\]
+Thus there are at most $8pK$ moves. Also $F\le0$ implies
+$\log(W/(2m))\le 2b/c$. For each signed row we obtain
+$a_i^\top y\le (D/b)\log W\le (1+2/c)D$.
+This bounds the discrepancy throughout the attempt for every target.
+
+
+\subsection{Why we reach endpoints}
+Call a target good if it satisfies \Cref{lem:target}. Until success,
+at least $p/8-p/32-p/16=p/32$ coordinates of a good target allow a
+move, after accounting for the columns set aside and those already at
+endpoints. The lemma applies even though the weights depend on all the
+earlier moves toward the same target.
+
+Fix a good target and let $T$ count the iterations performed. Given
+that an iteration is reached, it produces a move with probability at
+least $1/32$. Summing over iterations, the expected number of moves
+is at least $\E T/32$. Hence $\E T\le256pK$ and the chance of using
+all $512pK$ iterations is at most $1/2$. Since a target is good with
+probability at least $1/2$, each attempt succeeds with probability at
+least $1/4$. We never have to test whether a target is good.
+
+Each success leaves at most $15p/16$ coordinates. The last rounding
+costs at most $2p\le2D$ per row. Grouping the phases by size, with
+$O(1)$ sizes in each interval $(2^{-r-1}n,2^{-r}n]$, gives total discrepancy
+\[
+      O\left(\sum_{r\ge0}\sqrt{2^{-r}n(\log(2+m/n)+r)}\right)
+             =O\big(\sqrt{n\log(2+m/n)}\big).
+\]
+
+\subsection{Running time}\label{sec:time}
+A long column could survive many phases. Setting aside the longest
+columns ensures that we read a column of length $d$ only when many
+remaining columns have length at least $d$.
+
+Use counting sort on column lengths once and filter the list after each
+phase. A timestamp on each row makes its weight implicitly one until
+first read in an attempt. Initialize $W=2m$ and add each weight change
+to it. Let $d_p$ be the length of the longest column we may read in
+a phase of size $p$. An attempt costs $O(Kp\,d_p)$, including the cost
+of saving and restoring $x^0$ on these $p$ coordinates.
+
+Let $n_d$ count the original columns of length at least $d$. If $d_p\ge d$,
+the columns set aside and one more give $n_d\ge\lfloor p/32\rfloor+1>p/32$.
+Since phase sizes decrease geometrically, their sum over these phases
+is $O(n_d)$. Thus for every sequence of phase sizes,
+\[
+              \sum_p p\,d_p
+                =\sum_{d\ge1}\sum_{p:\,d_p\ge d}p
+                =O\left(\sum_{d\ge1}n_d\right)
+                =O(\nnz(A)).
+\]
+From any starting point a phase takes at most four attempts in
+expectation. Taking conditional expectations and including the initial
+scan gives $O(m+n+K\nnz(A))$, proving \Cref{thm:main}.
+
+\paragraph{Precision.}
+The algorithm above counts arithmetic operations, square roots, and
+uniform index samples. For word-size rational inputs the same time
+bound holds with $O(\log(m+n))$-bit words. Round entries toward zero
+to multiples of $1/n$, costing at most one in final discrepancy.
+Use $\lceil\sqrt{pL}\rceil$ for $D$, which only improves the sampling
+and step bounds. Initialize weights to $pK$ and round each updated
+weight up to an integer. In the potential replace $2m$ by $2mpK$
+and in the weight lower bound use $w_i/(pK)$. The extra cost per move
+is at most
+$(cp/b)\cdot 2m/(2mpK)\le ch$,
+so the decrease is still at least $h/4$. Consequently
+$W\le2mpK\exp(2b/c)$ is polynomially bounded. Clearing common
+denominators now gives integer calculations on a constant number of
+words. The integer parameters can be found by doubling and binary
+search in $O(m+n)$ total time.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

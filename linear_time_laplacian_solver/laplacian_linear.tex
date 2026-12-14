@@ -15,7 +15,7 @@
 \newcommand{\Level}{\mathsf{Level}}
 \newcommand{\op}[1]{\left\lVert #1\right\rVert_*}
 \newcommand{\rms}[2]{\left(\E\norm{#1}{#2}^2\right)^{1/2}}
-\title{A Linear-Time Laplacian Solver by Random Ball Growing}
+\title{A Linear-Time Laplacian Solver}
 \author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
 \date{}
 
@@ -576,13 +576,6 @@ Each row costs $O(m)$ apart from this setup. If $m^3<N$, we can instead solve di
 
 Start at zero and make $\lceil\log(1/\epsilon)\rceil$ corrections $x\gets x+\Level(0)(b-Ax)$ with fresh randomness. Conditional on the current error,~\eqref{eq:ind} reduces its expected squared energy by a factor of at least two. The initial squared energy is $b^\top A^\dagger b$. All sampling decisions are independent of the demand. For fixed randomness the correction is therefore linear, as is the final answer. This proves Theorem~\ref{thm}.
 
-\begin{thebibliography}{KKT}
-\setlength{\itemsep}{2pt}
-\bibitem[BF]{BF} Michael A. Bender and Mart\'in Farach-Colton.
-\href{https://ics.uci.edu/~eppstein/261/BenFar-LCA-00.pdf}{The LCA Problem Revisited}. LATIN, 2000.
-\bibitem[JS]{JS} Arun Jambulapati and Aaron Sidford.
-\href{https://arxiv.org/abs/2011.08806}{Ultrasparse Ultrasparsifiers and Faster Laplacian System Solvers}. arXiv:2011.08806, version 2, 2023.
-\bibitem[KKT]{KKT} David R. Karger, Philip N. Klein and Robert E. Tarjan.
-\href{https://people.csail.mit.edu/karger/Papers/mst.pdf}{A Randomized Linear-Time Algorithm to Find Minimum Spanning Trees}. Journal of the ACM, 1995.
-\end{thebibliography}
+\bibliographystyle{alpha}
+\bibliography{references}
 \end{document}
