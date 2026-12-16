@@ -1,0 +1,374 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,enumitem,aliascnt,caption,needspace}
+\usepackage{algorithm}
+\usepackage[indLines=true,noEnd=true,rightComments=true,italicComments=true]{algpseudocodex}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\title{Selected-Entry Matrix Multiplication}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Selected-Entry Matrix Multiplication},pdfauthor={Trevor Vaughn}}
+
+\begin{document}
+\maketitle
+
+Let $X\in\mathbb Z^{n\times d}$ and $Y\in\mathbb Z^{d\times m}$.
+We are given $w$ positions in the product $XY$ and want the
+corresponding entries.
+
+\begin{theorem}[Selected-entry matrix multiplication]
+\label{thm:selected_entry_matrix_multiplication}
+For every constant $0<\tau\le1$, there is an integer
+$\kappa=O(\tau^{-2})$ such that, if $d^\kappa\le\min\{n,m\}$,
+any $w\ge1$ distinct specified entries of $XY$ can be computed
+deterministically in time
+\begin{equation}\label{eq:selected_entry_bound}
+\widetilde O\!\left((n+m)d^\kappa+d^\tau\sqrt{nmw}\right).
+\end{equation}
+The input entries are integers of magnitude polynomial in $n+m$.
+\end{theorem}
+
+\section{Sharing and recovering block products}
+
+Computing each requested dot product separately costs $O(wd)$.
+To share work we modify the construction of Karingula and
+Lovett~\cite{KL26}. First split the middle dimension into four
+parts. For a block product $C=UV$ with $R$ block rows and $S$
+block columns, we need
+\[
+           C_{r,c}=\sum_{\ell=1}^4 U_{r,\ell}V_{\ell,c}.
+\]
+How close can we get to one smaller multiplication per output
+block, and still recover a single entry cheaply?
+
+Suppose we add several left factors together, do the same on
+the right and multiply the sums. Each output gets its intended
+product along with all the cross terms. We can afford one private
+multiplication per output to remove them, provided the shared
+products cost very little per output. This suggests giving each
+output a fixed number of products while making the number of
+outputs using each product arbitrarily large.
+
+\paragraph{The grid and its output addresses.}
+Consider the $k$-dimensional grid $[9]^k$. We use nine slots so
+we can arrange the four summands in a $2\times2$ square and add
+one row and one column of checksums. Regard each coordinate line
+(obtained by varying one coordinate and fixing the others) as an output
+block, and each grid point as a shared multiplication. Every line has
+nine points, but every point belongs to $k$ lines. Hence
+$k9^{k-1}$ outputs use just $9^k$ shared products, or $9/k$ per
+output. For $k=2$, these are the rows, columns, and intersections of a
+$9\times9$ grid. Increasing the dimension increases the number of outputs
+that can reuse the product at any point.
+
+To make this incidence pattern compatible with matrix multiplication,
+regard each grid coordinate as a pair in $[3]^2$ and write
+\[
+z=((a_1,b_1),\ldots,(a_k,b_k)),\qquad a_h,b_h\in[3].
+\]
+A line in direction $h$ fixes all pairs except $(a_h,b_h)$; let
+$a_{-h}$ and $b_{-h}$ denote the tuples of the remaining first and
+second coordinates. Assign that line the output-matrix address
+\begin{equation}\label{eq:selected_line_address}
+\underbrace{(h,a_{-h})}_{\text{output row}},\qquad
+\underbrace{b_{-h}}_{\text{output column}}.
+\end{equation}
+These addresses give $R=k3^{k-1}$ possible rows and $S=3^{k-1}$
+columns, and thus identify all $RS=k9^{k-1}$ output blocks with the
+coordinate lines. The nine points on a line, obtained by varying
+$(a_h,b_h)=(i,j)$, will provide the nine terms indexed by
+$(i,j)\in[3]^2$.
+
+The asymmetric labeling is deliberate: a left input belongs to a matrix
+row, governed by the $a$-coordinates, while a right input belongs to a
+matrix column, governed by the $b$-coordinates. This is what will make
+the interference from other lines manageable.
+
+\paragraph{What we multiply at a grid point.}
+We will encode the four left blocks of each row $r$ in a $3\times3$
+table $P_r(i,j)$ and the four right blocks of each column $c$ in a
+table $Q_c(i,j)$. The precise padding will be specified when we need
+to recover the outputs. For now, note that $P_r$ depends only on
+matrix row $r$, and $Q_c$ only on matrix column $c$.
+
+At a grid point $z$, one line passes in each direction $h$. That line
+uses entry $(a_h,b_h)$ from the two tables associated with its output.
+We pool all $k$ contributions into a single smaller matrix product:
+\begin{equation}\label{eq:selected_grid_product}
+\begin{aligned}
+A_z&=\sum_{h=1}^kP_{(h,a_{-h})}(a_h,b_h),\\
+B_z&=\sum_{h=1}^kQ_{b_{-h}}(a_h,b_h),
+\qquad W_z=A_zB_z.
+\end{aligned}
+\end{equation}
+The same $W_z$ is used by all $k$ output lines passing through $z$.
+Its factors contain contributions from different outputs, so expanding
+$W_z$ produces unwanted cross terms. What makes the construction work
+is the form these terms take when we follow one line through its nine
+points.
+
+\paragraph{Why the interference separates.}
+The case $k=2$ shows the mechanism. Fix a line in direction $1$, with
+$(a_2,b_2)=(u,v)$. Its nine grid points are
+$z^{ij}=((i,j),(u,v))$, and the pooled product at each point is
+\begin{equation}\label{eq:selected_cross_product}
+W_{z^{ij}}=
+\bigl(P_{(1,u)}(i,j)+P_{(2,i)}(u,v)\bigr)
+\bigl(Q_v(i,j)+Q_j(u,v)\bigr).
+\end{equation}
+The first terms are the factors intended for our output. The foreign
+left term $P_{(2,i)}(u,v)$ varies only with $i$, whereas the foreign
+right term $Q_j(u,v)$ varies only with $j$.
+
+The same observation holds for any $k$. Fix a line in direction $h$,
+with output row $r=(h,a_{-h})$ and column $c=b_{-h}$, and write
+$z^{ij}$ for its point with $(a_h,b_h)=(i,j)$. Our line contributes
+$P_r(i,j)$ and $Q_c(i,j)$ there. For every other direction
+$\ell\ne h$, its table position $(a_\ell,b_\ell)$ stays fixed as
+$(i,j)$ varies. Its left table is indexed by $(\ell,a_{-\ell})$,
+which can change with $i$ but not $j$; its right table is indexed by
+$b_{-\ell}$, which can change with $j$ but not $i$. Summing all
+foreign contributions gives
+\begin{equation}\label{eq:selected_error_form}
+A_{z^{ij}}=P_r(i,j)+x_i,\qquad
+B_{z^{ij}}=Q_c(i,j)+y_j
+\end{equation}
+for some blocks $x_i,y_j$. Thus the entire interference is
+\emph{separable}: the unwanted left factors depend only on the first
+coordinate of the slot and the unwanted right factors only on the
+second. We next choose the padding so that this special interference
+can be removed with one correction product.
+
+\paragraph{Checksums and the decoder.}
+To recover $C_{r,c}$, we want the mixed terms to vanish when the nine
+products in \eqref{eq:selected_error_form} are added. It suffices to
+make every column of $P_r$ and every row of $Q_c$ sum to zero.
+A zero last column of $P_r$ and zero last row of $Q_c$ will also reveal
+the unwanted factors $x_i,y_j$, allowing us to subtract what remains.
+Both properties follow by adjoining checksums to the four original
+blocks.
+
+Let $p_{11},p_{12},p_{21},p_{22}$ be the four left blocks from row
+$r$ of $U$, in order, and let $q_{11},q_{12},q_{21},q_{22}$ be the
+four right blocks from column $c$ of $V$. Set
+\begin{equation}\label{eq:selected_checksum_tables}
+P_r=\begin{pmatrix}
+p_{11}&p_{12}&0\\
+p_{21}&p_{22}&0\\
+-p_{11}-p_{21}&-p_{12}-p_{22}&0
+\end{pmatrix},\qquad
+Q_c=\begin{pmatrix}
+q_{11}&q_{12}&-q_{11}-q_{12}\\
+q_{21}&q_{22}&-q_{21}-q_{22}\\
+0&0&0
+\end{pmatrix}.
+\end{equation}
+Each new entry of $P_r$ is paired with a zero entry of $Q_c$ (or
+vice versa), so the desired output is still
+\begin{equation}\label{eq:selected_encoded_output}
+C_{r,c}=\sum_{i,j\in[3]}P_r(i,j)Q_c(i,j).
+\end{equation}
+By construction,
+\begin{equation}\label{eq:selected_zero_sums}
+\sum_iP_r(i,j)=0,\qquad \sum_jQ_c(i,j)=0,
+\qquad P_r(i,3)=Q_c(3,j)=0.
+\end{equation}
+
+For our fixed line, expand the nine shared products. By
+\eqref{eq:selected_error_form} and the zero-sum conditions,
+\[
+\begin{aligned}
+\sum_{i,j\in[3]}W_{z^{ij}}
+&=\sum_{i,j}(P_r(i,j)+x_i)(Q_c(i,j)+y_j)\\
+&=C_{r,c}
+  +\sum_j\Bigl(\sum_iP_r(i,j)\Bigr)y_j
+  +\sum_i x_i\Bigl(\sum_jQ_c(i,j)\Bigr)\\
+&\qquad+\Bigl(\sum_i x_i\Bigr)\Bigl(\sum_j y_j\Bigr)\\
+&=C_{r,c}+\Bigl(\sum_i x_i\Bigr)\Bigl(\sum_j y_j\Bigr).
+\end{aligned}
+\]
+The two mixed sums vanish, and the remaining interference factors
+as one product. The zero borders give $x_i=A_{z^{i3}}$ and
+$y_j=B_{z^{3j}}$, so this last product can be formed from the
+same pooled input factors. Subtracting it recovers our output:
+\begin{equation}\label{eq:selected_grid_decoder}
+C_{r,c}=\sum_{i,j\in[3]}W_{z^{ij}}
+-\Bigl(\sum_{i=1}^3A_{z^{i3}}\Bigr)
+ \Bigl(\sum_{j=1}^3B_{z^{3j}}\Bigr).
+\end{equation}
+The identity holds for every output line. Each uses nine grid-point
+products and one private correction; the grid-point products are
+computed only once for all lines through their points. Thus the full
+$R\times S$ block product uses
+\begin{equation}\label{eq:selected_child_count}
+T=\underbrace{9^k}_{\text{shared}}+
+  \underbrace{RS}_{\text{private}}
+ =(k+9)9^{k-1},\qquad
+\frac{T}{RS}=1+\frac9k
+\end{equation}
+smaller matrix products instead of $4RS$. As $k$ increases, the cost
+approaches one smaller product per output. We now show that much of
+this saving survives even if only a sparse set of entries is requested.
+
+\section{Recursion and running time}
+
+\paragraph{Following only requested entries.}
+Apply the block identity to a product of dimensions
+$N\times D$ by $D\times M$. Divide the outer dimensions into $R$
+and $S$ blocks and the middle dimension into four blocks. Every
+shared or private child is a product of dimensions
+$(N/R)\times(D/4)$ by $(D/4)\times(M/S)$.
+
+Because the decoder in \eqref{eq:selected_grid_decoder} is an identity of
+matrices, one requested scalar entry needs only the corresponding entry
+from nine shared child products and one private child product. Recursively
+request these entries, merging identical requests to a shared child.
+For example, two output lines through $z$ may both request local
+entry $(i,j)$. They send just one request for $W_z(i,j)$, but
+each still needs its own private correction. If their local
+positions differ, both requests to $W_z$ survive. At middle dimension one, the remaining requests
+are scalar multiplications, and the decoder reconstructs the answers
+on the way back up.
+
+\paragraph{Measuring how much sharing survives.}
+Consider a subproblem with $z$ requested scalar entries among $s$
+possible output entries. The private children partition the output
+matrix, so together they have $s$ possible positions and receive
+exactly $z$ requests. A request can reach nine shared children, but
+there are only $9^k$ shared child matrices, each with $s/(RS)$
+positions. Thus the shared children have a total of $(9/k)s$
+possible positions and receive at most $9z$ requests:
+\[
+\begin{array}{c|cc}
+&\text{requests}&\text{possible positions}\\\hline
+\text{private children}&z&s\\
+\text{shared children}&\le9z&(9/k)s.
+\end{array}
+\]
+A request count alone gives a factor of ten per level. A count
+of positions loses the dependence on $w$. Even taking the
+geometric mean of the two totals in the table would give a
+factor $\sqrt{10(1+9/k)}$, bounded away from one. The small
+number of positions benefits precisely the shared children,
+so take the geometric mean separately for each child.
+
+At a recursion level, let $z_v$ and $s_v$ denote the requests and
+possible positions of each subproblem $v$, and put
+\[
+\Phi=\sum_v\sqrt{z_vs_v}.
+\]
+Because $z_v\le s_v$, this potential bounds the total number of
+requested entries. Moreover, Cauchy--Schwarz bounds the potential
+of any family of children by the geometric mean of its total
+requests and total possible positions. Hence the private children
+of one parent contribute at most $\sqrt{zs}$, and its shared
+children at most
+$\sqrt{9z\cdot(9s/k)}=(9/\sqrt{k})\sqrt{zs}$.
+Consequently, writing $\Phi_j$ for the potential at depth $j$,
+\begin{equation}\label{eq:selected_potential_bound}
+\Phi_{j+1}\le\left(1+\frac9{\sqrt{k}}\right)\Phi_j,
+\qquad \Phi_0=\sqrt{NMw}.
+\end{equation}
+The factor tends to one as $k$ grows, precisely because the potential
+captures the reuse that a naive request count would miss.
+With $t=\log_4 D$ levels, the leaf multiplications and the work of
+reconstructing requested entries take
+\[
+\widetilde O\!\left(\sqrt{NMw}
+       \left(1+\frac9{\sqrt{k}}\right)^t\right).
+\]
+
+\paragraph{Preparing the smaller matrices.}
+The potential bounds the multiplication and reconstruction work, not
+the cost of constructing child inputs. Every child input entry is a
+signed sum of $O(k)$ parent entries. We prepare the inputs of
+\emph{all} children, including those without requested entries.
+This cost gives the additive term in the theorem.
+
+At depth $j$, there are at most $T^j$ subproblems. Each has left
+input size $ND/(4R)^j$ and right input size $MD/(4S)^j$. Summing
+the work of forming their inputs over all levels gives
+\begin{equation}\label{eq:selected_preparation_sum}
+\begin{aligned}
+O_k\!\left(\sum_{j=1}^t\left[
+ND\left(\frac{T}{4R}\right)^j
++MD\left(\frac{T}{4S}\right)^j\right]\right)
+=O_k\!\left(N\left(\frac TR\right)^t
+             +M\left(\frac TS\right)^t\right).
+\end{aligned}
+\end{equation}
+By \eqref{eq:selected_child_count} and the definitions of $R,S$,
+\[
+\frac TR=\left(1+\frac9k\right)3^{k-1},\qquad
+\frac TS=(k+9)3^{k-1}.
+\]
+Thus, with
+\begin{equation}\label{eq:selected_kappa}
+\kappa=\left\lceil\log_4\bigl((k+9)3^{k-1}\bigr)\right\rceil,
+\end{equation}
+preparing all child inputs costs $O_k((N+M)D^\kappa)$.
+
+\Needspace{12\baselineskip}
+\paragraph{Choosing the parameters.}
+The two bounds explain the parameter choice: larger $k$ reduces the
+cost of following requests but increases the cost of preparing the
+child matrices. Choose
+\[
+k=\max\left\{4,\left\lceil
+\left(\frac9{4^\tau-1}\right)^2\right\rceil\right\}.
+\]
+Then $1+9/\sqrt{k}\le4^\tau$ and
+$\kappa=O(k)=O(\tau^{-2})$. Since $D=4^t$, the cost of following
+requests is $\widetilde O(D^\tau\sqrt{NMw})$, while preparing the
+inputs costs $O_k((N+M)D^\kappa)$.
+
+Finally, pad $d$ to a power $D$ of four and the outer dimensions to
+multiples of $R^t$ and $S^t$. Since
+$R^t,S^t\le D^\kappa=O_k(d^\kappa)$, the assumption
+$d^\kappa\le\min\{n,m\}$ keeps the padded dimensions at
+$N=O_k(n)$ and $M=O_k(m)$. Each level introduces only $O(k)$
+additions per entry, so the intermediate integers still have
+$O_k(\log(n+m))$ bits. Combining the two costs proves
+\eqref{eq:selected_entry_bound}; the case $d=1$ is immediate.
+
+\paragraph{Improved constants.}
+The same idea works with $q\times q$ checksum tables, starting from
+$(q-1)^2$ products. The grid then has side length $q^2$, and each
+recursion level reduces the middle dimension by a factor of
+$(q-1)^2$. Taking $q=4$ instead of $q=3$ slightly improves the
+parameters: in the regime $n=m=N$ and $w=N^2/\sqrt d$,
+optimizing them increases the exponent saving from approximately
+$0.0001816$ to $0.0002050$. We use $q=3$ for simpler notation.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro modified the construction of
+Karingula and Lovett~\cite{KL26}, analyzed the modification, and wrote
+this exposition.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

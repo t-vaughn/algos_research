@@ -1,0 +1,587 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,enumitem,aliascnt,caption,needspace}
+\usepackage{algorithm}
+\usepackage[indLines=true,noEnd=true,rightComments=true,italicComments=true]{algpseudocodex}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+
+\title{Directed Low-Diameter Decomposition}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Directed Low-Diameter Decomposition},pdfauthor={Trevor Vaughn}}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\begin{document}
+\maketitle
+Let $G=(V,E,w)$ be a directed graph with $n$ vertices, $m$ arcs and
+nonnegative arc lengths. Fix $D>0$.
+A \emph{low-diameter decomposition} (LDD) removes a random set of arcs
+$F$ such that every strongly connected component (SCC) of $G-F$ has
+\emph{weak diameter} at most $D$: for $u,v$ in the same component,
+$d_G(u,v)\le D$, where the connecting path may leave the component.
+Its \emph{loss} is the least $\ell$ satisfying
+\begin{equation}
+ \Pr[e\in F]\le\min\left\{1,\frac{\ell w(e)}D\right\}
+ \qquad(e\in E).
+ \label{eq:ldd_loss}
+\end{equation}
+\begin{theorem}[Directed low-diameter decomposition]
+\label{thm:ldd_fast}
+For nonnegative polynomially bounded integral arc lengths, a
+directed low-diameter decomposition of weak diameter at most $D$
+and loss $O(\log n\log\log n)$ can be constructed in expected time
+\[
+ O((m+n\log\log n)\log n).
+\]
+\end{theorem}
+
+\section{Carving in one direction}
+\label{subsubsec:directed_ldd}
+
+An outward ball gives paths from its center to its vertices. To
+bound distances in both directions we could intersect it with an
+inward ball about the same center. At radii at most $D/2$ the
+intersection has weak diameter at most $D$, but it may consist of
+the center alone. In that case we would like to keep a whole ball
+as a recursive problem. How small must the ball be to pay for the
+search that found it?
+
+Discard self-loops and retain only the shortest arc of each ordered
+pair, assigning its cut decision to all parallel copies. Hence
+$m\le n^2$. If $D<1$, delete every positive-length arc; below assume
+$D\ge1$. We process initial SCCs independently and ignore isolated
+vertices.
+
+\paragraph{Degree volume and one-sided carving.}
+Fix a recursive instance $H$ with $M$ arcs. Throughout an attempt on
+$H$, use its original degrees to define
+\begin{equation}
+ T=2M,\qquad \mu(X)=\sum_{v\in X}\deg_H(v).
+ \label{eq:ldd_volume}
+\end{equation}
+An arc internal to $X$ contributes two to $\mu(X)$, and an arc
+crossing its boundary contributes one. Therefore
+\begin{equation}
+ |E(H[X])|\le\frac{\mu(X)}2,
+ \qquad |E(H[V(H)\setminus X])|\le M-\frac{\mu(X)}2.
+ \label{eq:ldd_volume_bounds}
+\end{equation}
+Thus a small-volume set contains few arcs, while every component
+outside a large-volume set contains few arcs. Keeping degrees fixed as
+vertices are removed makes volume suitable for sampling as well.
+
+We use the directed variant~\cite{LMR25} of the ball carving scheme of
+C\u{a}linescu, Karloff, and Rabani (CKR)~\cite{CKR}.
+Write $B_J^+(s,r)=\{v:d_J(s,v)\le r\}$ and
+$B_J^-(s,r)=\{v:d_J(v,s)\le r\}$. A \emph{$\sigma$-pass},
+$\sigma\in\{+,-\}$, fixes a graph snapshot $J$, some centers, and a
+common radius $r$. Take $J$ to be the graph induced by the vertices
+still present at the start of the pass. Process the centers in random
+order. At center $s$, if $U$ is the current remainder, carve
+$P=B_J^\sigma(s,r)\cap U$.
+For $\sigma=+$ it deletes arcs from $P$ to $U\setminus P$; for
+$\sigma=-$ it deletes arcs from $U\setminus P$ to $P$.
+Then $P$ is removed from $U$.
+
+A surviving cycle cannot leave $P$ in an outward pass or enter $P$ in
+an inward pass. Thus no SCC meets both $P$ and $U\setminus P$, and we
+can process the pieces and the final remainder independently.
+Throughout the pass distances are measured in the \emph{fixed} graph
+$J$, even along paths through previously carved vertices. Moreover
+all sampled centers are processed, including those already carved.
+These conventions are essential: a center sampled inside a ball must
+still reach its target, regardless of earlier carving.
+
+\begin{lemma}[Random-order carving]
+\label{lem:ldd_ckr}
+Suppose a $\sigma$-pass uses $k$ fixed centers in random order and a
+common radius uniform in $[a,b]$, where $a<b$. It cuts an arc $e$ with
+probability at most $H_k w(e)/(b-a)$, where
+$H_k=\sum_{j=1}^k1/j\le1+\ln(k+1)$. Its searches can be implemented
+so that the number $R_v$ of scans at a vertex $v$ satisfies
+\begin{equation}
+ \mathbb E R_v\le H_k,\qquad \mathbb E[2^{R_v}]\le k+1.
+ \label{eq:ldd_record_moment}
+\end{equation}
+A scan costs $O(\deg_J(v)+\log\log n)$ time for polynomially bounded integer lengths.
+\end{lemma}
+\begin{proof}
+Consider an outward pass and $e=u\to v$. A center $s$ can cut $e$
+only if
+$d_J(s,u)\le r<d_J(s,v)\le d_J(s,u)+w(e)$, so the permissible
+radii have total length at most $w(e)$. Rank the centers by their
+distance to $u$, breaking ties consistently. To cut $e$, the center of rank $j$
+must precede all $j-1$ closer centers, or one of them would already
+have carved $u$. This event has probability $1/j$ independently of
+$r$, so the cut probability is at most $\sum_{j=1}^k w(e)/(j(b-a))$.
+For an inward pass, reverse the arcs.
+
+For the searches, store at each vertex the smallest distance reached
+by an earlier center. If a new search reaches $v$ at a distance no
+smaller than this record, it need not continue through $v$: every
+radius-$r$ continuation would already have been reached by the earlier
+center. Thus a vertex is scanned only at record minima among the
+center distances. Break ties by center index. In a random
+order the record indicators $I_j$ are independent with means $1/j$.
+Ties and unreachable centers can only reduce the scan count, so
+$\mathbb E R_v\le H_k$ and
+$\mathbb E 2^{R_v}\le\prod_{j=1}^k\mathbb E(1+I_j)=k+1$.
+
+Dijkstra's keys fit in a word. With Thorup's queue~\cite{Thorup}
+(see also \cite[Theorem~1]{integer_priority_queues}), each scan costs
+$O(\log\log n)$ for delete-min and $O(1)$ per arc for insertions
+and decrease-key operations.
+\end{proof}
+
+To sample centers at rate $\rho$, take $\lceil\rho\rceil$
+independent draws from $\Pr[s=v]=\deg_H(v)/T$, discard duplicates
+and vertices outside the current snapshot. For $\rho\ge T$, use
+every vertex of the snapshot instead. For any fixed set $X$ in the snapshot,
+\begin{equation}
+ \Pr[S\cap X=\varnothing]
+ \le\left(1-\frac{\mu(X)}T\right)^{\lceil\rho\rceil}
+ \le e^{-\rho\mu(X)/T}.
+ \label{eq:ldd_miss}
+\end{equation}
+One alias table, constructed in $O(M)$ time, supports all these draws
+in $O(1)$ time each.
+
+The main use of the sampling bound is \emph{opposite-direction
+coverage}. If $s\in B_J^+(u,r)$, then $u\in B_J^-(s,r)$, and
+conversely. Hence an inward pass of radius at least $r$ removes $u$
+whenever it samples any vertex of $B_J^+(u,r)$; an outward pass
+similarly covers a large inward ball. In particular, a vertex whose
+ball in the opposite direction has volume greater than $T/q$
+survives with probability at most $e^{-\rho/q}$. The ball and the
+snapshot must be fixed before the centers of this pass are sampled.
+
+\paragraph{Pivot, peel, and bootstrap.}
+A center with two large balls lets us finish their intersection and
+shrink every other recursive problem. Otherwise we can carve a small
+ball in at least one direction. We want enough such centers in the
+\emph{same} direction to protect the next pass from oversized balls.
+
+Draw $K$ degree-weighted samples, which we call probes, for a sufficiently large constant $K$.
+For $\sigma\in\{+,-\}$, call $s$ \emph{$\sigma$-small} when
+$\mu(B_H^\sigma(s,D/4))\le T/4$.
+
+If some probe $s$ is large in both directions, independently choose
+$r_+,r_-$ uniformly from $[D/4,D/2]$ and cut the outgoing boundary of
+$B_H^+(s,r_+)$ and the incoming boundary of $B_H^-(s,r_-)$.
+Every resulting SCC is either contained in or disjoint from each ball.
+An SCC in their intersection has weak diameter at most $D$: the route
+$u\to s\to v$ has length at most $r_-+r_+\le D$. Every other SCC
+avoids a ball of volume greater than $T/4$, so it contains fewer than
+$3M/4$ arcs by \eqref{eq:ldd_volume_bounds}. We accept this without further passes.
+
+Otherwise every probe is small in at least one direction, so some
+$\sigma$ has at least $K/2$ $\sigma$-small probes. Process their
+$\sigma$-balls in random order using one radius uniform in
+$[D/8,D/4]$. Each carved piece has volume at most $T/4$, although
+their union need not be small. On the remainder, run the
+\emph{bootstrap pass}: for a sufficiently large constant $b$ we draw $\lceil b\rceil$ fresh degree-weighted
+centers, carve in direction $-\sigma$ at one radius uniform in
+$[D/12,D/8]$, and reject the entire attempt if any piece has volume
+exceeding $3T/4$.
+
+The peel makes such a rejection unlikely. Fix $u$ and a direction
+$\sigma$, and suppose $W=B_H^{-\sigma}(u,D/8)$ has
+$\mu(W)>3T/4$. Any selected $\sigma$-small center in $W$ has $u$
+in its radius-$D/8$ $\sigma$-ball and hence removes $u$. Thus, if
+$u$ survives the peel in direction $\sigma$, at least $K/2$ of the
+original probes lie outside $W$, a set of sampling mass below $1/4$.
+Consequently,
+\begin{equation}
+ \Pr[\text{$u$ survives the peel and $\mu(W)>3T/4$}]
+ \le \Pr[\operatorname{Bin}(K,1/4)\ge K/2]
+ \le e^{-K/12}.
+ \label{eq:ldd_initial_tail}
+\end{equation}
+A bootstrap piece can exceed $3T/4$ only if its center has such a
+large $(-\sigma)$-ball. Taking a union bound over both choices of
+$\sigma$ and the $\lceil b\rceil$ fresh centers gives rejection
+probability at most $2\lceil b\rceil e^{-K/12}$.
+
+\paragraph{Alternating multiscale passes.}
+Number the passes after the bootstrap $1,2,\ldots$.
+The bootstrap carves $(-\sigma)$-balls. Its purpose is to make large
+$\sigma$-balls unlikely among the surviving vertices, so the next pass
+can carve in direction $\sigma$. Repeating this argument lets us
+alternate directions, using just one CKR pass at each scale.
+
+We want to save a factor of $\log\log n$ over the
+$O((m+n\log\log n)\log n\log\log n)$ expected time of
+Li, Mowry, and Rao~\cite{LMR25} while retaining their loss bound.
+Consider a vertex carved in pass $j$. If that pass produces pieces
+of volume at most $T/s_j$, we gain at least $\log_2 s_j$ in the
+logarithm of the arc count. This must pay for searches at the vertex
+in \emph{all} passes through $j$. If the number of centers
+is polynomial in $s_i$, pass $i$ costs $O(\log s_i)$ expected scans by
+\cref{lem:ldd_ckr}. To make the sum comparable to its last term,
+double $\log_2 s_i$ at each pass.
+
+For $M>16$, set
+\begin{equation}
+ \begin{gathered}
+ J=\lceil\log_2\log_2 M\rceil-1,\qquad
+ s_i=2^{2^i}\quad(1\le i\le J),\\
+ a_0=D/12,\qquad
+ \delta=\frac{D}{32(J+1)},\qquad
+ a_i=a_{i-1}-\delta.
+ \end{gathered}
+ \label{eq:ldd_radii}
+\end{equation}
+Pass $i$ carves in the direction opposite to its predecessor,
+starting with direction $\sigma$ after the bootstrap. It chooses a
+common radius uniformly in $[a_i,a_{i-1}]$ and requires every carved
+piece $P$ to satisfy
+\begin{equation}
+ \mu(P)\le T/s_i,\qquad T=2M.
+ \label{eq:ldd_size_guard}
+\end{equation}
+If this fails, we discard the entire attempt and resample. Since
+every continuing SCC inside $P$ has at most $\mu(P)/2\le M/s_i$
+arcs, acceptance guarantees a logarithmic size reduction of at least
+$\log_2s_i=2^i$.
+
+To protect a center test at radius $a_{i-1}$, the preceding pass
+must reach at least that far in the opposite direction. This is why
+the intervals run downwards, with total width less than $D/32$.
+
+\begin{lemma}[Coverage by the preceding pass]
+\label{lem:ldd_opposite_coverage}
+Suppose pass $i$ carves in direction $\sigma_i$, and the preceding
+pass makes $q$ independent draws in direction
+$-\sigma_i$. If the preceding pass has minimum radius at least
+$a_{i-1}$, then, for every fixed vertex $u$,
+\[
+ \Pr\left[
+ \begin{array}{c}
+ u\text{ survives the preceding pass, and}\\
+ \mu(B^{\sigma_i}_{H_i}(u,a_{i-1}))>T/s_i
+ \end{array}\right]
+ \le e^{-q/s_i},
+\]
+where $H_i$ is the snapshot of pass $i$.
+\end{lemma}
+\begin{proof}
+Fix the snapshot $H_{i-1}$ before the preceding pass and consider
+\[
+ W=B^{\sigma_i}_{H_{i-1}}(u,a_{i-1}).
+\]
+The next snapshot is an induced subgraph of $H_{i-1}$. Hence, if
+$u$ survives and its ball in $H_i$ has volume greater than $T/s_i$,
+then $\mu(W)>T/s_i$.
+
+Every $s\in W$ satisfies
+$u\in B^{-\sigma_i}_{H_{i-1}}(s,a_{i-1})$. Sampling such an $s$ in the
+preceding pass therefore removes $u$, unless it was removed already.
+This holds even if $s$ was assigned to an earlier piece during that
+pass, since all sampled centers are processed using the fixed
+snapshot.
+
+The set $W$ is fixed before the preceding samples are drawn.
+Each draw belongs to $W$ with probability
+$\mu(W)/T>1/s_i$. Thus survival requires all $q$ draws to miss $W$,
+and has probability at most
+\[
+ \left(1-\frac{\mu(W)}T\right)^q
+ \le e^{-q/s_i}.
+\]
+\end{proof}
+
+We now choose the sampling rates. If pass $i$ makes $N_i$ fresh
+degree-weighted draws, the lemma and a union bound give
+\begin{equation}
+ \Pr[\text{pass $i$ rejects}]
+ \le N_i e^{-q_{i-1}/s_i},
+ \label{eq:ldd_sampling_constraint}
+\end{equation}
+where $q_{i-1}$ is the number of draws in the preceding pass.
+For a final pass that processes all remaining vertices, the same bound
+holds by a union bound over the at most $T$ possible centers.
+
+There are two competing requirements. With $\rho_i$ sampled centers,
+random-order CKR scans a vertex $O(\log(\rho_i+1))$ times in
+expectation. We want this to be $O(\log s_i)$, so it can be paid for
+by the size reduction. At the same time, the preceding sampling rate
+must make $\rho_i e^{-\rho_{i-1}/s_i}$ very small.
+
+To offset a polynomial number of centers in pass $i+1$, we can
+take $\rho_i$ of order $s_{i+1}\log s_{i+1}$. The doubling rule gives
+$s_{i+1}=s_i^2$, so this still costs only $O(\log s_i)$ scans.
+Specifically, take
+\begin{equation}
+ \rho_i=A2^{i+1}s_i^2
+              =A2^{i+1}2^{2^{i+1}}
+ \qquad(1\le i\le J),
+ \label{eq:ldd_schedule}
+\end{equation}
+where $A$ is a sufficiently large constant. Since
+$s_i=s_{i-1}^2$, for $i\ge2$ we have
+\begin{equation}
+ \frac{\rho_{i-1}}{s_i}=A2^i,\qquad
+ \log(\rho_i+1)=O(2^i),\qquad
+ \Pr[\text{pass $i$ rejects}]=e^{-\Omega(2^i)}.
+ \label{eq:ldd_eta}
+\end{equation}
+For pass $1$, whose predecessor is the bootstrap with
+$\lceil b\rceil$ draws, the rejection probability is at most
+$\lceil\rho_1\rceil e^{-b/4}$.
+
+Normally pass $i$ makes $\lceil\rho_i\rceil$ independent
+draws, ignoring centers absent from its snapshot. If $\rho_i\ge T$,
+it instead processes every remaining vertex in random order and
+terminates the sequence of passes. Include even vertices that have
+become isolated since the start of the attempt. There are at
+most $T$ such vertices, so this does not increase the work or the
+rejection bound. It also empties the remainder, since every
+remaining vertex is a center. Such a pass occurs by $i=J$:
+$2^J\ge\frac12\log_2M$ implies $s_J^2\ge M$, and hence
+$\rho_J\ge T$.
+
+\begin{algorithm}[H]
+\small
+\caption{Directed low-diameter decomposition}
+\label{alg:ldd_fast}
+\begin{algorithmic}[1]
+\Function{DirectedLDD}{$H,D$}
+ \If{$|E(H)|\le16$}
+   \State \Return the constant-size two-sided-pivot decomposition
+ \EndIf
+ \State $M\gets|E(H)|$; construct the sampler
+ \State Set $J,(s_i,\rho_i),(a_i)$ as above
+ \Repeat
+   \State Start with the original graph $H$ and no deleted arcs
+   \State Draw $K$ probes and test their inward and outward
+          radius-$D/4$ balls
+   \If{some probe is large in both directions}
+     \State Cut its inward and outward balls
+     \State Mark SCCs inside their intersection terminal
+   \Else
+     \State Choose $\sigma$ with at least $K/2$ $\sigma$-small probes
+     \State Peel their $\sigma$-balls at a common radius
+            in $[D/8,D/4]$
+     \State \textbf{Bootstrap:} carve $(-\sigma)$-balls using
+            $\lceil b\rceil$ fresh draws and radius in $[D/12,D/8]$
+     \State Reject if some bootstrap piece has volume $>3T/4$
+     \For{$i=1,\ldots,J$ while the attempt survives}
+       \State Reverse the carving direction
+       \State Choose the radius uniformly in $[a_i,a_{i-1}]$
+       \If{$\rho_i<T$}
+         \State Carve using $\lceil\rho_i\rceil$ fresh
+                draws
+       \Else
+         \State Carve using all remaining vertices
+                in random order
+       \EndIf
+       \State Reject if some carved piece $P$ has $\mu(P)>T/s_i$
+       \If{$\rho_i\ge T$}
+         \State \textbf{break}
+       \EndIf
+     \EndFor
+   \EndIf
+ \Until{the attempt is accepted}
+ \State Recurse on every nonterminal SCC of the accepted graph
+ \State \Return the union of deleted arcs
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+Each attempt is discarded completely if a size test fails, including
+all tentative cuts. In the pivot case, an SCC inside the intersection
+has weak diameter at most $D$, using the route $u\to s\to v$ through
+the pivot. Every other SCC omits one ball of volume greater than
+$T/4$ and therefore has fewer than $3M/4$ arcs. In the peel case,
+peeled pieces have volume at most $T/4$, bootstrap pieces at most
+$3T/4$, and numbered pieces satisfy \eqref{eq:ldd_size_guard}.
+Thus every nonterminal recursive child has at most $3M/4$ arcs.
+
+For $M\le16$, there are at most $32$ nonisolated vertices. Choose a
+center in a nonterminal SCC and cut its independent inward and
+outward balls at radii uniform in $[D/4,D/2]$. Every SCC in their
+intersection is terminal, while each remaining nonterminal SCC omits
+the chosen center. At most $32$ such pivots are needed, and the
+cutting probability of each arc is $O(w(e)/D)$.
+
+\paragraph{Expected running time.}
+The bootstrap rejects with probability at most
+$2\lceil b\rceil e^{-K/12}$, by the peel's sampling bound.
+Pass $1$ rejects with probability at most
+$\lceil\rho_1\rceil e^{-b/4}$, and later rejection probabilities
+are $e^{-\Omega(2^i)}$ by \eqref{eq:ldd_eta}.
+Choose $A$, then $b$, then $K$ sufficiently large.
+Every attempt is accepted with probability at least $p=3/4$.
+
+Let $\eta_i$ denote the rejection bounds for numbered passes, and
+put $\tau_i=\sum_{j\ge i}\eta_j$. Their rapid decay gives
+\begin{equation}
+ \sum_{i\ge1}2^i\tau_i=O(1).
+ \label{eq:ldd_tail}
+\end{equation}
+We will use this to pay for the work of attempts that are rejected
+after reaching an expensive pass.
+
+Fix a vertex $v$ and let $R_i(v)$ count its record-minimum Dijkstra
+scans in pass $i$, taking $R_i(v)=0$ if the pass is not reached.
+There are at most $N_i=\min\{\lceil\rho_i\rceil,T\}$ centers, so the
+random-order record bound \cref{lem:ldd_ckr} gives
+$\mathbb E[2^{R_i(v)}]\le N_i+1$. For a sufficiently large constant
+$B$, define the excess
+$Z_i(v)=(R_i(v)-B2^i)_+$. A tail sum yields
+\begin{equation}
+ \mathbb E Z_i(v)
+ \le 2(N_i+1)2^{-B2^i}
+ =e^{-\Omega(2^i)},\qquad
+ \sum_{i\ge1}\mathbb E Z_i(v)=O(1).
+ \label{eq:ldd_excess}
+\end{equation}
+Thus pass $i$ uses at most $B2^i$ scans at $v$, apart from a
+summably small expected excess.
+
+First consider an accepted attempt. If $v$ enters a recursive child
+with $M'$ arcs after pass $j$, its total scan allowance is
+$\sum_{i\le j}B2^i=O(2^j)$. But the size guard gives
+\begin{equation}
+ \log_2\frac{M}{M'}\ge\log_2s_j=2^j.
+ \label{eq:ldd_credit}
+\end{equation}
+The pivot, peel, and bootstrap require only constant allowance and
+give a constant-factor size reduction. If $v$ becomes terminal,
+its allowance is at most $O(2^J)=O(\log M)$.
+The excess has $O(1)$ expectation per accepted attempt, since
+conditioning on acceptance increases its expectation by at most
+$1/p$.
+
+Next consider a rejected attempt. If pass $i$ is reached, rejection
+can occur only in that or a later pass. Consequently,
+\begin{equation}
+ \begin{aligned}
+ \mathbb E\left[
+   \mathbf1_{\mathrm{reject}}\sum_{i\ge1}R_i(v)
+ \right]
+ \le B\sum_{i\ge1}2^i\tau_i
+       +\sum_{i\ge1}\mathbb E Z_i(v)
+ =O(1).
+ \end{aligned}
+ \label{eq:ldd_rejected_work}
+\end{equation}
+The initializer and bootstrap also contribute constant expected
+scans. Since each attempt succeeds with probability at least $3/4$,
+restarts increase these bounds by only a constant factor.
+
+Accepted scan allowances telescope along each vertex's recursive
+chain through the decreases in $\log M$. Every continuing child
+has at most $3M/4$ arcs, so the $O(1)$ excess and initialization
+costs are paid at most $O(\log m)$ times. Hence every vertex has
+$O(\log m)$ expected scans in total.
+
+There is also $O(M)$ non-Dijkstra work per attempt. The sampling
+rates grow geometrically, and sampling stops as soon as the rate
+reaches $T$; therefore only $O(M)$ centers are generated.
+Sampling takes $O(1)$ time per draw, and piece
+volumes are checked by summing parent degrees over disjoint assigned
+sets. Timestamped arrays avoid resetting vertex state between
+passes. Each scan of $v$ costs
+$O(\deg_H(v)+\log\log n)$ using integer-priority-queue Dijkstra.
+Thus
+\begin{equation}
+ \mathbb E[T_{\mathrm{LDD}}]
+ =O((m+n\log\log n)\log n).
+ \label{eq:ldd_runtime}
+\end{equation}
+
+\paragraph{Cutting loss.}
+The same rejection bounds control how conditioning on acceptance
+affects the probability of cutting an arc.
+
+Fix an arc $e$, and let $\mathcal A$ denote acceptance, with
+$p=\Pr(\mathcal A)\ge3/4$. Let $E_i$ be the event that pass $i$ is
+reached with both endpoints of $e$ still in its remainder.
+Conditional on the preceding passes, the random-order CKR bound is
+\begin{equation}
+ \Pr[e\text{ cut in pass }i\mid E_i,\text{ preceding history}]
+ \le\alpha_i(e)
+ :=\frac{H_{N_i}w(e)}{\delta}
+ =O\left(\frac{w(e)(J+1)2^i}{D}\right).
+ \label{eq:ldd_hazard}
+\end{equation}
+Here $N_i$ bounds the number of centers in pass $i$.
+
+Since an attempt reaching pass $i$ can be rejected only in that or a
+later pass,
+$\Pr(E_i\cap\mathcal A^c)\le\tau_i$. Therefore
+\begin{equation}
+ \begin{aligned}
+ \Pr[e\text{ cut in pass }i\mid\mathcal A]
+ \le\frac{\alpha_i(e)\Pr(E_i)}p
+ \le\alpha_i(e)
+   \left(\Pr(E_i\mid\mathcal A)+\frac{\tau_i}{p}\right).
+ \end{aligned}
+ \label{eq:ldd_conditioning}
+\end{equation}
+Summing the correction terms over all numbered passes gives
+\[
+ O\left(\frac{w(e)(J+1)}D
+         \sum_{i\ge1}2^i\tau_i\right)
+ =O\left(\frac{w(e)(J+1)}D\right).
+\]
+
+For the main terms, let $j$ be the last numbered pass to which $e$
+is exposed in an accepted attempt. Their total contribution is
+$O(w(e)(J+1)2^j/D)$. If $e$ survives into a recursive child with
+$M'$ arcs, \eqref{eq:ldd_credit} charges this to
+\[
+ O\left(\frac{w(e)(J+1)}D
+          \log\frac{M}{M'}\right).
+\]
+Otherwise recursion stops charging $e$, and
+$2^j\le2^J=O(\log M)$. The pivot, peel, and bootstrap contribute
+$O(w(e)/D)$ per invocation, including conditioning on acceptance.
+
+The logarithmic size decreases telescope along the recursive chain
+of $e$. Every continuing child contains at most $3M/4$ arcs, so
+the conditioning correction is charged at most $O(\log m)$ times.
+Since $J=O(\log\log m)$, we obtain
+\begin{equation}
+ \Pr[e\in F]
+ =O\left(\min\left\{1,
+       \frac{w(e)\log n\log\log n}{D}\right\}\right).
+ \label{eq:ldd_final_loss}
+\end{equation}
+An arc of length zero is never cut: every outward ball is closed
+under outgoing zero-length arcs, and every inward ball is closed
+under incoming zero-length arcs.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro simplified the algorithm of
+Li, Mowry, and Rao~\cite{LMR25}, improved its running time, and wrote the
+analysis and exposition.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

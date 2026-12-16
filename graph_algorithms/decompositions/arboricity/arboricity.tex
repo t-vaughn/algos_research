@@ -1,0 +1,114 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+\newcommand{\out}{\delta^+}
+\newcommand{\capout}[2]{c_{#1}(\out(#2))}
+
+\title{A Simpler Algorithm for Arboricity}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={A Simpler Algorithm for Arboricity},pdfauthor={Trevor Vaughn}}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\begin{document}
+\maketitle
+Let $G=(V,E)$ be a loopless undirected graph with positive integer edge weights,
+viewed as multiplicities. Let $n=|V|$ and $m=|E|$. Write $w(X)$ for the weight induced by $X$ and $W=w(V)$.
+The \emph{arboricity} of $G$ is the least number of forests covering its edges.
+It is zero if $G$ has no edges. Otherwise Nash-Williams~\cite{NW}
+gives the arboricity as $\lceil\rho\rceil$, where
+\[
+  \rho=\max_{|X|\ge 2}\frac{w(X)}{|X|-1}.
+\]
+\begin{theorem}[Cen, Fleischmann, Li, Li, and Panigrahi~\cite{CFL}]
+For a nonempty edge set, we can test $\rho\le k$ for $k\ge0$ using
+one maximum flow and at most one directed global minimum cut on
+graphs with at most $n+2$ vertices and $O(m+n)$ arcs.
+For polynomially bounded integer weights we can compute arboricity
+in $O(n)+m^{1+o(1)}$ randomized time with high probability.
+\end{theorem}
+
+\section{Excluding the empty set}
+Multiplying by $|X|-1$ gives the test
+\begin{equation}
+     k|X|-w(X)\ge k\qquad (\varnothing\ne X\subseteq V).
+     \label{eq:test}
+\end{equation}
+Singletons attain equality. The empty set gives zero, so for $k>0$
+it beats every legitimate candidate whenever the test passes.
+
+First allow the empty set. To charge $k|X|$, put an arc of capacity $k$
+from each vertex to a sink $t$. To subtract $w(X)$, add a fixed offset $W$
+and charge each edge \emph{unless both endpoints lie in $X$}. Orient an
+edge of weight $w$ as $u\to v$ and put capacity $w$ on each arc of
+$s\to u\to v$, where $s$ is a new source. Combine parallel source arcs.
+For every $X\subseteq V$,
+\[
+    \capout{}{\{s\}\cup X}= W - w(X)+ k|X|.
+\]
+Indeed, an edge with tail outside $X$ pays via the arc from $s$ to its tail. An edge with
+tail inside $X$ pays via the edge itself exactly when its head is outside. Thus every edge
+except those internal to $X$ pays once.
+
+Compute a maximum $s$--$t$ flow. If its value is below $W$, a minimum cut gives
+$k|X|-w(X)<0$, so $X$ is nonempty and violates~\eqref{eq:test}.
+Otherwise the value is exactly $W$, the capacity of the cut $\{s\}$.
+This answer alone cannot distinguish a violation in $[0,k)$ from a
+passing test.
+
+The residual graph subtracts the net flow $W$ from the outgoing
+capacity of every $s$--$t$ cut. All arcs out of $s$ are saturated,
+so deleting $s$ preserves these capacities and turns the old side
+$\{s\}\cup X$ into $X$. In particular the unwanted side $\{s\}$
+becomes empty and is ineligible for a global cut.
+To keep $t$ on the other side, add arcs $t\to v$ of capacity $k+1$
+for all $v$. In the resulting graph $R$,
+\[
+   \capout{R}{X}
+     =\capout{}{\{s\}\cup X}-W
+     =k|X|-w(X)\qquad (X\subseteq V).
+\]
+Any proper side containing $t$ costs at least $k+1$. A global cut must have a nonempty
+source side, so its value is exactly the minimum in~\eqref{eq:test}.
+Return yes if this value is at least $k$, and the violating side otherwise.
+
+\section{Computing arboricity}
+Binary search for the least passing integer in $[0,W]$. Each of the $O(\log(1+W))$ tests
+uses one maximum flow and at most one directed global minimum cut, both on at most $n+2$ vertices and $O(m+n)$
+arcs. Discard isolated vertices before building the networks. For polynomially
+bounded integer weights, all capacities are polynomially bounded, and we omit
+zero-capacity arcs. The directed minimum cut algorithm of Fleischmann, Li,
+Saranurak, and Wang~\cite{FLSW} takes $m^{1+o(1)}$ time with high probability
+on these graphs, as does maximum flow. See Theorem~1 of
+\emph{Directed Minimum Cut in Almost-Linear Time}~\cite{directed_mincut}
+for the reduction to maximum flow.
+The total randomized time is $O(n)+m^{1+o(1)}$ with high probability.
+
+\paragraph{An exact witness.}
+To recover $\rho$ and a maximizing set, bisect $[0,W]$ until its width is below $1/n^2$,
+keeping a witness at the failing lower endpoint. Initially the endpoints of any edge witness failure at zero.
+Whenever a test fails, keep the violating set $X$ from the cut.
+Clear denominators in each test. The final witness attains
+$\rho$, since distinct candidate ratios differ by at least $1/(n-1)^2$.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro simplified the proof of the
+arboricity reduction of Cen et al.~\cite{CFL} and wrote this paper.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

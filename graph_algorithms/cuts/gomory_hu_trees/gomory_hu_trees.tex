@@ -1,0 +1,1937 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage{needspace}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor}
+\usepackage{enumitem,float,flafter}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+
+\usepackage{aliascnt}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\newaliascnt{proposition}{theorem}
+\newtheorem{proposition}[proposition]{Proposition}
+\aliascntresetthe{proposition}
+
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue!62!black,
+    citecolor=green!48!black,
+    urlcolor=blue!70!black
+]{hyperref}
+
+\usepackage[nameinlink,noabbrev]{cleveref}
+\crefname{theorem}{Theorem}{Theorems}
+\Crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\Crefname{lemma}{Lemma}{Lemmas}
+\crefname{proposition}{Proposition}{Propositions}
+\Crefname{proposition}{Proposition}{Propositions}
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+
+\crefname{algorithm}{Algorithm}{Algorithms}
+\Crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{appendix}{Appendix}{Appendices}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\newcommand{\opt}{\operatorname{opt}}
+\newcommand{\diag}{\operatorname{diag}}
+
+\hypersetup{pdftitle={Faster Approximate Isolating Cuts, Steiner Cuts, and Gomory-Hu Trees},pdfauthor={Trevor Vaughn},pdfsubject={Multicommodity flow, cut prices, and approximate cut trees}}
+\title{Faster Approximate Isolating Cuts,\\
+Steiner Cuts, and Gomory--Hu Trees}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+
+\begin{document}
+\maketitle
+Let $G=(V,E,c)$ be an undirected graph with $n$ vertices and $m$ edges.
+Write $\partial S$ for the edges with exactly one endpoint in $S$
+and $\delta_G(S)$ for their total capacity. We assume positive capacities of polynomial spread,
+$c_{\max}/c_{\min}\le(m+2)^{O(1)}$. Given terminals $T\subseteq V$,
+a $t$-isolating cut separates $t$ from all the other terminals.
+A Steiner cut splits $T$ into two nonempty sets. Write
+\[
+ \lambda_t=\min_{S\cap T=\{t\}}\delta_G(S),\qquad
+ \lambda_G(T)=\min_{\varnothing\ne S\cap T\ne T}\delta_G(S).
+\]
+
+\begin{theorem}[Isolating and Steiner cuts]\label{thm:main}
+Fix $|T|\ge2$, $0<\varepsilon\le1/2$, and a constant $a>0$.
+Each of the following takes
+\begin{equation}\label{eq:main-time}
+ O\!\left(n+
+ \frac{m\log^{11/2}m\,(\log\log m)^{3/2}}{\sqrt\varepsilon}
+ +\frac{m\log^5m\,(\log\log m)^2}{\varepsilon}\right)
+\end{equation}
+arithmetic operations, with failure probability at most $(m+2)^{-a}$.
+\begin{enumerate}[label=(\roman*),leftmargin=2em,itemsep=2pt,topsep=3pt]
+\item Find disjoint sides $A_t$ with $A_t\cap T=\{t\}$ and
+$\delta_G(A_t)\le(1+\varepsilon)\lambda_t$ for every $t$.
+\item Find a Steiner cut of capacity at most $(1+\varepsilon)\lambda_G(T)$.
+\end{enumerate}
+Within the same bound, each isolating side can be made
+\emph{terminal-side fair}. For each $t$, a feasible flow from $t$
+to $V\setminus A_t$ sends at least $c_e/(1+\varepsilon)$ outward
+on every edge of $\partial A_t$
+(\cref{iso:terminal-fairness}).
+\end{theorem}
+
+Write $\lambda_G(u,v)$ for the minimum capacity of a cut separating
+$u$ and $v$. In a Gomory--Hu tree~\cite{GH61}, deleting a
+lightest edge on the tree path gives a minimum cut for the pair.
+We use the approximate version of this cut guarantee
+from~\cite[Definition~7.1]{LNPS23} with all vertices as terminals.
+
+\begin{theorem}[Approximate Gomory--Hu tree]\label{thm:gomory-hu}
+For $0<\varepsilon\le1/2$ and any fixed $a>0$, we can compute
+a weighted tree $\mathcal T$ on $V$ in
+\begin{equation}\label{eq:gh-main-time}
+ O\!\left(n+\frac{m\log^{12}m\,\log\log m}{\varepsilon^3}\right)
+\end{equation}
+arithmetic operations. With probability at least $1-(m+2)^{-a}$,
+the tree has the following property for every pair $u\ne v$.
+Deleting any lightest edge $e$ on the $u$--$v$ path in $\mathcal T$
+partitions $V$ into the two sides of a $(1+\varepsilon)$-approximate
+minimum $u$--$v$ cut in $G$. Its capacity is exactly $w_{\mathcal T}(e)$.
+\end{theorem}
+
+We count exponentials and logarithms as unit-cost operations. In work
+bounds logarithmic factors are at least one and refer to the size of
+the original input. We first work on connected graphs with at least
+one edge and $\varepsilon\ge(m+2)^{-3}$. \Cref{sec:running-time}
+handles the other cases.
+
+\section{Multicommodity Flow and Isolating Cuts}\label{sec:common-flow}
+
+Suppose we have a side $A_t$ isolating each terminal $t$. Its
+capacity $w_t$ is an upper bound on $\lambda_t$. To prove a lower
+bound, we can send flow from $t$ to the other terminals. Solving one flow problem per terminal would scan the graph $|T|$
+times. Could a single packing of paths respect the capacities and
+certify \emph{all} the lower bounds at once? A unit of flow on a
+path from $t$ to $u$ helps twice. It crosses
+every cut isolating $t$ and every cut isolating $u$, so it certifies
+a unit at each endpoint. This suggests a multicommodity flow in
+which every unordered terminal pair is a commodity and we choose
+how much to send for each pair.
+
+Write $d_t$ for the total flow with an endpoint at $t$. Shared edge
+capacities imply $d_t\le\lambda_t\le w_t$. We can direct effort
+toward particular terminals by assigning a reward $H_t\ge0$ to each
+unit certified at $t$. For the current sides, minimizing the
+uncertified amount $\sum_t H_t(w_t-d_t)$ is equivalent to maximizing
+the endpoint reward $\sum_t H_td_t$. We first derive the cuts that
+are dual to this flow problem. They will explain how to solve it with
+only $\lceil\log_2|T|\rceil$ commodities.
+
+\subsection{The Path Packing and Its Length Dual}
+
+For distinct terminals $t,u$, let $\mathcal P_{tu}$ be the simple
+paths between them, and let $\mathcal P$ be the union over unordered
+pairs. For $P\in\mathcal P_{tu}$ let $f_P\ge0$ be the amount sent
+on $P$ and $h(P)=H_t+H_u$ its reward. A path may pass through other
+terminals. Only its endpoints receive reward. Thus $d_t$ is the sum
+of $f_P$ over paths with endpoint $t$, and the fractional
+multicommodity flow problem is
+\[
+ \max_{f\ge0}\ \sum_{P\in\mathcal P}h(P)f_P
+ \qquad\text{subject to}\qquad
+ \sum_{P\ni e} f_P\le c_e\quad(e\in E).
+\]
+The dual has a nonnegative length $a_e$ for each edge capacity
+constraint and one constraint for each path variable $f_P$.
+Sending a unit on $P$ uses a unit of capacity on every edge of $P$,
+so the dual constraint requires the sum of those lengths to cover
+the path's reward. By linear programming duality,
+\begin{equation}\label{eq:length-dual}
+ \begin{aligned}
+ \max_{f\text{ feasible}}\sum_t H_t d_t
+ &=\min_{a\ge0}\left\{\sum_e c_ea_e:
+              \sum_{e\in P}a_e\ge h(P)\quad(P\in\mathcal P)\right\} \\
+ &=\min_{a\ge0}\left\{\sum_e c_ea_e:
+             \operatorname{dist}_a(t,u)\ge H_t+H_u\quad(t\ne u)\right\}.
+ \end{aligned}
+\end{equation}
+The second line groups the constraints by terminal pair. Every
+$t$--$u$ path earns $H_t+H_u$, so a shortest one gives the
+strongest constraint for that pair.
+
+To extract isolating cuts from feasible lengths, write
+$D(v,w)=\operatorname{dist}_a(v,w)$. The open balls of radii $H_t$
+about the terminals are disjoint, since reaching a vertex inside
+two balls would give a $t$--$u$ walk shorter than $H_t+H_u$.
+Measure how far inside each ball a vertex lies by
+\[
+                   r_t(v)=(H_t-D(t,v))_+ .
+\]
+At most one depth is positive. Place $v$ at that depth on branch
+$t$ of a star, or at the center if all depths vanish. Terminal $t$
+is at depth $H_t$. For every pair of vertices the map satisfies
+\begin{equation}\label{eq:ball-contraction}
+          \sum_t |r_t(v)-r_t(w)|\le D(v,w).
+\end{equation}
+The left side is distance in the star. When at most one branch
+contributes, the bound follows from the triangle inequality for
+$D(t,\cdot)$. When $v$ is in the ball of $t$ and $w$ in that
+of $u\ne t$, the separation constraint gives
+\[
+ H_t+H_u\le D(t,u)\le D(t,v)+D(v,w)+D(w,u).
+\]
+Thus $D(v,w)$ pays for the depth of $v$ on its branch and the depth
+of $w$ on the other. This proves~\eqref{eq:ball-contraction} for
+any pseudometric $D$ satisfying the terminal separation constraints.
+
+In particular we may replace each edge length by
+\[
+        a'_{vw}=\sum_t|r_t(v)-r_t(w)|\le D(v,w)\le a_{vw}.
+\]
+The new lengths are still feasible in~\eqref{eq:length-dual}. Their
+sum along a $t$--$u$ path is at least the distance $H_t+H_u$ between
+its ends in the star. Moreover, the lengths we have kept are exactly
+those used by isolating cuts. For $0<z\le H_t$ let
+$S_{t,z}=\{v:r_t(v)\ge z\}$. Every such side isolates $t$, and sides
+on different branches are disjoint for \emph{every} choice of
+positive thresholds. Edge $vw$ crosses the levels on branch $t$
+over an interval of length $|r_t(v)-r_t(w)|$. Consequently
+\begin{equation}\label{eq:ball-sweep}
+ \sum_t\int_0^{H_t}\delta_G(S_{t,z})\,dz
+       =\sum_{vw\in E}c_{vw}\sum_t|r_t(v)-r_t(w)|
+       \le\sum_{vw\in E}c_{vw}D(v,w).
+\end{equation}
+Choosing a cheapest level on each positive-length branch gives
+disjoint isolating sides of total weighted capacity at most the
+length cost. In particular every feasible length assignment costs
+at least $\sum_t H_t\lambda_t$.
+
+Conversely, take any minimum isolating side $C_t$ for each $t$,
+allowing these sides to overlap. Charge an edge $H_t$ for every boundary $\partial C_t$ it crosses.
+A path between $t$ and $u$ pays both endpoint rewards, even if it
+crosses the two boundaries on the same edge. These lengths are
+feasible and cost exactly $\sum_t H_t\lambda_t$. This identifies
+the optimum in~\eqref{eq:length-dual}. With all rewards equal to
+one, every bound $d_t\le\lambda_t$ must be tight in an optimal
+packing. Thus one multicommodity flow simultaneously attains all
+the isolating cut values, the fractional free multiflow theorem of
+Lov\'asz and Cherkassky~\cite{Lovasz76,Cherkassky77}. Sweeping
+optimal lengths also gives disjoint minimum isolating sides.
+
+\subsection{One Commodity per Bit}
+
+The flow above has $\binom{|T|}{2}$ possible commodities. Which
+ones can share a coordinate? In one coordinate a path can earn the
+sum $H_t+H_u$ if its two ends have opposite signs, with potentials
+$H_t$ and $-H_u$. Thus for each pair it suffices to have \emph{one}
+coordinate on which the signs differ. Give the terminals distinct sign
+words $s_t\in\{-1,1\}^d$, with $d=\lceil\log_2|T|\rceil$, as in
+the binary labeling of~\cite{LP25}. Represent depth $h$ on branch
+$t$ by $h s_t$. On one branch the $\ell_\infty$ distance is the
+absolute difference of depths. Across branches, some bit has opposite
+signs and the difference in that coordinate is the sum of the two
+depths. In particular,
+\begin{equation}\label{eq:terminal-distance}
+              \|H_ts_t-H_us_u\|_\infty=H_t+H_u\qquad(t\ne u).
+\end{equation}
+Give each graph vertex a potential $x_v\in\mathbb R^d$, fixing
+$x_t=H_ts_t$ at the terminals, and write
+\begin{equation}\label{eq:price-extension}
+              \mathcal E(x)=\sum_{vw\in E}c_{vw}\|x_v-x_w\|_\infty .
+\end{equation}
+Every such assignment gives feasible lengths in~\eqref{eq:length-dual}
+by the triangle inequality. Conversely, the terminal balls send any
+feasible lengths to a star assignment of no greater cost, and the sign
+words preserve every star distance. Hence the minimum of
+$\mathcal E(x)$ over these potentials is $\sum_t H_t\lambda_t$.
+This is the star case of tree-distance multiflow duality~\cite{Hirai11}.
+
+The same bits give a way to route the original path packing.
+For each $t$--$u$ path, choose a bit on which $s_t$ and $s_u$ differ
+and send the path's flow from the positive endpoint to the negative
+one in that commodity. Both endpoints earn their full reward.
+Superposing the paths preserves conservation at every nonterminal
+and uses at most the original load on each edge.
+
+Orient the edges and let $B$ be the incidence matrix with positive
+sign at the tail. The greatest reward per unit of capacity on
+$e=vw$ is $\|x_v-x_w\|_\infty$. We attain it by sending the whole
+capacity in a coordinate with the largest absolute drop, directed
+from higher to lower potential. Thus, for signed edge flows $F_{ej}$ and the
+shared capacity constraints
+$\mathcal K=\{F:\sum_j|F_{ej}|\le c_e\text{ for every }e\}$,
+\[
+ \mathcal E(x)
+   =\sum_{e=vw}\max_{\|F_e\|_1\le c_e}\langle x_v-x_w,F_e\rangle
+   =\max_{F\in\mathcal K}\langle x,BF\rangle .
+\]
+For a fixed $F$, minimizing the payoff over the free nonterminal
+potentials enforces conservation. Indeed,
+\[
+ \langle x,BF\rangle
+   =\sum_{t\in T}\langle H_ts_t,(BF)_t\rangle
+     +\sum_{v\notin T}\langle x_v,(BF)_v\rangle .
+\]
+If $(BF)_v\ne0$ at a nonterminal, taking $x_v$ arbitrarily far in
+the opposite direction drives the payoff to $-\infty$. When all
+nonterminals conserve flow, only the terminal reward remains. The payoff is bilinear, the flow
+polytope $\mathcal K$ is compact, and the potentials with fixed
+terminal values form an affine space. Sion's minimax
+theorem~\cite{Sion58} therefore gives
+\[
+ \inf_{x:\,x_t=H_ts_t}\max_{F\in\mathcal K}\langle x,BF\rangle
+    =\max_{F\in\mathcal K}\inf_{x:\,x_t=H_ts_t}\langle x,BF\rangle .
+\]
+The edge optimum on the left and the conservation condition on
+the right give
+\begin{equation}\label{eq:packing-dual}
+ \max_{\substack{F\in\mathcal K\\(BF)_v=0\ (v\notin T)}}
+          \sum_{t\in T}\langle H_ts_t,(BF)_t\rangle
+       =\min_{x:\,x_t=H_ts_t}\mathcal E(x)=\sum_t H_t\lambda_t .
+\end{equation}
+For any conserved $F$, the signed outflow $\langle s_t,(BF)_t\rangle$
+equals the projected net outflow across every side isolating $t$.
+It is at most $\lambda_t$, since each boundary edge contributes at
+most $|\langle s_t,F_e\rangle|\le\|F_e\|_1\le c_e$.
+
+The solver may return vectors anywhere in $\mathbb R^d$. The terminal
+balls let us recover isolating sides directly from these vectors.
+
+\begin{lemma}[Rounding terminal potentials]\label{lem:star-rounding}
+Given potentials with $x_t=H_ts_t$, one can find disjoint isolating
+sides $S_t$ for the terminals of positive reward in $O(md+m\log m)$
+work, with
+\begin{equation}\label{eq:weighted-rounding}
+               \sum_{t:H_t>0}H_t\delta_G(S_t)\le\mathcal E(x).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Apply~\eqref{eq:ball-sweep} to $D(v,w)=\|x_v-x_w\|_\infty$.
+We can compute the depths without trying every terminal at every
+vertex. Positive depth for $t$ means
+$\|x_v-H_ts_t\|_\infty<H_t$, so every coordinate of $x_v$ has
+the sign prescribed by $s_t$. Look up this sign word in a table of
+size $2^d<2|T|$. If a coordinate vanishes or there is no matching
+positive-reward terminal, all depths are zero. Otherwise evaluate
+$(H_t-\|x_v-H_ts_t\|_\infty)_+$ for the unique candidate.
+For each terminal sweep its positive-depth vertices in decreasing
+order, admitting ties together, and take a cheapest level. Finding
+the depths costs $O(nd)$, sorting costs $O(n\log n)$, and the sweeps
+scan each edge at most twice.
+\end{proof}
+
+\subsection{Bounding the Change in Dual Potentials}\label{sec:price-changes}
+
+For any nonzero conservation error, however small, the infimum of
+the payoff over unrestricted multipliers is $-\infty$. To work with approximate flows
+we need a bounded range of potential changes that still contains an
+optimum. The current cuts give a starting potential, and comparison
+with minimum cuts tells us how far it needs to move.
+
+Let $A_t$ be disjoint isolating sides, $w_t=\delta_G(A_t)$, and scale the rewards
+so that $\sum_t H_tw_t=1$. Set
+\[
+              x^0=\sum_t H_ts_t\mathbf1_{A_t}.
+\]
+An edge from one side to another pays the sum of their rewards, so
+$\mathcal E(x^0)=1$. Choose disjoint minimum sides $C_t$, which exist
+by the all-rewards-one case above. Replacing $A_t$ by $C_t$ for
+every $t$ gives an optimal potential $x^*$ of the same form.
+For one terminal the change of indicators is
+\[
+     g_t=\mathbf1_{C_t}-\mathbf1_{A_t}
+        =\mathbf1_{C_t\setminus A_t}-\mathbf1_{A_t\setminus C_t}.
+\]
+Neither difference contains a terminal. By posimodularity of the
+undirected cut capacity,
+\begin{equation}\label{eq:bounded-cut-adjustment}
+ \delta_G(C_t\setminus A_t)+\delta_G(A_t\setminus C_t)
+                 \le \lambda_t+w_t .
+\end{equation}
+Thus $x^*-x^0=\sum_t H_ts_tg_t$ is a sum of changes on
+terminal-free sets. Charging each change its magnitude times the
+boundary capacity of its set gives a total of at most
+$\sum_t H_t(\lambda_t+w_t)\le2$. The minimum sides are used only
+to prove this bound.
+
+The difference sets in $g_t$ depend on the unknown minimum sides.
+Each change adds one fixed vector on a single set. We will express it using
+the descendant sets of a tree. On such a set, changing the
+potential adds one jump across its parent edge. Against a tentative
+flow, that jump tests the net imbalance of the descendants,
+precisely the amount their parent edge must carry to restore
+conservation on the tree.
+
+Identify all terminals to one vertex $o$ in a quotient $\bar G$.
+A function vanishing on the terminals now vanishes at $o$, and the
+boundary capacity of a terminal-free set is unchanged. Let $\bar B$
+be the incidence matrix of the quotient. Then $\bar BF=0$ expresses
+conservation off $T$, since the divergences of each commodity sum
+to zero. We keep the original edges and the original $B$ for
+computing rewards. For instance an edge between terminals can earn
+reward even though it becomes a loop in $\bar G$.
+
+For a balanced scalar demand $b$ on a connected graph $J$, write
+$\opt_J(b)$ for the minimum congestion of a routing. Let $\mathcal T$ be a rooted capacitated tree in which the vertices
+of $J$ are marked. For a tree edge $a$ of capacity $u_a$, let $S_a$
+be the marked vertices below it and put $(Rb)_a=b(S_a)/u_a$.
+The amount $b(S_a)$ must cross $a$ in the unique tree routing,
+so its congestion is $\|Rb\|_\infty$. The row indexed by $a$ is
+$\mathbf1_{S_a}^{\top}/u_a$.
+A conservative quality-$Q$ tree satisfies $u_a\ge\delta_J(S_a)$ and
+\begin{equation}\label{eq:scalar-ca}
+                   \|Rb\|_\infty\le\opt_J(b)\le Q\|Rb\|_\infty .
+\end{equation}
+We will use its guarantee for cuts. Any graph side $S$ extends to a
+side of the tree with
+\begin{equation}\label{eq:tree-cut-extension}
+ \widehat S\cap V(J)=S,\qquad
+ \delta_{\mathcal T}(\widehat S)\le Q\delta_J(S).
+\end{equation}
+Indeed, the cheapest such extension has capacity equal to the maximum
+tree flow from the marked vertices in $S$ to the other marked
+vertices, by max-flow/min-cut after adjoining a source and a sink.
+The endpoint demand of this flow has tree congestion at most one.
+It can be routed in $J$ at congestion $Q$, so its value is at most
+$Q\delta_J(S)$.
+
+Use this tree for $J=\bar G$, rooted at the marked vertex $o$.
+Changing the potential by a vector on the descendants of edge $a$
+creates a jump across $a$. Conversely, any tree potential $h$ with
+$h_o=0$ is the sum of these changes. If $a$ joins a parent $p$ to
+a child $v$, put $M_a=u_a(h_v-h_p)$. At a marked vertex $w$ we have
+\[
+     (R^\top M)_w=\sum_{a:\,w\in S_a}\frac{M_a}{u_a}=h_w,
+\]
+since the sum telescopes on the root path to $w$. Lift this change
+back to $G$ by giving every terminal change zero. Its cost on the tree is
+$\sum_a\|M_a\|_\infty$, the sum of the jump sizes weighted by the
+edge capacities. In particular, changing the potential by a vector
+$s$ on $\widehat S$ and fixing it elsewhere costs
+$\|s\|_\infty\delta_{\mathcal T}(\widehat S)$ if $o\notin\widehat S$.
+
+Extend the two sets in $g_t$ separately by~\eqref{eq:tree-cut-extension}
+and subtract their indicators, multiplied by $s_t$. By
+\eqref{eq:bounded-cut-adjustment} this gives a tree representation
+of $s_tg_t$ of cost at most $Q(\lambda_t+w_t)$. Weighting by $H_t$
+and summing gives a representation of $x^*-x^0$ of cost at most $2Q$.
+Hence the bounded family
+\[
+ \mathcal X_\beta=
+ \left\{x^0-R^\top M:\ \sum_a\|M_a\|_\infty\le\beta\right\}
+\]
+contains an optimum for $\beta\ge2Q$.
+
+\subsection{The Conservation Penalty and the Flow Solver}
+
+Let $F\in\mathcal K$ be a tentative multicommodity flow. For a set $S$ let $\operatorname{div}_F(S)=\sum_{v\in S}(BF)_v$.
+At the starting potentials its payoff is
+\[
+ P(F)=\langle x^0,BF\rangle=\sum_t H_tv_t,\qquad
+ v_t=\langle s_t,\operatorname{div}_F(A_t)\rangle .
+\]
+The projected outflow $v_t$ across $A_t$ includes any imbalance at
+its nonterminals. If $F$ conserves flow there, $v_t=\langle s_t,(BF)_t\rangle$.
+A change in the tree potentials tests for imbalance on each subtree
+through the identity
+\[
+ \langle x^0-R^\top M,BF\rangle
+       =P(F)-\sum_a\langle M_a,(R\bar BF)_a\rangle .
+\]
+Here $(R\bar BF)_{aj}$ is the net imbalance of commodity $j$ below
+$a$, divided by its capacity. On the tree all commodities use the
+same edges. Routing their imbalances along the unique tree paths
+therefore takes congestion
+\begin{equation}\label{eq:coupled-residual}
+    \rho(F)=\max_a\|(R\bar BF)_a\|_1 .
+\end{equation}
+For a one-vertex quotient take $\rho(F)=0$. Otherwise minimize
+the payoff by placing the budget $\beta$ on a maximizing edge
+and choosing the sign of each imbalance there. In either case
+\[
+  \min_{x\in\mathcal X_\beta}\langle x,BF\rangle=P(F)-\beta\rho(F).
+\]
+In the other order, maximizing over $F$ gives $\mathcal E(x)$ as
+in~\eqref{eq:packing-dual}. Applying Sion's theorem to the compact convex
+domains $\mathcal K$ and $\mathcal X_\beta$ gives, for $\beta\ge2Q$,
+\begin{equation}\label{eq:exact-penalty}
+ \begin{aligned}
+ \max_{F\in\mathcal K}\{P(F)-\beta\rho(F)\}
+   &=\max_{F\in\mathcal K}\min_{x\in\mathcal X_\beta}\langle x,BF\rangle
+     =\min_{x\in\mathcal X_\beta}\max_{F\in\mathcal K}\langle x,BF\rangle \\
+   &=\min_{x\in\mathcal X_\beta}\mathcal E(x)=\sum_t H_t\lambda_t .
+ \end{aligned}
+\end{equation}
+The last equality uses $x^*\in\mathcal X_\beta$.
+
+How large an error in outflow can this congestion hide on a graph
+cut? Route the vector imbalance
+$-\bar BF$ on the tree. Its total load on each edge $a$ is at most
+$\rho(F)u_a$. For any set $Z$ of marked vertices, the correction
+must carry its net imbalance across every tree cut extending $Z$.
+Choose the extension in~\eqref{eq:tree-cut-extension}. Summing
+the loads across it gives
+\begin{equation}\label{eq:imbalance-cut}
+ \left\|\sum_{v\in Z}(\bar BF)_v\right\|_1
+ \le \rho(F)\,\delta_{\mathcal T}(\widehat Z)
+ \le r\,\delta_{\bar G}(Z),\qquad r=Q\rho(F).
+\end{equation}
+In particular, on a terminal-free set the possible error in net
+outflow is proportional to the capacity of its own boundary.
+
+\begin{lemma}[Individual terminal certificates]\label{lem:terminal-certificate}
+For a current isolating side $A_t$ of capacity $w_t$, set
+$v_t=\langle s_t,\operatorname{div}_F(A_t)\rangle$ and $r=Q\rho(F)$.
+Then
+\begin{equation}\label{eq:terminal-certificate}
+ v_t\le\lambda_t+r(\lambda_t+w_t)\le\lambda_t+2rw_t .
+\end{equation}
+In particular $(v_t-2rw_t)_+$ is a computable lower bound on $\lambda_t$.
+\end{lemma}
+\begin{proof}
+Let $C_t$ be a minimum isolating side. The outflows across $A_t$
+and $C_t$ can differ only by the imbalances on $A_t\setminus C_t$
+and $C_t\setminus A_t$. Neither set contains a terminal, so its
+imbalance and cut capacity are the same in $G$ and $\bar G$.
+Projecting a vector onto the sign word $s_t$ gives a scalar of
+absolute value at most its $\ell_1$ norm. Hence
+\[
+ \big|v_t-\langle s_t,\operatorname{div}_F(C_t)\rangle\big|
+ \le r\big[\delta_G(A_t\setminus C_t)+\delta_G(C_t\setminus A_t)\big]
+ \le r(w_t+\lambda_t),
+\]
+by~\eqref{eq:imbalance-cut} and~\eqref{eq:bounded-cut-adjustment}.
+The projected outflow across $C_t$ is at most $\lambda_t$, since
+each boundary edge contributes at most $\|F_e\|_1\le c_e$.
+\end{proof}
+
+We use a budget of $4Q$. The first $2Q$ suffices for exactness in
+\eqref{eq:exact-penalty}. The remaining $2Q$ makes a small optimization
+gap certify small imbalance as well. Indeed every admissible $x$
+satisfies
+\[
+       \mathcal E(x)-P(F)+4r
+          \ge\sum_t H_t\lambda_t-(P(F)-2r)+2r\ge2r .
+\]
+The solver returns both the flow, from which we read the individual
+lower bounds, and the potentials, whose levels give upper bounds.
+
+\begin{lemma}[Approximate multicommodity flow and dual potentials]\label{lem:price-oracle}
+Suppose $\mathcal E(x^0)\le1$ and a conservative quality-$Q$ tree
+is prepared for $\bar G$. For $0<\eta\le1$, one can compute
+$F\in\mathcal K$ and potentials $x$ with the prescribed terminal
+values such that
+\begin{equation}\label{eq:price-oracle}
+             \mathcal E(x)\le P(F)-4Q\rho(F)+4Q\eta .
+\end{equation}
+The work is $O(md\log m\,\log(d+2)/\eta)$ and the space is $O(md)$.
+\end{lemma}
+\begin{proof}
+A unit of tree budget can be allocated to one tree edge $a$ and
+one sign vector $\sigma\in\{-1,1\}^d$. The convex hull of these
+choices is exactly the unit ball $\sum_a\|M_a\|_\infty\le1$,
+since the cube is the convex hull of its sign vectors and unused
+budget can be split between opposite signs. Write $y$ for a
+distribution over these $D$ choices, using a dummy zero choice if
+the tree has no edges. Its signed moments are
+$M_{aj}=\sum_\sigma y_{a,\sigma}\sigma_j$. The resulting potential
+is $x=x^0-4QR^\top M$. Negating the payoff and dividing by $4Q$
+puts the game in the form
+\begin{equation}\label{eq:flow-game}
+ \min_{F\in\mathcal K}\max_{y\in\Delta_D}\Phi(F,y),\qquad
+ \Phi(F,y)=\sum_{a,\sigma}y_{a,\sigma}
+    \langle\sigma,(R\bar BF)_a\rangle-\frac{P(F)}{4Q}.
+\end{equation}
+For fixed $F$ its maximum is $\rho(F)-P(F)/(4Q)$. For fixed $y$
+its minimum is $-\mathcal E(x)/(4Q)$. Hence a saddle gap of $\eta$
+gives~\eqref{eq:price-oracle}. Although there are $2^d$ sign vectors
+per tree edge, the returned potentials use only the $d$ moments
+$M_{aj}$. The solver in \cref{sec:entropy-solver} computes these
+moments and the shared-capacity edge flows in the stated bounds.
+\end{proof}
+
+\paragraph{Preparing the tree.}
+We construct a tree on the original graph. Identifying the terminals
+or adding a hub with new spokes changes the graph on which we test
+conservation. The following bounds let us update the tree in linear
+time when making either change.
+
+\begin{proposition}[Tree construction and operations~\cite{Vaughn26}]
+\label{prop:ca-interface}
+On an $n'$-vertex, $m'$-edge graph of size $O(m+1)$ and capacity
+spread polynomial in $m+2$, for any $\chi\ge2$ one can construct a
+conservative tree with $O(n')$ rows in time
+\begin{equation}\label{eq:ca-tradeoff}
+ \begin{aligned}
+ T_{\rm CA}&=O\!\left(n'+\bigl(m'\log^2 m+
+       \min\{n',m'/\chi\}\log^6 m\bigr)\log\log m\right),\\
+ q&=O(\chi \log^2 m\log\log m).
+ \end{aligned}
+\end{equation}
+With probability at least $1-(m+2)^{-b}$, for any fixed $b>0$,
+the tree has quality at most $q$ simultaneously for all balanced demands.
+One may then add a hub and spokes of arbitrary nonnegative capacities,
+or identify vertices as a hub, in linear time with at most a factor
+of nine loss in quality per hub. For a tree and graph of linear size,
+products with $RBC$, $(RBC)^\top$, $|RBC|$, $|RBC|^\top$, $R$, and
+$R^\top$ take linear time after linear preprocessing. Here $C$ is the
+diagonal of edge capacities and absolute values are entrywise.
+\end{proposition}
+
+The construction in the December 2026 revision of~\cite{Vaughn26}
+allows one outer size parameter
+$N\ge\max\{16,3m'+2\}$ with $\log N=O(\log m)$ throughout. Thus the linear factors remain local even
+when the failure probability is specified for the original graph.
+We use the positive-capacity rows of the tree on each connected graph.
+
+\section{All Isolating Cuts}\label{iso:section}
+
+The exact multicommodity flow attains every $\lambda_t$ at once.
+An approximate primal--dual solution with all $H_t=1$ controls
+only the sum of the terminal gaps. For instance, suppose the current
+cut capacities are $2,100,100$ and the certified lower bounds are
+$1,100,100$. The total gap is below one percent of the total cost,
+yet the first cut could cost twice its optimum.
+We will choose the endpoint rewards from the current cut capacities
+and change them as terminals become certified. Throughout, the
+quotient identifies the full original $T$. A terminal whose reward
+becomes zero must still lie outside the other isolating sides.
+Prepare its quotient tree once, at quality $Q=O(q)$ given the
+original quality-$q$ tree.
+
+\begin{theorem}\label{iso:theorem}
+Given the original approximator, a pairwise disjoint family of
+$(1+\varepsilon)$-approximate isolating sides can be found in
+\[
+ O\!\left(mqd\log m\,\log(d+2)\left(\log m+\frac d\varepsilon\right)\right)
+\]
+additional work.
+\end{theorem}
+
+\subsection{Refining the Current Sides}
+
+Let the current disjoint sides $A_t$ have capacities $w_t>0$. We want
+to measure a cut's error relative to its own $w_t$. Give each terminal
+a priority $\pi_t\ge0$, with $\sum_t\pi_t=1$, and set its endpoint
+reward to $H_t=\pi_t/w_t$. An error $\xi w_t$ then contributes
+exactly $\pi_t\xi$ to the weighted gap. The starting potentials on the
+current sides have energy $\sum_tH_tw_t=1$.
+
+\begin{lemma}[Weighted refinement]\label{iso:refinement}
+Given disjoint isolating sides of capacities $w_t$, priorities $\pi$,
+and a prepared quality-$Q$ tree for the terminal quotient, one can
+find in $O(mQd\log m\,\log(d+2)/\tau)$ work new disjoint isolating
+sides with capacities $w'_t\le w_t$, lower bounds $\underline w_t$,
+and a tentative flow $F\in\mathcal K$ such that, with $r=Q\rho(F)$,
+\begin{equation}\label{iso:weighted-gap}
+ 0\le\underline w_t\le\lambda_t,\qquad
+ 2r+\sum_t\pi_t\frac{w'_t-\underline w_t}{w_t}\le\frac{\tau}{16}
+ \qquad(0<\tau\le1/2).
+\end{equation}
+If $v_t$ is the outflow from $A_t$ projected onto $s_t$, the
+lower bound returned is $(v_t-2rw_t)_+$.
+\end{lemma}
+\begin{proof}
+Call \cref{lem:price-oracle} with $\eta=\tau/(64Q)$ and write
+$r=Q\rho(F)$. The starting potentials are constant on each old side,
+so the two outputs satisfy
+\[
+       P(F)=\sum_t H_tv_t,\qquad
+       \mathcal E(x)-P(F)+4r\le\tau/16 .
+\]
+The flow gives a lower bound using the old side $A_t$, across
+which $v_t$ measures outflow.
+Since $\lambda_t\le w_t$, \cref{lem:terminal-certificate} gives
+\begin{equation}\label{iso:lower-certificate}
+                  \underline w_t=(v_t-2rw_t)_+\le\lambda_t .
+\end{equation}
+For an upper bound, sweep the new potentials $x$. At each
+positive-reward terminal keep the cheaper of its rounded side and
+$A_t$. Keep the old sides at the other terminals. By
+\cref{lem:star-rounding}, the chosen sides have total weighted
+capacity at most $\mathcal E(x)$.
+
+Each family was disjoint on its own. Choosing the cheaper side
+separately at each terminal can create an overlap between an old
+side and a rounded one. Removing the overlap from both could make
+one of them more expensive, which would spoil the individual
+guarantee $w'_t\le w_t$. When two chosen sides $C_t,C_u$ overlap in $X$, the
+overlap contains no terminal, and posimodularity gives
+\[
+ \delta_G(C_t\setminus X)+\delta_G(C_u\setminus X)
+                 \le\delta_G(C_t)+\delta_G(C_u).
+\]
+Thus at least one of the two removals is free. Remove $X$ from
+just that side. Each vertex
+belongs to at most one old and one rounded side, so it is in at most
+one such overlap. Group the overlap vertices by their pair of
+owners using two counting sorts. Scanning the edges incident to a
+group gives the two changes in capacity under the current ownership.
+All groups together take $O(m)$ work. Rounding and computing the
+projected outflows take $O(md+m\log m)$.
+
+We have $\sum_tH_tw'_t\le\mathcal E(x)$ and
+$\sum_tH_t\underline w_t\ge P(F)-2r$, since $\sum_tH_tw_t=1$.
+The weighted gap between the cuts and the certificates therefore satisfies
+\[
+      \sum_tH_t(w'_t-\underline w_t)+2r
+       \le \mathcal E(x)-P(F)+4r\le\tau/16 .\qedhere
+\]
+\end{proof}
+
+\subsection{Certifying All Terminals}
+
+Let $U$ be the terminals still seeking a certificate at accuracy
+$\tau$. We remove a terminal as soon as its new side costs at most
+$(1+\tau)\underline w_t$. Its cut capacity can only decrease in later
+refinements. For the surviving set $U'$, failure of this test gives
+\[
+        w'_t-\underline w_t>\frac{\tau}{1+\tau}\,w'_t
+                     \qquad(t\in U').
+\]
+All gaps in~\eqref{iso:weighted-gap} are nonnegative. Discarding the
+terms from the certified terminals and substituting this inequality
+gives the progress estimate
+\begin{equation}\label{iso:survivor-mass}
+              \sum_{t\in U'}\pi_t\frac{w'_t}{w_t}
+                      \le \frac{1+\tau}{16}\le\frac{3}{32}.
+\end{equation}
+The priorities determine what shrinks. Taking $\pi_t$ proportional
+to $w_t$ measures the remaining unfinished cut capacity. Equal
+priorities can undercount a survivor whose cut just became much
+cheaper. Once all sides are near minimum, $w'_t/w_t$ is bounded
+below and equal priorities count unfinished terminals.
+
+\begin{algorithm}[htbp]
+\caption{Certify all isolating sides}
+\label{alg:isolating}
+\begin{enumerate}[leftmargin=2.2em,itemsep=2pt,topsep=2pt]
+\item Initialize $A_t=\{t\}$ for every $t$. Perform a coarse stage
+at accuracy $\tau=1/2$, then a fine stage at $\tau=\varepsilon$
+if $\varepsilon<1/2$. Start each stage with $U=T$.
+\item Within each stage repeat the following steps while $U\ne\varnothing$.
+\begin{enumerate}[label=(\alph*),leftmargin=1.8em,itemsep=2pt,topsep=2pt]
+\item Set $w_t=\delta_G(A_t)$. Give each $t\in U$ priority
+$\pi_t=w_t/\sum_{v\in U}w_v$ in the coarse stage and $\pi_t=1/|U|$
+in the fine stage. Give all other terminals priority zero.
+\item Apply \cref{iso:refinement} at accuracy $\tau$ and replace the
+whole family by its output, of capacities $w'_t$. Remove from $U$
+every $t$ with $w'_t\le(1+\tau)\underline w_t$.
+\end{enumerate}
+\end{enumerate}
+\end{algorithm}
+
+In the coarse stage of \cref{alg:isolating}, the left side
+of~\eqref{iso:survivor-mass} is exactly
+$\sum_{t\in U'}w'_t/\sum_{t\in U}w_t$. The initial sum is at most
+$2\sum_e c_e$, and every nonempty unfinished family costs at least
+$c_{\min}$. After $O(\log m)$ calls the coarse stage is complete,
+by polynomial spread.
+
+Every current side now satisfies $w_t\le3\lambda_t/2$. Any new
+isolating side still costs $w'_t\ge\lambda_t$, so $w'_t/w_t\ge2/3$.
+With uniform priorities, \eqref{iso:survivor-mass} becomes
+\[
+        \frac{2}{3}\,\frac{|U'|}{|U|}
+          \le \frac1{|U|}\sum_{t\in U'}\frac{w'_t}{w_t}
+          \le\frac{3}{32}.
+\]
+Thus each fine call leaves fewer than half the unfinished terminals.
+There are $O(d)$ calls at accuracy $\varepsilon$. Adding their work to
+that of the coarse calls proves \cref{iso:theorem}.
+
+\subsection{Making All Sides Fair with One Cut}\label{iso:terminal-fairness}
+
+Endpoint throughput certifies the value of an isolating cut.
+For the tree construction we also need to contract an isolating
+side while preserving cuts between other vertices. Suppose a cut
+splits $B_t$. Let $X$ be the part of $B_t$ on the side opposite
+$t$, and move all of $X$ to the side containing $t$. Edges from
+$X$ to its exterior neighbors may
+enter the cut, while the edges from $X$ to $B_t\setminus X$ leave
+it. To compare these capacities for every $X$, we ask for a
+single-commodity flow from $t$ that supplies each boundary edge.
+
+Call $B_t$ \emph{$t$-sided $(1+\gamma)$-fair} if a feasible flow
+from $t$ conserves at the other vertices of $B_t$ and sends at least
+$c_e/(1+\gamma)$ outward on every edge of $\partial B_t$. Vertices
+outside $B_t$ may absorb flow. Write $c_G(Y,Z)$ for the capacity
+between disjoint sets. Fairness is equivalent to
+\begin{equation}\label{iso:fairness-cut-form}
+ c_G(X,V\setminus B_t)\le(1+\gamma)c_G(X,B_t\setminus X)
+                     \qquad(X\subseteq B_t\setminus\{t\}).
+\end{equation}
+Indeed, request $c_e/(1+\gamma)$ units from $t$ at the inner endpoint
+of each boundary edge, to be sent on across $e$. The inequality is
+exactly the cut condition for meeting these requests inside $B_t$.
+The witness is a separate flow for each terminal~\cite[Definition~3.3]{LNPS23}.
+An edge between two isolating sides can occur in both witnesses.
+
+We use the fair-cut algorithm of~\cite[Appendix A]{Vaughn26}. With a
+prepared quality-$q$ tree it finds an $(s,o)$-cut and a feasible
+$(s,o)$-flow sending at least $c_e/(1+\rho)$ outward on every cut
+edge. Its work is $O(mq\log^2 m/\rho)$ for $0<\rho\le1/2$ when
+the source capacity divided by the least positive edge capacity
+is polynomial in $m+2$.
+
+\begin{lemma}[Fairness from one additional cut]
+\label{iso:fair-postprocessing}
+For $0<\gamma\le1/2$, given disjoint isolating sides $A_t$ and the original quality-$q$
+tree, one can find disjoint $B_t\subseteq A_t$ such that
+$\delta_G(B_t)\le\delta_G(A_t)$ and each $B_t$ is $t$-sided
+$(1+\gamma)$-fair. One fair-cut call suffices. The additional work
+is $O(mq\log^2 m/\gamma)$, deterministic given the tree, and the
+witnesses use $O(m)$ edge records in total.
+\end{lemma}
+\begin{proof}
+First consider one current side $A_t$. Contract its exterior to a
+sink $o_t$. Shrinking $A_t$ to a source side $B_t$ removes
+$X=A_t\setminus B_t$. It gains the edges from $B_t$ to $X$ and
+loses the edges from $X$ to the old exterior. Fairness on a newly
+exposed edge guarantees only a $1/(1+\rho)$ fraction of its capacity
+as flow into $X$. Dividing the capacities incident to $o_t$ by the
+same $1+\rho$ will let us compare gained and lost capacity exactly.
+
+Make one copy for each $A_t$, including a separate boundary copy
+for each of its exterior edges. Identify the sources as $s$ and
+the sinks as $o$. Call the combined graph $K$ in original capacities
+and $K'$ with the discounts just described. Set $\rho=\gamma/3$ and
+compute \emph{one} $(1+\rho)$-fair $(s,o)$-cut in $K'$. Its source side
+restricts to a side $B_t$ in each copy. Since the copies meet only at
+$s,o$, its flow conserves separately at the other vertices of each copy.
+
+Fix $t$ and put $X=A_t\setminus B_t$. Fairness sends at least
+$c_G(B_t,X)/(1+\rho)$ from $B_t$ into $X$. Conservation on $X$ forces
+the same net amount out to $o$, where the available capacity is
+$c_G(X,V\setminus A_t)/(1+\rho)$. The discount cancels, leaving
+\[
+        c_G(B_t,X)\le c_G(X,V\setminus A_t),\qquad
+        \delta_G(B_t)\le\delta_G(A_t).
+\]
+Restricting the flow to $B_t$ and its boundary gives a witness in
+the original capacities. Newly exposed edges carry at least
+$c_e/(1+\rho)$ outward. A surviving old edge was discounted once
+and is saturated to within a further factor $1+\rho$, so it carries
+at least $c_e/(1+\rho)^2$. Since $(1+\rho)^2\le1+\gamma$, each
+$B_t$ is fair as claimed. Each original edge has at most two copies.
+
+It remains to prepare the original tree for the call on $K'$.
+Add a fresh hub $o$. For an edge $vw$ with endpoints in two distinct isolating
+sides, add spokes $vo$ and $wo$, each of capacity $c_{vw}$.
+Identify every vertex outside $\bigcup_t A_t$ with $o$, so an edge
+from a side to this exterior already ends at the sink. Then identify
+all terminals as $s$. By \cref{prop:ca-interface}, these hub operations give a
+conservative quality-$O(q)$ tree for the resulting graph $J$.
+Deleting the original inter-side edges from $J$ leaves $K$.
+Any cut crossing a deleted edge also crosses one of that edge's own
+two spokes, so $\delta_K(Z)\le\delta_J(Z)\le2\delta_K(Z)$ for every $Z$.
+After the discounts this gives
+\[
+                 \delta_{K'}(Z)\le\delta_J(Z)
+                        \le 2(1+\rho)\delta_{K'}(Z).
+\]
+The first inequality preserves the tree denominators. By the scalar
+cut characterization of congestion, the second gives
+$\opt_{K'}(b)\le2(1+\rho)\opt_J(b)$ for every balanced $b$.
+Thus the same tree has quality $O(q)$ for $K'$. All preparations
+take linear work. The capacities have polynomial spread, and the
+source capacity is at most twice the original total capacity.
+This proves the work bound for the fair-cut call.
+\end{proof}
+
+\section{Steiner Minimum Cut by Terminal Deletion}\label{st:section}
+
+Keep the best Steiner cut found so far, of capacity $u$. We will
+delete terminals while keeping the graph and its capacities fixed.
+If $U$ is the current terminal set, a deletion loses a cut only
+when it removes every remaining terminal from one of its sides.
+Thus a proper subset $I\subset U$ is safe to delete for cuts cheaper
+than $z$ if
+\begin{equation}\label{st:trace-condition}
+       \delta_G(S)\ge z\qquad
+       \text{whenever }\varnothing\ne S\cap U\subseteq I .
+\end{equation}
+If a multicommodity flow sends at least $z$ units from $S\cap U$
+to endpoints outside $S$, it certifies the desired inequality.
+Our task is to obtain one flow for which this holds for every
+nonempty subset of a large deletion set $I$.
+
+First consider how much flow we would want at each terminal. Attach
+a leaf $t'$ to every $t\in U$ by an edge of capacity $u$ and use
+the leaves as terminals. The minimum isolating cut for $t'$ has
+value $\min\{u,\lambda_{G,U}(t)\}$, where $\lambda_{G,U}(t)$
+isolates $t$ from $U\setminus\{t\}$ in $G$. Indeed, the singleton
+leaf costs $u$, and any cut cheaper than $u$ keeps every leaf with
+its neighbor. Conversely an original isolating side lifts to the
+leaves at no extra cost. Hence an isolating cut cheaper than $u$ can
+improve the incumbent. If all the leaf minima equal $u$, an exact
+multicommodity flow saturates every leaf edge. Removing those edges
+would leave a packing of terminal paths with endpoint weight $u$ at
+every terminal. Which terminals can be deleted together then depends
+on where the paths end. We carry out this argument with approximate
+cuts and a flow with a small conservation error.
+
+\subsection{A Cheaper Cut or a Terminal Deletion}
+
+\begin{proposition}[Improve or delete]\label{st:cut-or-prune}
+Let $U\subseteq T$ with $k=|U|\ge2$, let $u$ be the capacity of
+an incumbent Steiner cut for $T$, and fix $0<\delta\le1/2$.
+Given the original quality-$q$ tree, one can return a Steiner cut
+for $T$ of capacity $u'\le u$ in
+\begin{equation}\label{st:oracle-work}
+ O\!\left(mqd\log m\,\log(d+2)/\delta\right)
+\end{equation}
+work. Either $u'\le u/2$, or the call also returns a proper set
+$I\subset U$ of at least $k/32$ terminals satisfying
+\eqref{st:trace-condition} for $z=(1-\delta/2)u'$.
+\end{proposition}
+\begin{proof}
+For each $t\in U$ give its new leaf $t'$ the original word $s_t$.
+Use the leaves as terminals and their singleton sides as the starting
+cuts, all of capacity $u$. Apply \cref{iso:refinement} with uniform
+priorities and accuracy $\tau=\delta/2$. Prices and cuts are computed
+with the leaves distinct. For the conservation test, identify them
+as a hub $o$. The quotient $J$ is the original graph with $o$ and a
+capacity-$u$ spoke to each $t\in U$. By \cref{prop:ca-interface}
+the original tree supplies a quality-$Q=O(q)$ tree for $J$ in linear
+work.
+
+Let $w'_t$ be the returned cut capacity for leaf $t'$, and set
+$u'=\min_{t\in U}w'_t$. When $u'<u$, the minimizing cut crosses
+no leaf edge. Its restriction to $G$ isolates one member of $U$
+from the others. Keep this cut as the new incumbent. When $u'=u$,
+keep the old incumbent, even if it no longer separates the active
+terminals. In both cases we have an actual cut for the original
+$T$. Return if $u'\le u/2$. In the remaining case $u\le2u'$.
+
+The strict improvement test matters. At equality a singleton leaf
+is a valid answer whose restriction to $G$ is empty.
+
+We now compare the flow at \emph{every} leaf to $u'$, including leaves
+whose cut was more expensive. Orient the edge at $t'$ toward $t$ and
+write $f_t$ for its vector flow. Since the old side was the singleton
+$t'$, the projected outflow is $v_t=\langle s_t,f_t\rangle$. Its
+lower certificate $\underline w_t=(v_t-2ru)_+$ is at most
+$\|f_t\|_1$, where $r=Q\rho(F)$. On the cut side $w'_t\ge u'$.
+Thus the shortfall in flow at any leaf is bounded by its own
+certificate gap. Using the uniform priorities in~\eqref{iso:weighted-gap},
+\begin{equation}\label{st:near-budget}
+ r\le\delta/64,\qquad
+ \sum_{t\in U}(u'-\|f_t\|_1)_+
+ \le\sum_{t\in U}(w'_t-\underline w_t)
+ \le\frac{\delta ku}{32}\le\frac{\delta ku'}{16}.
+\end{equation}
+
+\paragraph{The demand graph of the multicommodity flow.}
+Two terminals may send all of their flow to each other. Their
+degrees would certify both singleton cuts, but those paths would
+give no lower bound on a cut enclosing the pair. We need to know
+which endpoints are joined by paths. To recover the paths we first
+have to correct the conservation errors in the tentative flow.
+
+Routing each commodity's imbalance separately in $J$ could multiply
+the congestion by $d$. Instead add the quotient tree to $J$ with
+capacities $\rho(F)u_a$. Route $-\bar BF$ on this tree. By
+\eqref{eq:coupled-residual}, all the corrections together respect
+its capacities, and the corrected flow is a circulation on
+$J+\rho(F)\mathcal T$.
+
+To expose the terminal endpoints, remove the spokes. The spoke
+from $o$ to $t$ supplied inflow $f_t$ at $t$, so its removal
+leaves divergence $f_t$ there. The only other possible imbalance
+is $-\sum_t f_t$ at $o$. A path ending at the hub will count as
+leaving every original cut side that contains its other endpoint.
+The available edges are those of $G$ and the scaled tree.
+
+Decompose each commodity into paths from positive to negative
+divergence and discard its cycles. Form the \emph{demand graph} $H$
+on $U\cup\{o\}$ by replacing every path by an edge of the same
+weight between its endpoints. In a fixed commodity, paths at a
+terminal $t$ either all start or all end there. Their total weight
+is exactly the absolute value of that commodity's divergence.
+Summing gives $\deg_H(t)=\|f_t\|_1\le u$.
+
+Let $S$ be an original cut side, put $A=S\cap U$, and keep the hub
+$o$ outside $S$. A demand edge leaving $A$ represents a path with
+endpoints on opposite sides of $S$. As in~\eqref{eq:imbalance-cut}, choose a tree extension of $S$ of
+capacity at most $Q\delta_J(S)$. Every such path crosses the
+extension. The original graph edges crossing it have capacity
+$\delta_G(S)$, and the added tree edges have capacity at most
+$\rho(F)Q\delta_J(S)$.
+The paths share these capacities, so
+\begin{equation}\label{st:cut-transfer}
+ \delta_H(A)\le\delta_G(S)+r\delta_J(S)
+             =(1+r)\delta_G(S)+ru|A| .
+\end{equation}
+The $|A|$ spokes crossing $S$ in $J$ account for the last term.
+Thus the demand crossing $A$ certifies a lower bound on
+$(1+r)\delta_G(S)$ after a charge of $ru$ per enclosed terminal.
+
+To compute $H$, attach a super-source and a super-sink at the
+imbalances of each coordinate. Cancel flow cycles in $O(m\log m)$
+time~\cite[p.~389]{ST83}. No cycle uses a super-source or super-sink
+edge, so this preserves every endpoint amount. On the resulting
+acyclic flow, Sherman's pseudo-decomposition gives the endpoint pairs
+and weights in $O(m\log m)$ time~\cite[Definition~3.6 and Lemma~3.7]{Sherman09}.
+Over all coordinates we obtain $O(md)$ records without listing the
+interiors of the paths.
+
+\paragraph{Choosing terminals to delete together.}
+Put $D_0=(1-\delta/4)u'$ and let $B$ contain the terminals of
+degree at least $D_0$ in $H$. At least $3k/4$ terminals belong to
+$B$ by~\eqref{st:near-budget}. We seek a large $I\subseteq B$ such
+that every $t\in I$ sends at least half its incident weight outside
+$I$. To see why half suffices, consider a nonempty trace
+$A=S\cap U\subseteq I$. A singleton has its full degree across the
+cut, leaving at least $D_0-ru$ after the correction
+in~\eqref{st:cut-transfer}. If $|A|\ge2$, each member sends at
+least $D_0/2$ outside $I$, hence outside $A$. These edges are
+distinct across members of $A$. Each member pays $ru$ for the
+correction, leaving
+\[
+ \delta_H(A)-ru|A|\ge |A|(D_0/2-ru)\ge D_0-2ru .
+\]
+Here $D_0/2>ru$ since $u\le2u'$ and $r\le\delta/64$.
+In both cases~\eqref{st:cut-transfer} gives
+$\delta_G(S)\ge(D_0-2ru)/(1+r)\ge(1-\delta/4-5r)u'
+\ge(1-\delta/2)u'$, so $I$ is safe to delete.
+
+To choose $I$, distribute $B$ among four colors and call a terminal
+good if at most half its incident weight goes to terminals of its
+own color. We count this weight as a fraction of each terminal's
+own degree, since we need many good \emph{terminals}. Write
+$p_t(v)=w_H(tv)/\deg_H(t)$, where $w_H(tv)$ is the weight of all
+demand edges between $t$ and $v$. A pair $t,v\in B$ of the same
+color contributes $p_t(v)+p_v(t)$ to the sum of same-color fractions.
+Color the terminals successively, choosing the color with the least
+such contribution from earlier neighbors. Each pair is considered
+once, and the chosen contribution is at most the average over the
+four colors. The total is therefore at most
+\[
+       \frac14\sum_{t\in B}\sum_{v\in B}p_t(v)\le\frac{|B|}{4}.
+\]
+At least half of $B$ is good. Take the good terminals of the color
+containing the most of them. This gives $|I|\ge|B|/8\ge k/32$,
+and each member sends at least half its weight outside $I$.
+If $I=U$, omit one terminal to make $I$ proper. Since $k\ge2$,
+the size bound still holds. The construction takes linear work
+in $H$.
+
+The $O(md\log m)$ work to form $H$ and choose $I$ fits~\eqref{st:oracle-work}.
+\end{proof}
+
+\subsection{Preserving a Minimum Cut Through Deletions}
+
+\begin{proposition}\label{st:reduction}
+After constructing the original tree, a $(1+\varepsilon)$-approximate
+Steiner minimum cut takes
+\begin{equation}\label{st:total-work}
+ O\!\left(mqd\log m\,\log(d+2)\left(\log m+\frac d\varepsilon\right)\right)
+\end{equation}
+additional work.
+\end{proposition}
+\begin{proof}
+Initialize $u$ with the cheapest terminal singleton. At accuracy
+$\delta$, start with $U=T$. While $|U|\ge2$, keep the cut returned
+by \cref{st:cut-or-prune} and delete $I$ from $U$ whenever the call
+returns a deletion set.
+
+Let $u_*$ be the final cut value in this stage. Suppose an original
+Steiner cut had capacity below $(1-\delta/2)u_*$. At the start it
+had a terminal on each side. At every deletion the current cut value
+was at least $u_*$, so~\eqref{st:trace-condition} kept a terminal on
+each side. This is impossible when only one terminal remains. Since
+the incumbent is itself an original Steiner cut,
+\[
+                 (1-\delta/2)u_*\le\lambda_G(T)\le u_* .
+\]
+
+Use $\delta=1/2$ first. There are $O(\log m)$ halving calls by
+polynomial spread and $O(d)$ deletion calls since each removes a
+constant fraction of $U$. We now have $u_*\le4\lambda_G(T)/3$.
+Return it if $\varepsilon\ge1/3$. Otherwise keep the cut, restore
+all terminals, and start a second stage at $\delta=\varepsilon$.
+This restores both sides of any cut the coarse stage was free to
+lose and the fine stage needs to protect. A halving
+would give a cut cheaper than $\lambda_G(T)$, so every call in this
+stage deletes terminals. After $O(d)$ such calls the output costs at
+most $\lambda_G(T)/(1-\varepsilon/2)\le(1+\varepsilon)\lambda_G(T)$.
+Summing the two stages gives~\eqref{st:total-work}. Every change of
+the leaf capacities or terminal set starts with the original tree.
+\end{proof}
+
+\section{Approximate Gomory--Hu Trees}\label{sec:gomory-hu}
+
+In the unit-capacity $K_4$, every pair has minimum cut value $3$.
+A path on the same vertices with all edge weights $3$ gives every
+value exactly. Deleting its middle edge, however, separates two
+vertices from the other two, a cut of capacity $4$ in $K_4$.
+
+We build the tree from isolating cuts, as in~\cite{LNPS23,PKYY25}.
+The nodes of the partial tree $Q$ are bags partitioning $V$.
+Initially there is one bag. Each edge of $Q$ represents the cut obtained by
+deleting it and taking the union of the bags in each component.
+We store the graph capacity of this cut and preserve its two sides
+through every subsequent split.
+
+To split a bag $A$, take each component of $Q-A$ and contract
+the union of its bags to one vertex in $G$, called a \emph{port}. Merge parallel
+edges and discard loops. The vertices of $A$ are the terminals
+of the resulting local graph $G_A$. Expanding the ports lifts
+any cut of $G_A$ to one of the same capacity in $G$.
+
+A cheap side can contain many terminals of $A$. If just one of them
+is sampled, that side bounds the cost of isolating it from the other
+samples. Let $S_v$ be the disjoint sides selected from the isolating
+cuts, each containing its sampled terminal $v$ and excluding a common
+source $s\in A$. Replace $A$ by a star with leaf bags
+$A_v=S_v\cap A$ and central bag $A_c=A\setminus\bigcup_v A_v$.
+If a port belongs to some $S_v$, reattach its branch at $A_v$.
+Attach the remaining branches at $A_c$. Deleting the edge to $A_v$ now separates the lift of
+$S_v$ from its complement, so give that edge weight $\delta_{G_A}(S_v)$.
+For every old edge the new star lies entirely on the side that
+previously contained $A$.
+
+If a pair stays in the center, its next local graph contracts all
+the selected sides. If both endpoints enter a leaf, it contracts
+the complement of that leaf's side. Either contraction can raise
+the pair's minimum cut value. A pair may stay in the center many
+times, so we impose fine fairness on the selected sides. We can
+allow more error on entering a leaf by requiring each leaf to be
+smaller than its parent by a constant factor.
+
+\subsection{Refinement at a Cut Threshold}
+
+Let $J=1+\lceil\log_2(m+2)\rceil$. At the start of a threshold
+$\Lambda$, suppose every nonsingleton bag satisfies
+\begin{equation}\label{gh:scale-invariant}
+                         \lambda_{G_A}(A)\ge\Lambda .
+\end{equation}
+By the end of this threshold, every pair still in one bag should
+have \emph{local} connectivity above $(1+\theta)\Lambda$. This
+will give~\eqref{gh:scale-invariant} at the next threshold.
+
+Use accuracy $\alpha$ for the isolating cuts and set $\theta=J\alpha$.
+
+In a bag of $k=|A|$ terminals, choose a source $s$ uniformly. A
+cheap isolating side excluding $s$ may contain nearly the entire bag.
+We want to accept sides of size at most $k/2$ and cost at most
+$(1+\theta)\Lambda$, even after some approximation, while ruling
+out sides larger than $3k/4$. Simply rejecting large answers could
+discard the only answer we get, even when a small side was available.
+
+Charge each included terminal $b\theta\Lambda/k$. Measured in
+units of $\theta\Lambda$ above $\Lambda$, a small candidate then costs
+at most $1+b/2$, while a side larger than $3k/4$ costs more than
+$3b/4$ by~\eqref{gh:scale-invariant}. Taking $b=12$ leaves two
+units between these bounds for approximation. To impose this charge
+join $s$ to every other terminal by an edge of capacity
+$12\theta\Lambda/k$. In the augmented graph $K$ we have
+\begin{equation}\label{gh:star}
+         \delta_K(S)=\delta_{G_A}(S)
+                 +12\theta\Lambda\,\frac{|S\cap A|}{k}\qquad(s\notin S).
+\end{equation}
+Accept a non-source isolating side only if
+\begin{equation}\label{gh:cutoff}
+                         \delta_K(S)\le(1+9\theta)\Lambda .
+\end{equation}
+An accepted side pays at least $\Lambda$ in the original graph, so
+at most $9\theta\Lambda$ is available for the star. It thus has
+at most $3k/4$ terminals. Conversely, suppose a minimum $s$--$v$ cut in $G_A$ has
+capacity at most $(1+\theta)\Lambda$ and its $v$-side $B$ contains
+at most $k/2$ terminals. Since $s\notin B$, the star adds at most
+$6\theta\Lambda$ and $\delta_K(B)\le(1+7\theta)\Lambda$.
+
+If $v$ is the only sampled terminal in $B$,
+the returned isolating side costs at most $(1+\alpha)\delta_K(B)$.
+Progress depends on how many terminals of $B$ it captures. A
+nearly as cheap side may contain far fewer, but at a sampling rate
+matched to that smaller side, $v$ is more likely to be its only
+sample. The proof allows one factor $1+\alpha$ in cost each time
+the number of terminals more than halves, and one for the final
+isolating cut. There are at most $J$ factors, accounting for the
+slack $\theta=J\alpha$.
+
+\begin{algorithm}[htbp]
+\caption{One pass on a bag $A$ at threshold $\Lambda$}
+\label{alg:gh-pass}
+\begin{enumerate}[leftmargin=2.2em,itemsep=2pt,topsep=2pt]
+\item Choose $s\in A$ uniformly and add the star of~\eqref{gh:star}.
+\item Choose $i\in\{0,\ldots,J\}$ uniformly. Sample each other
+terminal independently with probability $2^{-i}$ and include $s$.
+If only $s$ is sampled, leave $A$ intact.
+\item Apply \cref{iso:theorem,iso:fair-postprocessing} in $K$ to the
+sample, with cut accuracy $\alpha$ and fairness accuracy $\alpha^2$.
+Accept the non-source sides satisfying~\eqref{gh:cutoff}.
+\item Refine $A$ by these sides, discarding the temporary star.
+Use capacities from $G_A$ for the new weights and local graphs.
+\end{enumerate}
+\end{algorithm}
+
+Each pass processes the nonsingleton bags present at its start,
+using fresh randomness in each. For $M=\sum_ec_e$, run
+$\lceil C_*J^2\rceil$ passes at each threshold $c_{\min}(1+\theta)^j\le M$
+in increasing order. Connectedness gives~\eqref{gh:scale-invariant}
+initially, and contractions preserve it within a threshold. We require
+$\alpha\le J^{-2}$, $\theta\le1/100$, and $\log(1/\alpha)=O(J)$.
+Local and star capacities then have polynomial spread in the
+original size, so \cref{prop:ca-interface} supplies a fresh
+approximator for each sampled isolating problem.
+
+\subsection{Separating Cheap Pairs in One Pass}
+
+Fix a threshold and put $W=(1+\theta)\Lambda$. Call a pair in the
+same bag \emph{cheap} if its local minimum cut has capacity at most
+$W$. Let $P$ count all such unordered pairs. A separated pair never
+reunites, and contraction can only increase the local connectivity
+of a pair that stays together. Thus it suffices to count cheap pairs
+whose endpoints a pass puts in different bags.
+
+\begin{lemma}\label{gh:pass-progress}
+For any choice of valid isolating sides for each sample, one pass
+satisfies $\mathbb E[P_{\rm next}\mid Q]\le(1-c/J)P$ for an absolute
+constant $c>0$.
+\end{lemma}
+\begin{proof}
+Fix a bag $A$ with $k$ terminals and $P_A$ cheap pairs.
+
+For a fixed source $s$, call $v$ eligible if it has a minimum
+$(s,v)$-cut of capacity at most $W$ whose $v$-side $B_v$ contains
+at most $k/2$ terminals. Fix one such side per eligible $v$,
+independently of the sample. Write $N_s$ for the eligible vertices.
+For each unordered cheap pair, choose a minimum cut and orient the
+pair toward the endpoint on a side with at most $k/2$ terminals.
+The head then belongs to $N_s$ for the tail $s$. Summing over
+possible sources gives $\sum_{s\in A}|N_s|\ge P_A$ and hence
+$\mathbb E_s|N_s|\ge P_A/k$. To recover the factor $k$ in this
+source average, we show that a leaf capturing $x$ terminals of
+$B_v$ separates $\Omega(kx)$ cheap pairs.
+
+\paragraph{Counting pairs separated by a leaf.}
+Let $S_v$ be the accepted side for $v$, taking $S_v=\varnothing$ if
+$v$ is unsampled or its side is rejected. Write $L=A\cap S_v$ for its leaf terminals and let
+$x=|L\cap B_v|$. A pair on opposite sides of $B_v$ is cheap,
+since $B_v$ itself separates it at cost at most $W$. We count
+such pairs with just one endpoint in $L$.
+
+Split the $k-|L|$ terminals outside the leaf according to $B_v$.
+If at least half lie outside $B_v$, each of them has the $x$
+captured terminals as cheap partners in $L$. If a majority lies
+inside $B_v$, then $L$ contains at least $x$ terminals outside
+$B_v$, since $B_v$ contains at most half the bag. Those terminals
+are cheap partners for every member of the majority. Thus at least
+$x(k-|L|)/2\ge kx/8$ cheap pairs leave this leaf,
+using $|L|\le3k/4$.
+
+Different accepted sides have disjoint leaves. A separated pair is
+counted at most twice, once for the leaf at each endpoint. Writing
+$D_A$ for the number of cheap pairs separated in this bag, we have
+for every sample
+\begin{equation}\label{gh:pair-charge}
+                D_A\ \ge\ \frac{k}{16}\sum_{v\in N_s}
+                         |A\cap B_v\cap S_v| .
+\end{equation}
+By~\eqref{gh:pair-charge} and the source average, it remains to show
+that the expected number captured from each fixed $B_v$ is
+$\Omega(1/J)$.
+
+\paragraph{Sampling within a minimum side.}
+Fix $s,v$ and write $B=B_v$. Any $v$-side $S$ excluding $s$ can be
+intersected with $B$ at no increase in cost. In the original graph
+$G_A$, submodularity gives
+\[
+ \delta_{G_A}(S\cap B)
+ \le\delta_{G_A}(S)+\delta_{G_A}(B)-\delta_{G_A}(S\cup B)
+ \le\delta_{G_A}(S),
+\]
+since $S\cup B$ is also an $(s,v)$-cut and $B$ is minimum.
+Intersection can only reduce the star charge, so
+$\delta_K(S\cap B)\le\delta_K(S)$ as well.
+
+Sampling $v$ alone in a side of $r$ terminals costs us a factor
+of order $r$ in probability. We need the returned leaf to capture
+order $r$ terminals of $B$ in return. This need not hold for
+$r=|A\cap B|$ if a much smaller side is nearly as cheap. In that
+case use the smaller side to set the sampling rate in the proof.
+
+Start with
+$C=B$ and write $k_X=|A\cap X|$. If there is a $v$-side
+$X\subseteq B$ with fewer than $k_C/2$ terminals and cost
+$\delta_K(X)\le(1+\alpha)\delta_K(C)$, use $X$ as the new $C$.
+Each replacement more than halves the number of terminals and
+raises the allowable cost by only one factor $1+\alpha$.
+After at most $\log_2 k_B$ replacements this stops at a set $C$
+with $r=k_C$. Every $v$-side inside $B$ costing at most
+$(1+\alpha)\delta_K(C)$ now contains at least $r/2$ terminals.
+We compare against all $X\subseteq B$ at every step, even if
+$X$ is not contained in the current $C$. This is essential because
+we can intersect the returned side with $B$ for free, but have no
+such guarantee for $C$. Only the proof uses $C$, which we fix before
+exposing the sample.
+
+The algorithm chooses $p=2^{-\lceil\log_2 r\rceil}$ with probability
+$1/(J+1)$. At this rate $v$ is the only sample in $C$ with
+probability $p(1-p)^{r-1}=\Omega(1/r)$, including probability one
+when $r=1$. On this event $C$ is an admissible isolating side.
+The side $S$ returned for $v$ consequently satisfies
+\[
+ \delta_K(S)\le(1+\alpha)\delta_K(C)
+    \le(1+\alpha)^{1+\log_2 k_B}\delta_K(B)
+    \le e^\theta(1+7\theta)\Lambda\le(1+9\theta)\Lambda ,
+\]
+using $1+\log_2 k_B\le J$ and $\theta\le1/100$. Thus $S$ is
+accepted. Intersecting it with $B$ gives a $v$-side of cost at most
+$(1+\alpha)\delta_K(C)$, so it captures at least $r/2$ terminals
+of $B$. Averaging over the rate and the sample gives
+\[
+       \mathbb E[\,|A\cap B_v\cap S_v|\mid s\,]
+               \ge \Omega\!\left(\frac1{Jr}\right)\frac r2
+               =\Omega(1/J).
+\]
+
+Taking expectations in~\eqref{gh:pair-charge} first over the sample
+and then over $s$ gives $\mathbb E D_A=\Omega(k\,\mathbb E_s|N_s|/J)
+=\Omega(P_A/J)$. Each separated pair leaves the count $P$. Summing
+over the bags proves the lemma.
+\end{proof}
+
+At the start of a threshold $P\le\binom{n}{2}$. Iterating
+\cref{gh:pass-progress} for $\lceil C_*J^2\rceil$ passes gives
+$\Pr[P>0]\le\mathbb E P\le n^2e^{-c C_*J}$. Thus for sufficiently
+large $C_*$, all remaining pairs have connectivity above $W$ with
+high probability, giving the next threshold's invariant. At the last
+threshold $W>M$, and the singleton cut around any original vertex in
+its local graph costs at most $M$. Hence $P=0$ forces singleton bags.
+Polynomial spread gives $O(J/\theta)$ thresholds, so a union bound gives success after
+\begin{equation}\label{gh:passes}
+                    D=O(J^3/\theta)=O(J^2/\alpha)
+\end{equation}
+passes. Report failure if any nonsingleton bag remains.
+
+\subsection{How Contractions Change a Minimum Cut}
+
+Follow $p,q$ until they separate, writing $G_0=G_A$ for their
+local graph just before each split. We bound the change in their
+minimum cut according to which new bag contains them.
+
+\paragraph{Both endpoints remain in the center.}
+Deleting the star preserves fairness. Every star edge incident to
+$S_v$ leads outside it, since $s\notin S_v$. Its removal can only
+reduce the exterior capacity that~\eqref{iso:fairness-cut-form}
+asks the interior to support. Start with a minimum
+$(p,q)$-cut in $G_0$ and put every selected $S_v$ wholly on
+the side containing $v$. For the moved part $X_v\subseteq S_v\setminus\{v\}$,
+fairness gives
+\[
+ c_{G_0}(X_v,V(G_0)\setminus S_v)
+       \le(1+\alpha^2)c_{G_0}(X_v,S_v\setminus X_v).
+\]
+Every internal edge on the right leaves the cut when $X_v$ moves.
+The left side bounds the exterior capacity that can enter the cut.
+Let $b$ be the total capacity of these removed internal edges.
+They are disjoint across the selected sides, so
+$b\le\lambda_{G_0}(p,q)$. The new cut costs at most
+$\lambda_{G_0}(p,q)-b+(1+\alpha^2)b\le(1+\alpha^2)\lambda_{G_0}(p,q)$.
+
+\paragraph{Both endpoints enter one leaf.}
+If $p,q\in S_v$, orient a minimum $(p,q)$-side $Z$ to exclude
+$s$. Since $Z\cup S_v$ separates a terminal from $s$, its
+capacity is at least $\Lambda$. Hence
+\[
+ \delta_{G_0}(Z\cap S_v)
+ \le\delta_{G_0}(Z)+\delta_{G_0}(S_v)-\delta_{G_0}(Z\cup S_v)
+ \le\lambda_{G_0}(p,q)+9\theta\Lambda
+ \le(1+9\theta)\lambda_{G_0}(p,q).
+\]
+The intersection still separates $p,q$ after contracting the
+complement of $S_v$. Each leaf has at most $3/4$ of its parent's
+terminals, so this pair enters a leaf only $O(J)$ times.
+
+\paragraph{The cut returned for the pair.}
+At the first split separating $p,q$, let $f$ be the attachment
+edge of a leaf containing exactly one of them. By the acceptance
+rule~\eqref{gh:cutoff} and the invariant~\eqref{gh:scale-invariant},
+$w_{\mathcal T}(f)\le(1+9\theta)\Lambda
+\le(1+9\theta)\lambda_{G_0}(p,q)$.
+If the pair took $j$ leaf steps before separating, then these steps,
+at most $D$ center steps, and the separating edge give
+\[
+ w_{\mathcal T}(f)\le(1+\alpha^2)^D(1+9\theta)^{j+1}\lambda_G(p,q).
+\]
+Since $j=O(J)$, the logarithm of this factor is
+$O(D\alpha^2+J\theta)=O(J^2\alpha)$.
+
+Once the constant in~\eqref{gh:passes} is fixed for the requested
+failure probability, take $c_0>0$ sufficiently small and set
+\begin{equation}\label{gh:parameters}
+                   \alpha=c_0\varepsilon/J^2,
+                   \qquad\theta=J\alpha.
+\end{equation}
+The total factor is then at most $1+\varepsilon$. The cut recorded
+at $f$ still separates $p,q$, so $f$ is on their final tree path.
+Let $e$ be any lightest edge of that path and $S$ the vertex set
+of the component of $\mathcal T-e$ containing $p$. Its graph
+capacity is the weight recorded at $e$. Hence
+\[
+ \lambda_G(p,q)\le\delta_G(S)=w_{\mathcal T}(e)
+            \le w_{\mathcal T}(f)\le(1+\varepsilon)\lambda_G(p,q).
+\]
+
+\subsection{The Total Size of the Local Graphs}
+
+\begin{lemma}\label{gh:volume}
+After merging parallel edges, all local graphs in a partial tree
+have $O(n)$ vertices and $O(m+n)$ edges in total, including the
+temporary stars.
+\end{lemma}
+\begin{proof}
+With $b$ bags there are $2(b-1)$ ports. Root the partial tree.
+Edges incident to a parent port total at most
+$\sum_A(|V(G_A)|-1)=O(n)$. Every remaining local edge comes
+from an original edge whose endpoint bags have this bag as
+their lowest common ancestor. Neither endpoint is in the parent
+branch, and endpoints in the same child branch would form a loop.
+Thus each original edge contributes to at most one such local
+edge. The temporary stars add at most $n$ edges.
+\end{proof}
+
+When $A$ splits, an edge of $G_A$ can survive in the center graph
+and in at most two leaf graphs, one for each side $S_v$ containing
+an endpoint. Splitting the vertex and port lists and merging parallel
+edges by adjacency scans with timestamped arrays takes linear work in $G_A$.
+Since a pass processes only the bags present at its start,
+\cref{gh:volume} bounds both its total input size and maintenance
+work.
+
+\section{Running Times}\label{sec:running-time}
+
+For isolating and Steiner cuts, build one tree of quality $q$ on $G$.
+Each call starts from this tree and uses only a constant number of
+hub operations, so its quality is $O(q)$ however many calls we make.
+The same tree serves every choice of rewards. Changing the terminals
+or spokes takes linear work. By
+\cref{iso:theorem,iso:fair-postprocessing,st:reduction}, the additional
+work is $O(mq\mathcal W)$, where
+\begin{equation}\label{eq:reduction-work}
+ \begin{aligned}
+ \mathcal W_{\rm St}
+   &=d\log m\,\log(d+2)\left(\log m+\frac d\varepsilon\right),\\
+ \mathcal W_{\rm iso}
+   &=\mathcal W_{\rm St}+\frac{\log^2 m}{\gamma}.
+ \end{aligned}
+\end{equation}
+Here $d=\lceil\log_2|T|\rceil$ counts the flow commodities. The
+extra term is the single fair-cut call at accuracy $\gamma$.
+It is independent of the accuracy used to find the cut values.
+
+\paragraph{Choosing the tree.}
+In~\eqref{eq:ca-tradeoff} the construction term proportional to
+$m/\chi$ decreases with $\chi$, while the cost $O(mq\mathcal W)$
+of the calls increases with it. Balancing these terms gives
+$\chi=\log^2m/\sqrt{\mathcal W}$. If this is below $2$, use
+$\chi=2$ instead. In that case the cost of the calls already pays
+for construction. Alternatively take $\chi=2$ and use the $n$ term
+in $\min\{n,m/\chi\}$ on dense graphs. The better choice gives
+\begin{equation}\label{eq:balanced-work}
+ O\!\left(n+\log\log m\left[
+       \min\{m\log^4m\sqrt{\mathcal W},\,n\log^6m\}
+       +m\log^2m\,\mathcal W\right]\right).
+\end{equation}
+For Steiner cut, $d=O(\log m)$ gives
+$\mathcal W=O(\log^3m\log\log m/\varepsilon)$. For isolating cuts
+the same estimate permits fairness as fine as
+$\gamma=\varepsilon/(4\log m\,\log\log m)$. Substituting in
+\eqref{eq:balanced-work} proves~\eqref{eq:main-time}.
+
+\paragraph{New local graphs in the tree algorithm.}
+Each sampled bag has its own local graph. On a graph with $n'$
+vertices and $m'$ edges, we build a tree with $\chi=2$. Including
+construction, the work at cut accuracy $\alpha$ and fairness
+accuracy $\alpha^2$ is
+\begin{align}
+ &O\!\left(n'+m'\log^6 m\log\log m+
+   \frac{m'\log^5 m(\log\log m)^2}{\alpha}
+     +\frac{m'\log^4 m\log\log m}{\alpha^2}\right)\notag\\
+ &\qquad=O\!\left(n'+\frac{m'\log^4 m\log\log m}{\alpha^2}\right),
+ \label{gh:oracle-cost}
+\end{align}
+since $\alpha\le \log^{-2}m$ and the fair-cut term dominates both
+construction and the isolating-cut computation.
+By \cref{gh:volume} the local edge counts sum to $O(m)$ in one pass
+over the nontrivial components. Over $D=O(\log^2m/\alpha)$
+passes the cost is $O(m\log^6m\log\log m/\alpha^3)$. Substituting
+$\alpha=\Theta(\varepsilon/\log^2 m)$ gives the remaining six
+powers of $\log m$ in~\eqref{eq:gh-main-time}. The initial component
+scan takes $O(n+m)$ work.
+
+\paragraph{Randomness and work limits.}
+For isolating and Steiner cuts, the only random step is building the
+original tree. A valid tree serves every subsequent demand.
+
+For the partial tree, consider a process using the same samples that
+substitutes a valid isolating answer whenever a construction fails.
+Conditional on its history, its next sample has the distribution in
+\cref{alg:gh-pass}. Since \cref{gh:pass-progress} holds for every valid
+answer to that sample, it bounds the probability of leaving a cheap
+pair at the end of a threshold.
+
+The two executions agree up to the first invalid answer. At most
+$2m$ active vertices start a pass across all nontrivial components,
+so there are at most $2mD$ constructions. Each has the chosen inverse
+polynomial failure probability conditional on its input. A union
+bound over these constructions and the $O(\log m/\theta)$ thresholds
+gives the claimed guarantee when the exponent and $C_*$ are large
+enough. Enforce the stated work limits on every execution and report
+failure if a limit is exhausted.
+
+\paragraph{Disconnected graphs.}
+A linear-time component scan handles zero cut values. A component
+with one terminal is its isolating side. Process components with
+several terminals independently. If terminals meet several components, any one of those components
+gives a zero Steiner cut. Otherwise work in their common component. Join the component Gomory--Hu trees by zero-weight
+edges. Each new edge separates whole components and gives a cut of
+capacity zero. Each old cut gains only whole components on either
+side, preserving its capacity. The nontrivial components have total size $O(m)$.
+A flow witness for a merged edge splits among its parallel copies
+in proportion to their original capacities.
+
+\paragraph{Very small accuracies.}
+For $\varepsilon<(m+2)^{-3}$ the claimed work already covers
+$O(n+m^4)$ arithmetic operations. On each nontrivial connected
+component this suffices for one exact maximum flow per terminal
+or per vertex, even with the Edmonds--Karp algorithm~\cite{EK72}.
+For isolating cuts, identify the other terminals at a sink and find
+a maximum flow from $t$. The vertices reachable from $t$ in its
+residual graph form the smallest minimum source side.
+These sides are disjoint. If two overlapped, posimodularity would
+allow the overlap to be removed from both without changing either
+minimum capacity, contrary to inclusion-minimality. The corresponding maximum flows saturate
+their outward boundaries and supply exact fairness. For Steiner cut
+take the least of the minimum cuts from one fixed terminal to all
+other terminals. For the tree use the exact Gomory--Hu
+algorithm~\cite{GH61}. Summing over components preserves the bound.
+
+
+\appendix
+\section{Solving the Multicommodity Flow Game}\label[appendix]{sec:entropy-solver}
+
+In~\eqref{eq:flow-game} each graph edge allocates a single capacity
+among $d$ commodities and their two directions. A pure allocation
+gives the entire edge to one signed commodity $(j,\pm)$. Their
+convex combinations describe all feasible edge flows. Explicitly,
+write $K=2d$, take $p_e\in\Delta_K$, and set
+\[
+             F_{ej}=c_e(p_{e,j,+}-p_{e,j,-}).
+\]
+The sum of the absolute flows is at most $c_e$. Conversely, given
+any feasible $F_e$, assign $|F_{ej}|/c_e$ to the indicated signed
+commodity and split any unused mass equally between two opposite
+signs. The other player's pure choices are the signed tree edges
+that test conservation. Thus the flow variables range over a product
+of edge simplexes and the conservation multipliers over one simplex.
+
+With $\mathcal X=\prod_e\Delta_K$ and $b^\top p=-P(F)/(4Q)$, our
+game and its saddle gradient are
+\[
+ \min_{p\in\mathcal X}\max_{y\in\Delta_D}
+  \bigl(y^\top\mathcal A p+b^\top p\bigr),\qquad
+ g(p,y)=(\mathcal A^\top y+b,-\mathcal A p).
+\]
+We use the one-step convergence lemma of Jambulapati and
+Tian~\cite[Section~3]{JT23}. Its predictor uses the current gradient,
+and its corrector uses the gradient evaluated at the predictor.
+Each call requires a regularized step with a bound on its
+first-order error. The regularizer and the step must respect
+the fact that all $2d$ actions at an edge share its capacity.
+
+\subsection{Entropy for a Shared Edge Capacity}
+
+Put $A_0=R\bar BC$, where $C=\diag(c)$. Row $i=(a,\sigma)$
+of $\mathcal A$ has coefficient $(A_0)_{ae}(\pm\sigma_j)$
+on action $(j,\pm)$ of edge $e$. Its magnitude depends only on the
+tree edge $a$ and graph edge $e$. Since the tree denominator $u_a$
+covers the capacity of the graph cut below $a$,
+\begin{equation}\label{eq:row-normalization}
+ |\mathcal A_{i,e,k}|\le a_{ie}:=|(A_0)_{ae}|,
+ \qquad \sum_e a_{ie}=\delta_{\bar G}(S_a)/u_a\le1.
+\end{equation}
+There are $D=O(m2^d)$ signed rows, so $\log D=O(\log m)$. A
+dummy zero row has all coefficients zero. If every $a_{ie}$ at an
+edge vanishes, that edge enters only the linear reward. Choose a
+minimizing action there and omit the block from the iteration. This
+handles quotient loops in particular. If no blocks remain, these
+actions and the starting potentials $x^0$ solve the game exactly.
+
+For a single edge, entropy has range $\log K$. Summing the entropies
+over the graph would make the range grow with $m$. But any one
+conservation test sees only a unit total of edge coefficients.
+Changing the allocations from $p$ to $p'$ changes row $i$ by at most
+$\sum_e a_{ie}\|p'_e-p_e\|_1$. At the current row distribution $y$,
+edge $e$ consequently has weight $\omega_e(y)=\sum_i y_i a_{ie}$,
+with $\sum_e\omega_e(y)\le1$. Weighting edge entropy this way gives
+it enough curvature on edges that affect the current tests while
+keeping its total range at most $\log K$.
+
+Use the convex entropy $\mathcal H(p)=\sum_kp_k\log p_k$, with
+$0\log0=0$. Its divergence is
+$\mathrm{KL}(q\|p)=\sum_k q_k\log(q_k/p_k)$.
+On edge $e$, the divergence from the uniform allocation is
+$\mathcal H(p_e)+\log K$. Weighting it by $a_{ie}$ on row $i$,
+we set
+\begin{equation}\label{eq:block-regularizer}
+ \begin{aligned}
+ \tau&=(2+\log K)^{-1}, & \mu&=4/\tau,\\
+ E_i(p)&=\tau\sum_ea_{ie}\bigl(\mathcal H(p_e)+\log K\bigr),&
+ r_\nu(p,y)&=\langle y,E(p)\rangle+\nu\mathcal H(y)
+                      \qquad(\nu\ge\mu).
+ \end{aligned}
+\end{equation}
+Here $0\le E_i(p)\le\tau\log K$, with equality to zero at uniform
+allocations. Since $a_{ie}$ depends only on $a$, write
+$E_{a,\sigma}(p)=E_a(p)$.
+
+The normalization $\tau$ bounds how fast the entropy cost of one
+row can change as the edges move. With $\mu=4/\tau$, the row entropy
+supplies enough curvature when the row weights move as well.
+Precisely, $r_\nu$ is jointly convex for $\nu\ge\mu$, and $r_\mu$
+is $s$-area convex for $g$ with $s=1/10$ (\cref{app:curvature}).
+We use joint convexity to bound the error in a regularized step.
+The area bound controls the change in gradient between the two
+calls.
+
+\subsection{Computing a Regularized Step}
+
+Let $z=(p,y)$ be the base point. A regularized step with linear
+term $v=(v_p,v_y)$ seeks new allocations $W$ and row weights $t$
+minimizing
+\[
+ L(W,t)=\langle v,(W,t)\rangle+D_\nu((W,t),z),\qquad
+ D_\nu(w,z)=r_\nu(w)-r_\nu(z)-\langle\nabla r_\nu(z),w-z\rangle .
+\]
+The role of the regularized step is to pay for a linear comparison
+$\langle v,w-u\rangle$ by a decrease in divergence from $u$. For
+any output $w$, expanding the Bregman divergences gives
+\begin{equation}\label{eq:step-error}
+ \langle v,w-u\rangle
+   = D_\nu(u,z)-D_\nu(u,w)-D_\nu(w,z)
+                      +\langle\nabla L(w),w-u\rangle .
+\end{equation}
+At a joint minimum of $L$ the last term is nonpositive for every
+$u$. The edges are easy to minimize for fixed rows, and the rows
+for fixed edges. We will change the rows once and then minimize
+over the edges at the new row weights. Only the row part of the
+last term can then be nonzero.
+
+\paragraph{Edge allocations at fixed rows.}
+Take a positive trial distribution $q$. Up to a constant on the
+simplex, the terms of $L(W,q)$ involving edge $e$ are
+\[
+ \tau\omega_e(q)\mathcal H(W_e)
+     +\langle (v_p)_e-\tau\omega_e(y)\log p_e, W_e\rangle .
+\]
+The trial rows $q$ determine the weight on the new allocation.
+The base rows $y$ enter through the derivative of the regularizer
+at the old allocation $p_e$. Since $\omega_e(q)>0$ on all retained
+edges, the unique edge response $\mathsf P(q)$ is
+\begin{equation}\label{eq:weighted-softmax}
+ \mathsf P(q)_{e,k}\propto
+ \exp\!\left(\frac{\omega_e(y)\log p_{e,k}-(v_p)_{e,k}/\tau}
+                       {\omega_e(q)}\right),
+\end{equation}
+normalized on each edge. The base $z$ and the linear term $v$ are
+fixed throughout this step.
+
+\paragraph{One change of row weights.}
+Set $U=\mathsf P(q)$. At these allocations the part of $L(U,t)$
+that depends on the rows is
+\[
+        \langle v_y+E(U)-E(p),t\rangle+\nu\,\mathrm{KL}(t\|y).
+\]
+The minimizing rows $Y$ and their best allocations $P$ are therefore
+\begin{equation}\label{eq:entropy-sweep}
+ U=\mathsf P(q),\qquad
+ Y_i\propto y_i\exp\!\left(-\frac{(v_y)_i+E_i(U)-E_i(p)}{\nu}\right),
+ \qquad P=\mathsf P(Y).
+\end{equation}
+The update starts from $y$, the base of the divergence in $L$.
+The trial $q$ selects the allocations against which the rows respond.
+
+At $w=(P,Y)$ the edges minimize their part of $L$. The rows had
+minimized $L(U,\cdot)$, so their gradient before the edges moved
+was constant on the simplex. Replacing $U$ by $P$ changes that
+gradient by exactly
+\[
+                          \xi=E(P)-E(U).
+\]
+Consequently for every $u=(u_p,u_y)$ the first-order error of the
+whole step is $\langle\nabla L(w),w-u\rangle=\langle\xi,Y-u_y\rangle$.
+The predictor and corrector will use two bounds on this one error.
+
+\paragraph{Charging the remaining error to the rows.}
+Consider a comparison row distribution $t$. Freezing the edges at
+their trial response $U$ while the rows move from $q$ to $t$ costs
+at most $\nu\mathrm{KL}(t\|q)$ relative to any other edge allocation
+$W$. To see this, take the tangent plane to $L$ at $(U,q)$. Its
+edge derivative vanishes in all feasible edge directions because
+$U$ minimizes at $q$. Joint convexity therefore gives
+\[
+         L(W,t)\ge L(U,q)+\langle\nabla_2 L(U,q),t-q\rangle .
+\]
+At the frozen edges $U$, the only nonlinear term in the rows is
+$\nu\mathcal H(t)$. Thus $L(U,t)$ exceeds this tangent by exactly
+$\nu\mathrm{KL}(t\|q)$, and
+\begin{equation}\label{eq:row-model}
+           L(U,t)-L(W,t)\le\nu\,\mathrm{KL}(t\|q).
+\end{equation}
+
+Now take $W=P$, the edges we actually return. The difference
+$L(P,t)-L(U,t)$ is affine in $t$ with gradient $\xi=E(P)-E(U)$.
+Evaluating it at $Y$ and $t$ gives
+\begin{equation}\label{eq:row-residual}
+ \begin{aligned}
+ \langle\xi,Y-t\rangle
+ &=\bigl[L(P,Y)-L(U,Y)\bigr]+\bigl[L(U,t)-L(P,t)\bigr] \\
+ &\le \nu\,\mathrm{KL}(t\|q).
+ \end{aligned}
+\end{equation}
+The first difference is nonpositive because $P$ minimizes at $Y$.
+Equation~\eqref{eq:row-model} bounds the second difference at the
+comparison rows $t$.
+
+For the predictor we take $q=y$ and use~\eqref{eq:row-residual}
+as it stands. Charging the whole divergence at every corrector
+would accumulate a fresh error at each iteration. We seek new
+weights $q^+$ such that the decrease from
+$\nu\mathrm{KL}(t\|q)$ to $\nu\mathrm{KL}(t\|q^+)$ pays the
+current error for every comparison $t$. By~\eqref{eq:row-residual},
+the unused amount
+\[
+       f(t)=\nu\mathrm{KL}(t\|q)-\langle\xi,Y-t\rangle
+\]
+is nonnegative. Its only nonlinear term is row entropy, so its
+minimizer $q^+$ and its value away from that minimizer satisfy
+\[
+       q_i^+\propto q_i\exp(-\xi_i/\nu),\qquad
+       f(t)=f(q^+)+\nu\mathrm{KL}(t\|q^+).
+\]
+Since $f(q^+)\ge0$, this gives
+\begin{equation}\label{eq:row-carry}
+ \langle\xi,Y-t\rangle
+       \le\nu\bigl[\mathrm{KL}(t\|q)-\mathrm{KL}(t\|q^+)\bigr].
+\end{equation}
+The corrector therefore maintains two row distributions. The
+weights $Y$ respond to the linear term in $L$ and go into the next
+game iterate. The trial starts at $q=\bar y$, and the next trial
+starts at $\bar y^+=q^+$. This second update uses only the residual
+$\xi$ and carries the remaining divergence into the next error bound.
+
+\subsection{The Predictor and Corrector}
+
+The two calls in one iteration start at the same $z=(p,y)$.
+The predictor uses the current gradient $g(z)$. The corrector uses
+the gradient observed at the predictor and retains the result as
+the next base point. All row distributions and active edge
+allocations stay positive from the uniform initialization.
+
+\begin{algorithm}[htbp]
+\caption{Predictor--corrector iteration for the multicommodity flow game}
+\label{alg:prices}
+\begin{enumerate}[leftmargin=2.2em,itemsep=2pt,topsep=2pt]
+\item Initialize $p,y,\bar y$ uniformly. For gap $\eta$ use
+$s=1/10$ and $N=\lceil(2\tau\log K+8\mu\log D)/(s\eta)\rceil$.
+\item Repeat $N$ times from the current base $z=(p,y)$.
+\begin{enumerate}[label=(\alph*),leftmargin=1.8em,itemsep=2pt,topsep=2pt]
+\item \emph{Predict.} Use~\eqref{eq:entropy-sweep} with
+$v=sg(z)$, $q=y$, and $\nu=\mu$. Accumulate its output $z'=(P,Y)$.
+\item \emph{Correct.} Use~\eqref{eq:entropy-sweep} with
+$v=(s/2)g(z')$, $q=\bar y$, and $\nu=2\mu$.
+Keep its output $z^+=(P,Y)$ and its row error $\xi=E(P)-E(U)$.
+\item Set $\bar y_i^+\propto\bar y_i\exp(-\xi_i/(2\mu))$.
+Advance to $z^+,\bar y^+$.
+\end{enumerate}
+\item Return the averaged predictor allocations and signed row moments.
+\end{enumerate}
+\end{algorithm}
+
+In~\eqref{eq:step-error} the error of the predictor is at most
+$\mu\mathrm{KL}(u_y\|y)$ by~\eqref{eq:row-residual}. For the
+corrector,~\eqref{eq:row-carry} bounds it by
+$2\mu[\mathrm{KL}(u_y\|\bar y)-\mathrm{KL}(u_y\|\bar y^+)]$.
+These are the gradient and extragradient step inequalities
+of~\cite[Definitions~4 and~5]{JT23} with parameters $(\mu,\mu)$
+and $(2\mu,2\mu)$, respectively. We may now use their one-step
+lemma~\cite[Lemma~2]{JT23} with the area bound of
+\cref{app:curvature}. For every comparison point $u$ it gives
+\[
+ \begin{aligned}
+ s\langle g(z'),z'-u\rangle
+      &\le V_u(z,\bar y)-V_u(z^+,\bar y^+),\\
+ V_u(z,\bar y)&=2D_{2\mu}(u,z)+4\mu\,\mathrm{KL}(u_y\|\bar y).
+ \end{aligned}
+\]
+
+Summing over iterations cancels the intermediate divergences for
+both the base points and the auxiliary rows.
+
+Write $\Phi$ for the game payoff in the allocation variables.
+For $z'=(p',y')$, bilinearity of the interaction gives
+$\langle g(z'),z'-u\rangle=\Phi(p',u_y)-\Phi(u_p,y')$.
+It follows by averaging the predictors and maximizing over $u$
+that the saddle gap is at most $\sup_u V_u(z_0,\bar y_0)/(sN)$.
+At the uniform base all the centered edge entropies vanish, and the
+gradients within each simplex are constant. Since $\bar y_0=y_0$,
+\[
+ V_u(z_0,\bar y_0)=2\langle u_y,E(u_p)\rangle+
+                   8\mu\,\mathrm{KL}(u_y\|y_0)
+                \le 2\tau\log K+8\mu\log D .
+\]
+The choice of $N$ in \cref{alg:prices} gives gap at most $\eta$.
+
+\subsection{Computing with Signed Rows}
+
+There can be a row for every pair of a tree edge $a$ and a sign word
+$\sigma$. To avoid storing them all, look at a single row update
+in~\eqref{eq:entropy-sweep}. The term $E_{a,\sigma}(U)-E_{a,\sigma}(p)$
+depends only on $a$. The dual gradient at $(a,\sigma)$ is linear in
+$\sigma$. The update therefore adds a constant and a linear function
+of $\sigma$ to the log weight for each fixed $a$. Starting from the
+uniform distribution, both the maintained row distribution and each
+predictor have the form
+\[
+ y_{a,\sigma}\propto\exp\!\left(\theta_a+\sum_j\beta_{aj}\sigma_j\right).
+\]
+Conditional on $a$, the bits are independent. To normalize, first
+sum over the bits for each edge, then over the tree edges. The
+resulting edge masses and signed moments are
+\[
+ z_a=\frac{e^{\theta_a}\prod_j2\cosh(\beta_{aj})}
+             {\sum_b e^{\theta_b}\prod_j2\cosh(\beta_{bj})},\qquad
+ M_{aj}=\sum_\sigma y_{a,\sigma}\sigma_j=z_a\tanh(\beta_{aj}).
+\]
+
+The auxiliary update uses $\xi_{a,\sigma}=E_a(P)-E_a(U)$, independent
+of $\sigma$. Its conditional sign distribution stays uniform, so
+$\bar y$ requires only one mass per tree edge. With
+$z$ and $M$ available, the products $|A_0|^\top z$ and
+$|A_0|(\mathcal H(p_e)+\log K)_e$ give $\omega(y)$ and $E/\tau$.
+For the gradients put $h_{e,j}=p_{e,j,+}-p_{e,j,-}$. Then
+\[
+  (\mathcal A p)_{a,\sigma}=\sum_j\sigma_j(A_0h_{\cdot j})_a,\qquad
+  (\mathcal A^\top y)_{e,j,\pm}=\pm(A_0^\top M_{\cdot j})_e .
+\]
+Negating the first product gives the row gradient. Adding $b$ to
+the second gives the edge gradient. Both take a constant number of
+tree products per coordinate, so by \cref{prop:ca-interface} an
+iteration uses $O(md)$ work and space.
+
+The predictor average need not have independent signs. Accumulate
+the edge allocations and signed moments of each predictor as it is
+computed. Their maps to $F$ and $x$ are affine, so their averages
+give the flow and the vertex potentials of the averaged predictor
+exactly. Since $N=O(\log m\,\log(d+2)/\eta)$, this proves the work and space bounds
+of \cref{lem:price-oracle}.
+
+\subsection{Curvature of the Regularizer}\label{app:curvature}
+The weights $\omega_e(y)$ themselves change when $y$ changes. Thus
+the regularizer has a mixed derivative, and the bilinear payoff has
+one as well. Both will be bounded by the same two entropy quadratic
+forms. For the convergence result of~\cite{JT23} we need
+\emph{area convexity}. With $z=(p,y)$, the change in saddle gradient
+across a triangle must obey
+\[
+ s\langle g(z')-g(z),z'-z^+\rangle
+ \le r_\mu(z)+r_\mu(z')+r_\mu(z^+)
+       -3r_\mu\bigl((z+z'+z^+)/3\bigr).
+\]
+We use $s=1/10$. Let $J_g$ be the constant Jacobian of $g$ and
+$H=\nabla^2r_\mu$. By Sherman's criterion~\cite[Theorem~1.6]{Sherman17},
+in the block-matrix form of~\cite[Proposition~1 and Corollary~2]{JT23},
+it suffices that $H\succeq0$ and that all tangent directions $w,w'$
+satisfy
+\begin{equation}\label{eq:area-test}
+ |w^\top J_gw'|
+       \le(w^\top Hw)^{1/2}({w'}^\top Hw')^{1/2}.
+\end{equation}
+The linear reward $b$ drops out of this test.
+
+At an interior point, write $w=(u,v)$ and
+\[
+ X(u)=\sum_e\omega_e(y)\sum_k\frac{u_{e,k}^2}{p_{e,k}},
+ \qquad Y(v)=\sum_i\frac{v_i^2}{y_i}.
+\]
+The same estimate controls the change of a conservation test and
+the change of its edge entropy cost. Consider a matrix $M$ with
+coefficients $M_{i,e,k}=a_{ie}b_{ie,k}$, and suppose
+$\sum_k p_{e,k}b_{ie,k}^2\le1$ for all $i,e$. For one row,
+Cauchy--Schwarz and the row normalization give
+\[
+   |(Mu)_i|^2\le
+     \left(\sum_{e,k}a_{ie}p_{e,k}b_{ie,k}^2\right)
+     \left(\sum_{e,k}a_{ie}\frac{u_{e,k}^2}{p_{e,k}}\right)
+     \le\sum_{e,k}a_{ie}\frac{u_{e,k}^2}{p_{e,k}}.
+\]
+Averaging over $i$ with weights $y_i$ gives precisely the bound
+$\sum_i y_i |(Mu)_i|^2\le X(u)$, since $\omega_e(y)=\sum_i y_ia_{ie}$.
+Pairing these changes with the row direction $v$ then gives
+$|v^\top Mu|\le\sqrt{X(u)Y(v)}$.
+
+For $\mathcal A$ the coefficients $b_{ie,k}$ are signs. For $E'(p)$
+they are $\tau(1+\log p_{e,k})$. Our choice
+$\tau=(2+\log K)^{-1}$ ensures that these too have mean square at
+most one, since
+\[
+ \sum_k p_k(1+\log p_k)^2
+ \le\sum_k p_k(2-\log p_k)^2\le(2+\log K)^2 .
+\]
+For the last step, $f(t)=t(2-\log t)^2$ has
+$f''(t)=2(\log t-1)/t\le0$ on $(0,1]$. Thus Jensen's inequality
+gives $\sum_k f(p_k)\le K f(1/K)$. We have proved
+\begin{equation}\label{eq:mixed-terms}
+ |v^\top\mathcal A u|\le\sqrt{X(u)Y(v)},\qquad
+ |v^\top E'(p)u|\le\sqrt{X(u)Y(v)}.
+\end{equation}
+
+How large must $\mu$ be? Apply the second bound to the mixed
+derivative and use $2\sqrt{XY}\le(\tau/2)X+(2/\tau)Y$. This leaves
+\[
+ w^\top Hw=\tau X(u)+2v^\top E'(p)u+\mu Y(v)
+ \ge(\tau/2)X(u)+(\mu-2/\tau)Y(v).
+\]
+For the skew form, the first bound gives
+\[
+ |w^\top J_gw'|\le
+ \sqrt{Y(v)X(u')}+\sqrt{X(u)Y(v')}.
+\]
+Each product pairs an $X$ with a $Y$. We can therefore multiply the
+$X$ terms by $\tau/2$ and the $Y$ terms by $2/\tau$ without changing
+either product. Taking $\mu=4/\tau$ leaves precisely these coefficients
+in the Hessian bound. Cauchy--Schwarz now gives
+\[
+ |w^\top J_gw'|^2\le
+ \left(\tfrac{\tau}2 X(u)+\tfrac2\tau Y(v)\right)
+ \left(\tfrac{\tau}2 X(u')+\tfrac2\tau Y(v')\right)
+ \le (w^\top Hw)({w'}^\top Hw').
+\]
+This proves convexity and~\eqref{eq:area-test}.
+Continuity extends area convexity to
+the boundary. Adding dual entropy preserves convexity for
+$\nu\ge\mu$.
+
+\section*{AI Methodology}
+
+The author gave OpenAI's GPT-6 Pro an overview of the algorithm. The model
+worked out the details, analyzed the algorithm, and wrote this paper.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

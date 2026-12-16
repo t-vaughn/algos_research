@@ -1,0 +1,626 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage{needspace}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\R}{\mathbb R}
+\newcommand{\cS}{\mathcal S}
+\newcommand{\vol}{\operatorname{vol}}
+\newcommand{\polylog}{\operatorname{polylog}}
+\newcommand{\Span}{\operatorname{span}}
+\newcommand{\round}[1]{\lfloor #1\rceil}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\La}{\Lambda}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\title{A Simpler Almost-Linear Algorithm for Subset Sum}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={A Simpler Almost-Linear Algorithm for Subset Sum},pdfauthor={Trevor Vaughn}}
+
+\begin{document}
+\maketitle
+
+\begin{theorem}\label{thm}
+Given $n$ integers in $[1,\Delta]$, we can compute all attainable subset sums
+in any specified interval of width $\Delta$, and recover a witness for any
+one of them, deterministically in time
+\[
+                  O(n)+\Delta\,\exp\!\left(O\!\left(
+                     \sqrt{\log\Delta\,\log\log\Delta}\right)\right).
+\]
+The bound also holds with multiplicities given in binary and witnesses returned as counts. We take
+logarithms in asymptotic bounds to be at least two.
+\end{theorem}
+
+\section{Which directions can we round?}\label{sec:relations}
+
+Consider two item sizes $a$ and $a+1$. Consecutive integer solutions of
+$ax+(a+1)y=t$ differ by $(a+1,-a)$. Even if we have a fractional
+solution well inside the allowed range of counts, rounding along this
+line may require more copies than we have. If the step is too long,
+keep $x$ and $y$ as separate coordinates.
+
+Chen, Mao and Zhang~\cite{CMZ} and Jin and Mao~\cite{JM} gave
+almost-linear algorithms using an inverse theorem for subset sums
+to choose coordinates in which deep integer points of a zonotope
+are attainable. We construct the coordinates directly. A collision
+between two short sums gives an integer step along which we can
+round. We will forget precisely the real span of these steps.
+
+For a multiset $A$ of integer vectors, let $\cS(A)$ be its subset sums
+and $Z(A)=\sum_{a\in A}[0,a]$ its fractional sums. Write
+$X\pm Y=\{x\pm y:x\in X,y\in Y\}$. A word of length $s$ in $A$
+is a sum of at most $s$ vectors from $\pm A$, with repetitions.
+
+We need a short description of a step even when there are many
+item types. Choose a maximal list of items with distinct subset sums. Write $B_0$ for the
+matrix of its $m$ columns. Every $a\in A$ has a representation
+$a=B_0c_a$ with $c_a\in\{-1,0,1\}^m$, since a collision after appending $a$ expresses it as the difference
+of two subset sums of the list.
+Use the unit vectors for the chosen columns. Fix an integer $k\ge1$ and choose
+an integer matrix $U$ of full row rank with
+\[
+       \ker U=\Span_{\R}\{z\in\Z^m:B_0z=0,\ \|z\|_\infty\le2k\}.
+\]
+The lifted items $u_a=Uc_a$ project back to $a$ under the linear map $F$
+satisfying $FU=B_0$. Such a map exists since $\ker U\subseteq\ker B_0$.
+We may use lattice coordinates so that $U\Z^m=\Z^r$,
+where $r$ is the number of rows. Then $F$ is integral. Equal words of length
+$k$ have equal lifts, since the coefficient difference is one of the relations.
+
+\begin{lemma}\label{lift}
+We have $(k+1)^r\le |B_0\{0,\ldots,k\}^m|$. For every sublist $A'\subseteq A$
+and integer $y\in Z((u_a)_{a\in A'})$, the vector $Fy$ is a subset sum of $A'$
+plus a word of length $rm+m^2k$ in the chosen columns of $B_0$.
+\end{lemma}
+\begin{proof}
+Take $r$ independent columns of $U$. Their combinations with coefficients in
+$\{0,\ldots,k\}$ remain distinct under $F$, since a collision would give a
+relation in $\ker U$.
+
+It remains to round without changing $y$. Rounding the item
+coefficients separately might change the lift, so we first round
+inside the fiber of $U$ and then account for the fractional items.
+Write $y=\sum_{a\in A'}p_a u_a$ at a vertex of the feasible coefficient
+polytope, so at most $r$ coefficients are fractional. Indeed, any dependence
+among the corresponding columns would let us move in both directions. Put $p=\sum p_ac_a$
+and take $z\in\Z^m$ with $Uz=y$. For a basis $w_j$ of $\ker U$ from the
+defining relations, write
+\[
+    p-z=\sum_j\alpha_j w_j,\qquad x=z+\sum_j\round{\alpha_j}w_j.
+\]
+Then $Ux=y$, $x$ is integral and $\|x-p\|_1\le m^2k$. Consequently
+\[
+ Fy=\sum_{a\in A'}\lfloor p_a\rfloor a
+     + B_0\left(x-\sum_{a\in A'}\lfloor p_a\rfloor c_a\right).
+\]
+The integer vector in parentheses has $\ell_1$ norm at most $m^2k+rm$.
+\end{proof}
+
+\paragraph{Finding the relations.}
+Keep the signed sums with coefficients in $\{-1,0,1\}$ of the generators
+chosen so far, together with representations. Append any missing item and
+update by three shifts. Then process these generators again, allowing
+coefficients in $[-k,k]\cap\Z$. Keep one path to each sum at each stage.
+When two paths collide, keep their difference if linearly independent of
+the preceding differences. Modulo the recorded span every path equals its
+representative, by induction. Every defining relation is a difference of two
+paths to the same sum, by splitting each coordinate into a difference of
+integers in $[-k,k]$. Thus we obtain exactly $\ker U$.
+
+\section{A reserve of distinct copies}\label{sec:reserve}
+
+The following two applications of greedy growth~\cite{CFP,JM} let us pay
+for words, even when they reuse items many times.
+
+\begin{lemma}\label{reserve}
+If $|\cS(A)|\le M$, $M\ge2$, we can choose $O(s\log^2 M)$ copies $R$ and
+$c\in\cS(R)$ such that $c+z\in\cS(R)$ for every word $z$ of length $s$
+in $A\setminus R$.
+\end{lemma}
+\begin{proof}
+To grow a block at scale $b$, start with $X=\{0\}$. While an unused $a$
+satisfies $|(X+a)\setminus X|>|X|/(4b)$, take it and replace $X$ by
+$X\cup(X+a)$. After at most $\lceil8b\log M\rceil$ copies this stops.
+Shifting by any word of length $b$ in the remaining items now loses at most
+$|X|/4$ points, by the triangle inequality for symmetric difference.
+
+For each word $z$ we can now find a pair $y,y+z$ in one block,
+but the starting point $y$ may depend on $z$. A second block lets us
+move from one fixed sum $c$ to any of many possible starting points.
+
+Grow a block at scale $\lceil8s\log M\rceil$, then one at scale $s$, obtaining
+subset sums $X,Y$ respectively. Let $R$ be their union of copies. For each
+$y\in Y$, at least $3/4$ of the $c\in X$ have $c-y\in X$. Choose $c$ for which
+this holds for at least $3/4$ of $Y$. Given $z$, at least $3/4$ of $y\in Y$
+satisfy $y+z\in Y$. A common $y$ gives $c+z=(c-y)+(y+z)$.
+\end{proof}
+
+\section{Preparing a recursive call}
+We use the boundary reduction of Chen, Mao and
+Zhang~\cite[Section 4]{CMZ}. We want every integer point of the
+remaining lifted zonotope, translated by a lift of the reserve sum
+$c$, to project to an attainable sum. To leave only a thin boundary
+for recursion, we must also show that the zonotope is thick compared
+with the reserve.
+
+\paragraph{The recursive problem.}
+Compute $\cS(V)\cap T$ for a multiset $V$ of integer vectors spanning
+$\R^d$ and an explicit target set $T$. For an origin-symmetric coordinate
+box $B$ of integral radii, maintain
+\[
+     T\subseteq o+B,\qquad hv\in B\quad(v\in V),\qquad W=\vol(B).
+\]
+Our goal is to spend $Wh^{O(1)}$ time and give the children total volume
+at most $W/2$. Discard zero vectors. Empty lists and empty target sets are immediate. Let $D\ge2$
+be least with $D^{D^2}\ge\Delta$ and take
+\[
+ h=D^{CD},\qquad k=\lfloor h^{1/6}\rfloor,\qquad
+ s=\lceil h^{1/4}\rceil,\qquad b=\lceil h^{3/4}\rceil
+\]
+for a sufficiently large absolute integer $C$. All exponents in $D^{O(D)}$
+below are independent of $C$. We assume $\Delta$ sufficiently large, using
+ordinary dynamic programming after capping counts for bounded $\Delta$.
+
+The scales serve two purposes. We need $k^D$ large enough that counting
+short sums bounds the lift dimension by $D$. We also need $h$ large enough
+to absorb a factor $D^{O(D)}$ in the volume of the boundary. Balancing
+$\log\Delta/D$ against $D\log D$ gives the choice above.
+
+\paragraph{The initial call.}
+Set $B=[-h\Delta,h\Delta]$. Discard targets outside $[0,\sum_i a_i]$,
+counting multiplicities. Take the longest prefix
+of weight at most the least remaining target. Complement its choices,
+negating its weights and subtracting its total from every target. All
+new targets are in $[0,2\Delta]$. A shortest signed solution uses at most
+$3\Delta$ terms. Take a negative term when the current sum is positive and
+a positive term otherwise until one sign runs out. All partial sums, including
+the monotone tail, lie in $[-\Delta,2\Delta]$ and cannot repeat.
+Cap each signed count at $3\Delta$. This takes $O(n+\Delta)$ time and leaves
+at most $6\Delta^2$ copies, stored by count.
+
+\paragraph{Table sizes.}
+Assume inductively $W\le\Delta^2$, as holds initially. Full rank gives $W\ge (2h)^d$,
+so $d\le D$. The number of distinct types is at most $2^d W$ and
+$M=\Delta^{6D}$ bounds the total number of subset sums since they lie in
+$(6\Delta^2/h)B$. Any list with distinct subset sums has size less than
+$\ell=\lceil4\log_2\Delta\rceil$, since the first $\ell$ items alone would
+give $\Delta^4$ distinct sums in $B$. Thus $mk\le h$ and the two tables
+in Section~\ref{sec:relations} fit in $B$. Also $(k+1)^r\le 2^d W\le\Delta^3$ by
+Lemma~\ref{lift}, giving $r\le D$.
+
+\paragraph{One preparation for both rounding and thickness.}
+The reserve can correct words only in items left after we remove it.
+The correction in Lemma~\ref{lift}, however, may use any of the chosen
+columns. We therefore ask that every item, including the ones we set
+aside for rounding and thickness, have a short expression in what remains.
+
+Start with all items. Choose $R$ by Lemma~\ref{reserve}, then take $b$
+successive disjoint maximal lists $B_1,\ldots,B_b$ with distinct subset sums,
+each from what remains. Call the unused list $A_0$. Test whether every
+item at the start of this attempt is a word of length $\ell$ in $A_0$.
+If the test fails, put $R$ and the $b$ lists aside as exceptions and retry
+on $A_0$. If it succeeds, keep the whole list $A$ present at the start
+of this attempt, including $R$ and all $B_j$.
+
+There are fewer than $\ell$ failures. Indeed, choose one offending item
+per failure. The first $\ell$ such items would have distinct subset sums,
+since the earliest item in a collision would be a word in the later ones.
+The exceptional copies $E$ therefore number at most
+$O(\ell(s\log^2 M+b\ell))=o(h)$. Replace $T$ by $T-\cS(E)\subseteq o+2B$.
+Undo this step by adding $\cS(E)$ to the answers and intersecting with the
+original targets.
+If the rank has dropped, discard targets outside the surviving span and
+recurse on coordinates injective there, at volume at most $2^d W/(2h)$.
+If no items remain, just test for zero.
+
+Lift $A$ as in Section~\ref{sec:relations}. Write $Z=Z((u_i)_{i\in A})$,
+$P=\conv\{\pm u_i:i\in A\}$, and fix a lifted sum $c_U$ of $R$ giving $c$.
+Two properties of this preparation drive the algorithm.
+\begin{enumerate}
+\setlength{\itemsep}{3pt}
+\item \emph{Rounding.} Every integer point of
+\[
+                     J=c_U+ Z((u_i)_{i\in A\setminus R})
+\]
+projects to a subset sum of $A$, even after adding any two signed items
+in the old coordinates. Apply Lemma~\ref{lift} after subtracting $c_U$.
+Replace each letter of the correction and the two extra items by words
+in $A_0$. The total length is at most $\ell(rm+m^2k+2)\le s$, so $R$
+supplies the correction together with $c$.
+Also $Z\subseteq J+|R|P$, with $|R|\le h^{1/3}$.
+\item \emph{Thickness.} The zonotope of each $B_j$ contains a translate of
+$P/(2\ell)$. Indeed every item is a word of length $\ell$ in $A_0$, and
+every item of $A_0$ is a signed combination of $B_j$ with coefficients
+in $\{-1,0,1\}$. The resulting words have length at most $\ell^2\le k$
+and hence lift exactly. Centering the segments proves the claim. Together
+the lists supply a translate of $h^{2/3}P$ while moving the old projection
+by at most $(b\ell/h)B$ from any initial selection.
+\end{enumerate}
+
+\section{Covering the remaining targets}\label{packing}
+
+The map $F:\Z^r\to\Z^d$ can identify many points. Let
+$\La=\ker F\cap\Z^r$ and write $\mu_\La(S)$ for the volume of the
+image of $S$ modulo $\La$, measured in a fundamental domain.
+Use the body and its symmetric regions
+\[
+ K=(Z+4P)\cap F^{-1}(o+5B),\qquad M_y=(K-y)\cap(y-K).
+\]
+The region $y+M_y$ is the largest subset of $K$ symmetric about $y$.
+We want a few such regions whose enlargements cover all possible solutions
+left after rounding. Disjointness in $\R^r$ alone would charge us for
+many copies of the same old sum. We therefore pack modulo a sublattice
+of $\La$, specializing Jin and Mao~\cite[Sections 8--9]{JM}.
+
+\paragraph{Grouping.}
+Discard targets outside $F\Z^r$. Put $S=\supp A$ in the old coordinates and
+$n_0=|S|$. Group $T$ by translates of $S$, so two targets of the same group
+differ by $Fw$ for some $w\in2P\cap\Z^r$. We can use
+$D^{O(D)}W\log\Delta/n_0$ groups. In a product of cyclic groups of side
+lengths $16$ times the radii of $B$, start with $S$ and repeatedly unite
+the covered set with one of its shifts. If the uncovered fraction is $u$,
+a uniform shift leaves $u^2$ uncovered in expectation. Find the best shift
+by correlation. After $j$ steps we use $2^j$ translates, so stop when $2^j$
+first exceeds the group order times $\log(\text{group order}+1)/n_0$.
+Assign each target to one translate by listing its entries. Target differences
+and item differences are too small to wrap.
+
+For each nonempty group choose a target $t_0$ in it. Test whether $J$ contains
+an integer point above $t_0$ by integer programming. If so, mark the entire
+group attainable by the two extra letters in the rounding argument.
+Otherwise every integer $y$ above $t_0$ satisfies, for $a=|R|+4$,
+\begin{equation}\label{shallow}
+                   y+aP\not\subseteq K.
+\end{equation}
+Indeed $K\subseteq J+aP$, and $y+aP\subseteq J+aP$ would imply $y\in J$
+by comparing support functions.
+
+\paragraph{Centers.}
+Fix $q=100(D+1)^4$. The integer points above $t_0$ split into at most
+$q^r$ cosets of $q\La$. In each coset meeting $Z+2P$ find such a point $x_0$.
+We have $x_0+P\subseteq K$. A point $x_0$ near the boundary can have a tiny symmetric region even
+if its coset crosses all of $K$. We will move to a more central
+integer point $y$ above $t_0$. The move may change the coset.
+To cover the solutions we must control the starting coset, and to
+compare overlapping regions by their midpoints we will also need
+control of the new one. We seek
+\begin{equation}\label{balance}
+ K\cap\big((x_0+q\La)\cup(y+q\La)\big)\subseteq y+\gamma M_y,
+ \qquad \gamma=O(D^2).
+\end{equation}
+
+Maintain independent $v_1,\ldots,v_j\in q\La$, initially none.
+Each is a difference of points of the current section $K\cap(x_0+L)$,
+where $L$ is their real span. In this section choose a center
+$z$ and a symmetric body $Q$ with
+\[
+              z+Q\subseteq K\cap(x_0+L)\subseteq z+\beta Q,
+              \qquad \beta\le 6(D+1)^2 .
+\]
+For a singleton take $z=x_0$, $Q=\{0\}$. Otherwise use Section~\ref{implementation}.
+Round the coefficients of $z-x_0$ in the $v_i$ to multiples of $1/q$,
+giving $y-x_0$. Each $v_i\in2\beta Q$ since it is a difference of two
+points of the section. Thus $y\in x_0+\La$ and the rounding error lies in $(j\beta/q)Q\subseteq Q/2$.
+In particular $y+Q/2\subseteq z+Q$, so $Q/2\subseteq M_y$.
+The section lies in $y+(\beta+1/2)Q\subseteq y+(2\beta+1)M_y$. If either coset in
+\eqref{balance} has a point of $K$ outside the section, append its difference
+from $x_0$ or $y$, respectively, and repeat. The difference is independent,
+and its two endpoints lie in the new section. Test for such a point by optimizing both signs of each defining
+equation over the coset in $K$. If none exists we are done.
+
+For each group these centers cover every relevant lifted point $z\in Z\cap\Z^r$
+with $Fz$ in the group. Indeed $z-w$ is above $t_0$ in $Z+2P$ for an
+appropriate $w\in 2P\cap\Z^r$. Its coset has a center $y$. By~\eqref{balance},
+$x_0-y,z-w-y\in\gamma M_y$. Since $x_0+P\subseteq K$, we obtain
+\[
+          P\subseteq(1+\gamma)M_y,\qquad z-y\in (2+3\gamma)M_y.
+\]
+Here we used the following observation repeatedly. If $x-y\in cM_y$ then
+$M_x\subseteq(1+c)M_y$, by comparing slacks in every defining inequality
+of $K$.
+
+\paragraph{Packing.}
+Greedily keep centers so that the sets $y+M_y/2$ are disjoint modulo $2q\La$.
+The factor two lets us use a midpoint, and the factor $q$ makes that
+midpoint a point of the center's own coset.
+If two such sets meet modulo $2q\La$, write
+$y+s=x+t+2v$ with $2s\in M_y$, $2t\in M_x$, $v\in q\La$.
+Then $y-v=(y-s+x+t)/2\in K$, whence $v\in\gamma M_y$ by~\eqref{balance}.
+For any valid inequality $u\cdot p\le c$ of $K$, let $s_x,s_y$ be its slacks.
+We have
+\[
+ |u\cdot(x-y)|\le (s_x+s_y)/2+2\gamma s_y
+          \le |u\cdot(x-y)|/2+(1+2\gamma)s_y .
+\]
+Hence $x-y\in(2+4\gamma)M_y$. When keeping $y$, we may delete every candidate
+$x$ in a parallelepiped enclosing $y+(2+4\gamma)M_y$ and contained in
+$y+2r(2+4\gamma)M_y$. By the slack observation, every relevant lifted
+point is still in $y+D^{O(1)}M_y$ for some kept $y$.
+
+\begin{lemma}\label{shrink}
+The retained centers satisfy
+\[
+             \sum_y\mu_\La(M_y)\le D^{O(D)}h^{-1/3}W .
+\]
+\end{lemma}
+\begin{proof}
+For any lattice $L$ and convex body $C$, $\mu_L(tC)/t^r$ is nonincreasing
+for $t>0$. Indeed it is the integral over $x\in C$ of
+$1/|L\cap t(C-x)|$, by weighting each point by the reciprocal of its
+multiplicity. Also $\mu_\La(K)\le5^dW$. Extend a lattice basis of $\La$
+to one of $\Z^r$. In these coordinates $F$ acts on the complementary
+coordinates by an integer matrix of absolute determinant at least one,
+and the other coordinates are taken modulo one.
+
+Assume there is at least one center. Then $Z$ meets $F^{-1}(o+3B)$ by
+the choice of $x_0$. Varying the $b$ lists of Section~\ref{sec:reserve} from such a point
+shows that $K$ contains a translate of $h^{2/3}P$. Hence the erosion
+$K^-=\{x:x+2aP\subseteq K\}$ contains a copy of $K$ scaled by
+$1-2a/h^{2/3}$ about that translate's center.
+
+Put $L=2q\La$. No point $z\in y+M_y/2$ lies in $K^-+L$. Otherwise
+$z+2v+2aP\subseteq K$ for some $v\in q\La$, and averaging with
+$2y-z\in K$ contradicts~\eqref{shallow} at $y+v$. By disjointness,
+\[
+ 2^{-r}\sum_y\mu_\La(M_y)
+ \le\sum_y\mu_L(M_y/2)
+ \le\mu_L(K)-\mu_L(K^-)
+ \le \frac{2ra}{h^{2/3}}\mu_L(K).
+\]
+Use $\mu_L(K)\le (2q)^r\mu_\La(K)$ and $a\le h^{1/3}+4$.
+\end{proof}
+
+\section{From a region to a smaller instance}
+
+We convert quotient volume into table size by forgetting all short kernel
+directions in one projection. We then use this very table to decide which
+items to remove before recursing.
+
+\begin{lemma}\label{box}
+Let $M\subset\R^r$ be an origin-symmetric rational polytope containing
+$r$ independent integer vectors. We can find an integer linear map $G$ of
+full row rank, with $F=F'G$ for an integer matrix $F'$, and an integer
+coordinate box $B'$ centered at zero such that
+\[
+ GM\subseteq B',\qquad \vol(B')\le D^{O(D)}\mu_\La(M).
+\]
+\end{lemma}
+\begin{proof}
+Let $L=\Span(2M\cap\La)$, $j=\dim L$. Use unimodular coordinates in which
+$L$ consists of the last $j$ coordinates, possible since $L\cap\Z^r$ is
+saturated. Let $\pi$ drop these coordinates. Each point of $M$ has at most
+$|2M\cap\La|$ representatives in $M$ modulo $\La$. This number is at most
+$(2+2j)^j\vol_j(M\cap L)$, since a fundamental domain of $\Z^j$ fits in
+$2j(M\cap L)$. Indeed the parallelepiped of $j$ independent vectors from
+$2M\cap\La$ covers modulo $\Z^j$, so we can choose the domain within it.
+Moreover
+\[
+       \vol_{r-j}(\pi M)\,\vol_j(M\cap L)\le 2^r\vol_r(M),
+\]
+since above each point of $\pi M/2$ there is a translate of $(M\cap L)/2$.
+Together these inequalities give
+$\vol_{r-j}(\pi M)\le D^{O(D)}\mu_\La(M)$.
+Finally enclose $\pi M$ in a lattice basis box at another factor $D^{O(D)}$
+as in Section~\ref{implementation}. All coordinate changes are unimodular
+and $L\subseteq\ker F$, giving the factorization.
+\end{proof}
+
+\paragraph{Which items fit the new box?}
+Fix a retained center $y$. Apply Lemma~\ref{box} to $(1+\gamma)M_y$, which
+contains $P$. Write $\|\cdot\|$ for the norm with unit ball $B'$.
+A lifted item $u_i$ is \emph{heavy} if $\rho_i=\|Gu_i\|>2/h$.
+All other items fit the child invariant with box $2B'$.
+
+Choose a fractional selection $p$ with sum $x\in Z$ and $y-x\in4P$.
+Consider any solution $e$ with lifted sum $z\in y+cM_y$, where
+$c=D^{O(1)}$ is the covering factor. We claim
+\begin{equation}\label{budget}
+               \sum_{i\text{ heavy}} |e_i-p_i|\rho_i \le 2r(1+c).
+\end{equation}
+Indeed, for any set $I$ of copies let $w=\sum_{i\in I}(e_i-p_i)u_i$.
+Exchanging the choices on $I$ gives $x+w,z-w\in Z$. Thus $y+w\in Z+4P$
+and $-w\in (Z-y)+cM_y$. By convexity $y\pm w/(1+c)\in Z+4P$.
+The old window imposes one more constraint. We have $Fy=t_0\in o+2B$
+and $hFu_i\in B$, so $Fw$ lies in $(\sum_{i\in I}|e_i-p_i|/h)B$.
+Hence
+\[
+  \|Gw\|\le\max\left\{1+c,\ \frac{1}{h}\sum_{i\in I}|e_i-p_i|\right\},
+\]
+since dividing $w$ by the right side puts it in $M_y$.
+
+Group heavy copies by a coordinate attaining $\rho_i$ and the sign of the
+change there. For one group $I$, the left side is exactly
+$\sum_{i\in I}|e_i-p_i|\rho_i$. The second term on the right is at most
+half this value by heaviness. Summing over at most $2r$ groups
+proves~\eqref{budget}.
+
+\paragraph{Computing the child.}
+List every integer point in $Gy+cB'$ whose image under $F'$ belongs to $T$.
+This includes $Gz$. Start the heavy choices at the nearest bits $\round{p_i}$.
+Flipping bit $i$ contributes $(1-2\round{p_i})Gu_i$ at cost
+$c_i=\lceil h\rho_i\rceil$. Compute all heavy totals with flip cost at most
+$J_0=6r(1+c)h$. This includes the heavy part of $e$, since every flipped
+bit has $|e_i-p_i|\ge1/2$ and $c_i\le 3h\rho_i/2$.
+
+Subtract the heavy totals from the listed points by convolution. Recurse
+on these differences and the light items $Gu_i$. The differences lie in
+a translate of $(c+J_0/h)B'$ since each flip moves by at most $c_i/h$.
+If the rank drops, filter to the light span and project to coordinates
+injective there. By Lemma~\ref{box} and the scaling inequality in the
+proof of Lemma~\ref{shrink}, the child has volume at most
+$D^{O(D)}\mu_\La(M_y)$, including rounding the box outwards.
+
+Restore any dropped coordinates of the returned targets, add the heavy
+totals by convolution, intersect with the listed points and apply $F'$.
+Take the union over children and groups marked attainable. Every solution
+in an unmarked group survives in the child of a covering center. Conversely
+each reported sum uses disjoint heavy and light copies and maps to the
+claimed target since $F=F'G$. This is why we can forget kernel directions
+even when many lifts collide.
+
+\section{Implementation and running time}\label{implementation}
+
+We spell out the costs of the table operations and geometric queries.
+For $\gamma=12(D+1)^2+1$, the packing argument allows
+$c=2r(2+4\gamma)+(2+3\gamma)(1+2r(2+4\gamma))$.
+
+\paragraph{Tables.}
+A $D^{O(1)}$ dilation of a box of volume $W$ and radii at least one has
+$D^{O(D)}W$ integer points. Use padded mixed radix encoding for sums,
+differences and correlations by fast integer multiplication. For example,
+one autocorrelation gives all growth tests in Lemma~\ref{reserve}, and
+$1_X*1_Y$ finds $c$ there. Repeated sumsets of $\{0\}\cup(\pm A_0)$
+test the word condition. All preparation tables use $h^{O(1)}$ operations
+per entry, including the scans for the disjoint lists and the exceptional
+subset sums.
+
+For flip vectors $f_i$ form $\prod_i(1+z^{c_i}X^{f_i})$ through
+degree $J_0$ in $z$, where $c_i$ is the cost. Following the use of
+Newton's identities in~\cite{CMZ}, let $E_j$ be its coefficient of $z^j$
+and $P_j$ that of its logarithmic derivative multiplied by $z$. Then
+\[
+  P_j=\sum_{i:c_i\mid j}c_i(-1)^{j/c_i-1}X^{(j/c_i)f_i},
+  \qquad E_0=1,\qquad j E_j=\sum_{l=1}^j P_l E_{j-l}.
+\]
+Counts suffice to form the $P_j$. All spatial exponents at degree $j$
+lie in $(j/h)B'$ and the coefficients use $O(J_0\log\Delta)$ bits.
+Large reference sums are just translations. A witness for a chosen coefficient
+can be recovered by bisecting the item list, recomputing both products and
+scanning for a compatible split. At most $J_0$ nonempty parts per level
+need recursion. This costs $h^{O(1)}$ times the box volume plus $n_0 h^{O(1)}$ for scans. Other sumset
+operations recover a requested decomposition by scanning the operands.
+To recover one answer follow its contributing child at each level. For
+a marked group, keep the integer point over $t_0$ and the two items
+expressing the target difference, then use the rounding proof.
+
+\paragraph{Finding the packing.}
+There are $D^{O(D)}W\log\Delta/n_0$ candidates in all, allowing
+$n_0h^{O(1)}$ work per candidate for geometry. To implement greedy deletion,
+index the candidates by their group representatives $t_0=Fx$. Each key
+has at most $q^r$ candidates. At a kept $y$, compute $G,B'$ as above.
+Enumerate the integer points in $Gy+2r(2+4\gamma)B'$, looking up each
+point's image under $F'$. Test the returned candidates for membership in
+the explicit deletion parallelepiped in the original lifted coordinates.
+This finds every required deletion by $F=F'G$. Table lookups and explicit
+tests cost $h^{O(1)}$ per entry, with no item scans. The total volume of
+these tables is at most $D^{O(D)}\sum_y\mu_\La(M_y)$.
+
+\Needspace{11\baselineskip}
+\paragraph{Geometry.}
+We recall the algorithmic facts used here. Work in dimension $p\le D$.
+A linear objective on a zonotope is maximized by one scan, choosing endpoints
+by sign. One scan also suffices for $P$. Standard
+optimization--separation equivalence~\cite{GLS} gives exact linear
+optimization, feasibility and affine hulls for the rational sums, sections
+and intersections used here. To realize a point as an extreme fractional
+selection, bisect the types and, for prescribed sum $x$, choose a vertex of
+$Z_1\cap(x-Z_2)$ for the first half. Recurse in each half. Any two-sided
+perturbation preserves both partial sums and therefore vanishes recursively.
+Use one segment per type and split its coefficient into whole copies and
+at most one fractional copy. For the reference selection find
+$x\in Z\cap(y-4P)$ first.
+
+In a full-dimensional polytope choose an affinely independent simplex of
+vertices, repeatedly optimizing normal to the current affine span to start.
+Replace a vertex whenever this more than doubles the volume, testing both
+extrema of each barycentric coordinate. At termination all barycentric
+coordinates have absolute value at most two. For the edge matrix $A$ from
+one vertex, centroid $z$ and cube $C_0=[-1,1]^p$, the polytope lies between
+$z+AC_0/(p(p+1))$ and $z+3AC_0$. This gives the center used in
+Section~\ref{packing}. In an origin-symmetric body use $p$ linearly independent
+points and linear coordinates instead. The body then lies between $AC_0/p$
+and $2AC_0$. Vertex bit bounds make the number of replacements polynomial.
+
+Use Kannan's deterministic HKZ basis algorithm~\cite{Kan,LLS}, taking
+$(2p)^{O(p)}$ times a polynomial in the encoding length.
+The basis vectors $b_i$ satisfy
+$\prod_i\|b_i\|_2\le (2p)^{O(p)}\det\Gamma$ for the input lattice $\Gamma$,
+since the $i$th orthogonalized length is at most the $i$th successive
+minimum $\lambda_i$, size reduction gives $\|b_i\|_2^2\le\sum_{j\le i}
+\lambda_j^2\le p\lambda_i^2$, and Minkowski's second theorem bounds
+the product of the minima.
+For the last step of Lemma~\ref{box} apply it to $A^\top\Z^p$ for the
+symmetric body just described. Write $b_i=A^\top z_i$ and use the
+unimodular coordinates $z_i\cdot x$. Their radii are at most
+$2\sqrt p\,\|b_i\|_2$, giving box volume at most $(2p)^{O(p)}|\det A|$
+and hence at most $(2p)^{O(p)}$ times the body volume. The radii are at
+least one by the independent integer points.
+
+\paragraph{Lattice queries.}
+For clarity, the usual integer programming argument works with these same
+oracles. Pass to lattice coordinates in the affine hull, first solving
+the affine equations over the integers. Transform by the inverse simplex
+matrix. The body contains a ball of radius $1/(p(p+1))$ and has diameter
+at most $6\sqrt p$. If all Gram--Schmidt lengths of an HKZ basis of the
+transformed lattice are at most $1/p^3$, nearest-plane rounding the ball
+center succeeds. Otherwise, in the projection where a longer Gram--Schmidt vector is
+shortest, Minkowski's first theorem gives a shortest dual vector of length
+$O(p^4)$. Indeed in projected dimension $j$ the determinant to the power
+$1/j$ is at least $1/(O(\sqrt j)p^3)$. This dual vector is integral on
+the original transformed lattice. Branch over the polynomially many integer
+levels meeting the body. This gives $(2p)^{O(p)}$ nodes. The same test
+finds the span of $2M\cap\La$ in Lemma~\ref{box} by asking for an element
+outside the current span, testing each defining row with both signs.
+
+\paragraph{Encoding lengths.}
+Between subset sum calls the items have $O(\log\Delta)$ bits per coordinate.
+Clip targets to coordinatewise attainable ranges and recenter their box.
+Short-relation matrices have order $O(\log\Delta)$ and polynomially
+bounded bit lengths in $\log\Delta$. Compute kernels, coordinate changes
+and lattice bases by Hermite or Smith normal form, accumulating generators
+incrementally. Zonotope vertices are endpoint sums, so facet sizes are
+bounded by determinants. In the bisection for fractional selections, a
+common denominator grows by at most a determinant of facet normals per level.
+
+For lattice branching one can keep the original polytope with the accumulated
+affine equations. With current encoding length $L$, a lattice parametrization,
+vertices of the section, a simplex matrix and its inverse have
+$p^{O(1)}L$ bits by minor bounds, using reduced normal forms. The new
+integer row has the same bound since its transformed norm is polynomial.
+Thus even $D$ levels use $D^{O(D)}\polylog(\Delta)$ bits, where
+$\polylog(x)=(\log(2+x))^{O(1)}$. In the center construction the new
+directions are differences of bounded integer points in the original body.
+All oracle reductions have constant nesting depth per local operation.
+The geometric work per candidate is therefore at most $n_0 h^{O(1)}$,
+including all lattice queries.
+
+\Needspace{15\baselineskip}
+\paragraph{Total work.}
+By Lemma~\ref{shrink}, the children have total volume at most
+$D^{O(D)}h^{-1/3}W\le W/2$ for sufficiently large $C$. The same bound
+$W/2$ holds for the earlier rank-drop case. This proves the inductive
+volume bound and gives total volume at most $4h\Delta$. Each call takes
+$Wh^{O(1)}$ time, including witness recovery. Since
+$D=\Theta(\sqrt{\log\Delta/\log\log\Delta})$, we have
+$\log h=O(\sqrt{\log\Delta\,\log\log\Delta})$. This proves
+Theorem~\ref{thm}. Reading counts and restoring a witness use
+$O(\log(nU_{\max}\Delta+2))$-bit words for maximum multiplicity $U_{\max}$.
+The initial prefix can split a type, and on output the selected counts
+are distributed back over identical input types in a single scan.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro developed a way to construct
+the coordinates directly from short integer relations. It combined this
+construction with the quotient packing idea of Jin and Mao~\cite{JM} and
+the boundary reduction of Chen, Mao, and Zhang~\cite{CMZ}. The model
+analyzed the resulting algorithm and wrote this paper.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

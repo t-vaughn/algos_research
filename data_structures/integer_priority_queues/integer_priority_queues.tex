@@ -1,0 +1,371 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage{needspace}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern,microtype,xcolor,tikz,caption}
+\usepackage{enumitem,float}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{11pt plus 2pt minus 2pt}
+\definecolor{figink}{RGB}{30,65,92}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\proofstep}[1]{\par\smallskip\noindent\textit{#1}\enspace}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+
+\title{A Simpler Integer Priority Queue}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={A Simpler Integer Priority Queue},pdfauthor={Trevor Vaughn}}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\begin{document}
+\maketitle
+
+\begin{theorem}\label{thm:main}
+A deterministic linear-space priority queue for $n$ items with one-word
+integer priorities in $[0,U)$ supports find-min, insert and decrease-key in
+constant time on the word RAM. Deletion by handle, including delete-min,
+takes $O(\log\log\min\{n,U\})$ time. All bounds are worst case.
+\end{theorem}
+
+\section{Moving keys between levels}\label{sec:levels}
+
+We give a simpler construction of Thorup's queue~\cite{Thorup}.
+Take logarithms to be at least one. We use multiplication and the position of
+the most significant set bit. Break ties internally by item identifier,
+simulating a constant number of words as one. We first prove the bound in terms of $n$.
+
+Suppose we set aside the $8b$ smallest keys and let $p$ be the largest
+of them. When should we start looking for their replacements? An
+insertion or decrease can only increase the number of keys at most $p$.
+By the time fewer than $7b$ remain, we have had at least $b$ deletions
+to prepare the next smallest keys.
+
+Partition the key space into consecutive intervals $L_0,\ldots,L_h$
+in increasing order. Level $L_i$ has target size $8b_i$, where $b_0$
+is a sufficiently large constant and $b_{i+1}=\Theta(b_i^{1.1})$.
+Start with $L_0$ alone. We keep this first level small enough to
+scan for the minimum.
+
+An insertion goes directly to the level containing the new key. A
+decrease erases the old key and inserts the new one, so it affects
+at most two levels. On a deletion we can afford to work at every
+level. We count each of these three operations as one update.
+
+\proofstep{When do we move a boundary?}
+Every $b_i$ updates check the right boundary of $L_i$. Write $b=b_i$.
+If $|L_i|>10b$, move its largest keys to $L_{i+1}$, leaving $8b$ keys.
+Create $L_{i+1}$ if necessary. If $|L_i|<6b$ and $L_{i+1}$ exists,
+take its smallest keys to bring $L_i$ back to $8b$. If $L_{i+1}$
+has at most the requested number of keys, take them all and remove
+that level.
+
+\begin{lemma}\label{lem:size}
+Level $L_i$ has at most $12b_i$ keys and, unless last, at least $4b_i$.
+Each move across boundary $i$ transfers at most $4b_i$ keys. Before
+a move to the left, there have been at least $b_i$ deletions since the
+last move across that boundary.
+\end{lemma}
+
+\begin{proof}
+Let $P_i=\sum_{j\le i}|L_j|$. The smaller levels together have fewer
+than $b=b_i$ keys by induction, since $\sum_{j<i}12b_j<b_i$.
+Immediately after a check with a successor remaining,
+$6b\le P_i\le11b$. Until the next check only external updates can
+change $P_i$, each by at most one. Thus $5b\le P_i\le12b$,
+giving both size bounds and the transfer bound. The upper bound also
+holds for a last level, which starts with at most $4b$ keys. Thus a
+successor that runs out of keys must be last.
+
+A move to the left requires $P_i<7b$. Just after the preceding move
+$P_i\ge8b$, and only a deletion can reduce it while the boundary stays
+fixed. There is always a preceding move since the boundary is created
+by a move to the right.
+\end{proof}
+
+\section{Partially sorted rows}\label{sec:rows}
+
+What pays for moves to the right? Inserting $n$ new minima can push the
+same key through $\Theta(\log\log n)$ levels. We want to move whole
+lists at once. This would be easy with sorted lists, but we also need
+to insert a batch of $b^{4/5}$ keys into $O(b)$ keys in $O(b^{4/5})$
+time. With $b^{1/5}$ rows at least one row is small enough to rebuild.
+How much order do we need inside a row? If we divide each row into
+ordered blocks of capacity $q$, a cut can leave one block per row
+straddling a key. We can inspect $O(b/q+b^{1/5})$ block intervals
+and then sort $O(b^{1/5}q)$ individual keys. Balancing the two
+counts gives $q=b^{2/5}$,
+so even sorting that many keys costs less than one batch.
+
+We use the deterministic splitting theorem of Han and
+Thorup~\cite[Theorem~7 and Lemma~13]{HT}. For any fixed $0<\alpha<1$,
+in linear time and space we can partition $s$ distinct integers into
+ordered groups of size at most $s^\alpha$, or classify $s$ integers
+by $O(s^\alpha)$ given separators. Within each group the keys can be
+in any order.
+
+Write $b=r^5$ and call $b$ the \emph{scale} of the collection. Each
+of the $r$ rows consists of ordered blocks of at most $r^2$ keys.
+The rows may interleave arbitrarily. Each block is an unordered doubly linked list with a size
+and an interval $[a,b')$ containing its keys. Intervals in a row are
+disjoint. Whenever two adjacent blocks in a row fit in one block, join
+their lists. Thus there are $O(r^3)$ blocks, since each disjoint pair
+of consecutive blocks contains more than $r^2$ keys.
+
+\proofstep{Inserting a batch.}
+Put all the new keys in a shortest row, which has $O(r^4)$ keys by averaging. Repartition it by splitting with $\alpha=1/3$ and join adjacent blocks that fit. For $s$ new
+keys this costs $O(r^4+s)$.
+
+\proofstep{Concatenating two collections.}
+Given a separator between two collections, clip their intervals to
+the separator, concatenate corresponding rows and join adjacent blocks that fit. We may increase
+the scale of either input by padding it with empty rows, since the
+block capacity also increases. This takes $O(r^3)$ time at output
+scale $r^5$ and preserves row numbers.
+
+\proofstep{Erasing a batch.}
+Each key knows its row number. A pointer to its block would be expensive
+to maintain when we join two lists. Instead, to erase $s$ keys, classify
+the pairs (row number, key) by the block boundaries in the
+same order. There are $O(r^3)$ boundaries, so take $\alpha=3/4$ and
+pad to at least $r^4$ queries.
+Unlink the named cells, update the sizes, discard empty blocks and
+join adjacent blocks that fit. This takes $O(r^4+s)$ time.
+
+\proofstep{Cutting at a given rank.}
+Suppose we want the $k$ smallest keys. Sweep the block intervals from
+left to right, ending blocks before starting others at a shared endpoint.
+Let $S$ and $E$ be the total sizes of the blocks started and ended,
+respectively. At most one block in each row is open, so
+\[
+                         0\le S-E\le r^3.
+\]
+Stop first when $S\ge k$. Fewer than $k$ keys lie strictly before
+this endpoint, so all blocks already ended belong on the left. Continue
+until $E\ge k$. At least $k$ keys precede this endpoint, so all blocks
+yet to start belong on the right. At the first event $E\ge k-r^3$, and at
+the second $S\le k+r^2+r^3$. This leaves only $O(r^3)$ keys undecided.
+If $a$ keys are already on the left, sort the undecided keys and cut
+just after the $(k-a)$th. Clip the intervals at this separator and join
+adjacent blocks that fit. The two sorts take $O(r^3\log r)$ time.
+
+\section{Preparing a refill}\label{sec:front}
+
+Choose a sufficiently large constant power of two $r_0$ and set
+\[
+ r_{i+1}=2^{\lceil 1.1\log_2 r_i\rceil},\qquad
+ b_i=r_i^5,\qquad T_i=r_i^4 .
+\]
+We can now insert or erase $T_i$ keys at scale $b_i$ in $O(T_i)$
+time. The difficulty with moving keys to the left is that both the
+number of rows and the block capacity decrease.
+
+For $i>0$, keep the smallest keys of $L_i$ in a collection of scale
+$b_{i-1}$, called its \emph{front}. The front holds at most $4b_{i-1}$
+keys. Keep the remaining keys in a collection of scale $b_i$, called
+its \emph{rear}. Thus the two collections meeting at a boundary have
+the same scale, as in Figure~\ref{fig:front}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,font=\small]
+  \fill[figink!11] (1.65,0) rectangle (8.55,.69);
+  \draw[black!75] (0,0) rectangle (13.6,.69);
+  \foreach \x in {1.65,8.55} \draw[black!75] (\x,0)--(\x,.69);
+  \draw[figink,very thick] (6,-.1)--(6,.79);
+  \foreach \x/\t in {.825/{b_{i-1}},3.825/{b_i},7.275/{b_i},11.075/{b_{i+1}}}
+    \node at (\x,.345) {scale $\t$};
+  \foreach \x/\y/\t in {0/6/{L_i},6/13.6/{L_{i+1}}}{
+     \draw[black!60] (\x+.03,.87)--(\x+.03,.98)--(\y-.03,.98)--(\y-.03,.87);
+     \node[fill=white,inner xsep=5pt] at ({(\x+\y)/2},.98) {$\t$};}
+  \draw[->,figink,thick] (7.35,-.13) to[bend left=22]
+    node[below,inner sep=1pt]{refill} (4.65,-.13);
+  \draw[->,black!75,thick] (10.35,-.13) to[bend left=22]
+    node[below,inner sep=1pt]{one batch} (7.85,-.13);
+\end{tikzpicture}
+\caption{A batch moves keys individually from the rear of $L_{i+1}$
+to its front. A refill moves a whole prefix across the shaded region
+by cutting and concatenating rows of the same scale.}\label{fig:front}
+\end{figure}
+
+\proofstep{Paying for a batch.}
+Give a level one unit of work per insertion or erasure there.
+A decrease therefore gives two units, possibly to the same level.
+Only a deletion can reduce the number of keys below a fixed boundary.
+Give one additional unit per deletion to every level,
+even a level with no edits. These units must prepare up to $4b_i$
+keys at $L_{i+1}$ in the $b_i$ deletions guaranteed by
+Lemma~\ref{lem:size}. Each unit must therefore bring in four keys
+and replace up to one erased key. At $L_i$,
+process a batch every $T_i$ units by Algorithm~\ref{alg:batch}.
+
+\begin{algorithm}[H]
+\caption{Processing a batch at $L_i$ for $i>0$}\label{alg:batch}
+\begin{enumerate}[leftmargin=2.4em,itemsep=2pt,topsep=3pt]
+\item Cancel new keys erased in the same batch. Apply the other erasures
+and then the insertions, using the old separator between front and rear.
+\item If the front has more than $4b_{i-1}$ keys, cut off the excess
+and prepend it to the rear.
+\item Otherwise take up to $5T_i$ smallest keys from the rear and
+insert them into the front, stopping when the front is full or the rear
+is empty.
+\end{enumerate}
+\end{algorithm}
+
+When the rear is empty, extend the front interval to the end of the
+level. Since $T_i=o(b_{i-1})$, even before trimming the front holds
+$O(b_{i-1})$ keys. Each step takes $O(T_i)$ time by Section~\ref{sec:rows}.
+At a check, finish any partial batches at both levels, using the
+full allowance in step 3 even for a short batch.
+
+\begin{lemma}\label{lem:front}
+Just before $L_i$ takes keys from $L_{i+1}$, the front of
+$L_{i+1}$ contains the first $4b_i$ keys of that level, or all of them
+if fewer.
+\end{lemma}
+\begin{proof}
+Write $b=b_i$ and $T=T_{i+1}$. How many more keys does the front need?
+If it holds $f$ keys, set its deficit to $4b-f$, or to zero if the
+rear is empty. Each batch erases at most $T$ keys and then brings in
+$5T$ keys or fills the front or empties the rear. Thus the new deficit
+is at most
+\[
+                \max\{0,\text{old deficit}-4T\}.
+\]
+This holds also if the rear was empty, since all insertions then enter
+the front. A move at the right boundary of $L_{i+1}$ leaves at least
+$4b$ old keys at its left end, so cannot increase the deficit.
+
+By Lemma~\ref{lem:size} at least $b$ deletions have occurred since
+boundary $i$ last moved. Their units have all been processed by the
+check. The initial deficit was at most $4b$, so it is now zero.
+\end{proof}
+
+To move keys to the left across boundary $i$, cut the requested prefix
+from the front of $L_{i+1}$ and append it to the rear of $L_i$.
+To move keys to the right, prepend a suffix of the rear of $L_i$ to
+the front of $L_{i+1}$ and spill any excess into its rear. Every cut and concatenation
+preserves or increases scale. At $L_0$ we can process keys individually.
+Including unfinished batches, a check at boundary $i$ costs
+$O(T_{i+1})$ time.
+
+\section{Worst-case time}\label{sec:time}
+
+Keep $L_0$ current in an unsorted list and do its checks immediately.
+For $h>0$, Lemma~\ref{lem:size} gives $n\ge4b_{h-1}$, so there are
+$O(\log\log n)$ levels. Since the word length is at least $\log n$,
+a dynamic fusion node~\cite{PT} on their separators locates the level
+of a key and updates a separator in constant time.
+
+\proofstep{Batches.}
+Perform the work of a full batch during the next $T_i$ units at its
+level, using constant time per unit. Log later edits separately. Give
+each insertion, including the insertion half of a decrease, a fresh list
+cell and retain it until its erasure is processed. Thus an erasure can
+name the cell even before it has been assigned a row. For example, if a key decreases twice while the first insertion
+is pending, the second erasure names the cell for the intermediate
+key. It cancels that insertion if both are in the same batch, and
+otherwise unlinks the cell once the earlier batch has assigned it
+a row. A check has to finish at most one running batch and one
+partial batch per level.
+
+\proofstep{Checks.}
+A check takes effect just after its scheduled update. While computing
+the new separator, replace the two intervals in the fusion node by their
+union. Log edits and deletion units for the pair in order. For example,
+an insertion between the old and new separators belongs on the
+opposite side from the one the old separator would indicate.
+Once the new separator is known, replay the log against it at
+constant cost per unit. Process
+up to two logged events per new event and per reserved slot. Once the
+log empties, expose the new intervals. Only the outside boundaries
+must stay fixed. This also works when creating or dropping the last level.
+
+\proofstep{One slot per update.}
+On update $t$, reserve a constant amount of work for boundary $i$ if
+$2^i$ is the largest power of two dividing $t$. Start a check there if
+$L_i$ exists and
+\[
+                        t\equiv b_i/2+2^i\pmod{b_i}.
+\]
+For $i>0$ the computation takes $O(2^i T_{i+1})$ updates and logs
+at most that many events. Replay takes at most that many further slots
+since new events pay for themselves. As $4\cdot 1.1^2<5$ and
+$\log r_i=\Theta(1.1^i)$, the entire check lasts
+\[
+  O(4^i T_{i+1}) = O\bigl(4^i r_{i-1}^{4\cdot 1.1^2}\bigr)
+  = o(b_{i-1}) \quad \text{updates}.
+\]
+The start times for boundaries $i-1$ and $i$ differ by at least
+$b_{i-1}/3$, as seen by reducing modulo $b_{i-1}$. Thus checks sharing
+a level never overlap. The clock may wrap modulo $2^{2w}$ for word
+length $w$ since active periods are powers of two of size $O(n^{1.1})$.
+Skip zero and absent levels.
+
+\proofstep{Time and space.}
+An insertion or decrease touches at most two intervals in addition to
+the reserved slot. A deletion visits all $O(\log\log n)$ levels.
+Level $i>0$ uses $O(T_i)$ extra space for blocks and pending edits.
+Even $T_h=o(b_{h-1})$ for the last level if $h>0$. The temporary
+space for a check at boundary $i>0$ is $o(b_{i-1})$, including the log. Even if
+the last level disappears, the check started with $\Omega(b_i)$ keys
+and lasted $o(b_i)$ updates. Summing the bounds gives linear space.
+
+\section{Repeated priorities}\label{sec:universe}
+
+To get the bound in terms of $U$, we only need enough small items
+to supply the next $U$ minima. We can spend $U$ updates finding them
+while the queue changes. Ties may be broken arbitrarily.
+
+Maintain a linked list of all items. When $n$ reaches $6U$, build one
+list per priority during the next $U$ updates while still using the
+full queue. Initialize the array of heads in the first half. Then scan
+the live items in the second half, tracking changes to items already
+scanned and adding new items as they arrive. For bounded $U$ we can
+simply maintain the lists and scan their heads.
+
+Now run epochs of $U$ updates. Serve from the old queue while building
+a new one from empty. In both queues insert new items, delete items
+if present and on a decrease either decrease the key or insert the
+missing item. Scan the lists in increasing priority order, adding
+missing items to the new queue until the scan ends or reaches $4U$
+visits. Insert at list heads and advance the cursor if its next item
+is removed. No item is visited twice since moves are to smaller
+priorities. The scan takes constant work per update.
+
+At the end of the epoch switch to the new queue. An omitted item was unchanged and unvisited,
+so we saw $4U$ distinct items of at most its priority. At least $2U$
+survive through the next epoch, and their priorities can only decrease.
+Thus the minimum is correct. If $n<3U$ at a switch, the new queue is
+exact since $4U$ visits leave at least $3U$ survivors. Then return to
+keeping the full queue.
+
+Each queue holds $O(U)$ items. Use three rotating handle slots per item
+and reclaim each retired queue over the next $U$ updates, clearing its
+slots and retaining deleted records needed for cleanup. Even on exit
+$n$ stays $\Omega(U)$ until cleanup finishes. Only a user deletion requires
+deletions from the two queues, completing the proof of Theorem~\ref{thm:main}.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro simplified Thorup's integer
+priority queue~\cite{Thorup} and wrote the analysis and exposition
+presented here.
+
+\Needspace{10\baselineskip}
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

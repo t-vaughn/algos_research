@@ -1,0 +1,320 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[letterpaper,margin=1in]{geometry}
+
+\usepackage{xcolor}
+\usepackage{needspace}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{lmodern}
+\usepackage{enumitem}
+\usepackage{mathtools}
+\usepackage{float}
+\usepackage{flafter}
+\usepackage{aliascnt}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue!62!black,
+    citecolor=green!48!black,
+    urlcolor=blue!70!black
+]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\newaliascnt{corollary}{theorem}
+\newtheorem{corollary}[corollary]{Corollary}
+\aliascntresetthe{corollary}
+\newaliascnt{observation}{theorem}
+\newtheorem{observation}[observation]{Observation}
+\aliascntresetthe{observation}
+\newaliascnt{proposition}{theorem}
+\newtheorem{proposition}[proposition]{Proposition}
+\aliascntresetthe{proposition}
+
+\crefname{theorem}{Theorem}{Theorems}
+\Crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\Crefname{lemma}{Lemma}{Lemmas}
+\crefname{corollary}{Corollary}{Corollaries}
+\Crefname{corollary}{Corollary}{Corollaries}
+\crefname{observation}{Observation}{Observations}
+\Crefname{observation}{Observation}{Observations}
+\crefname{proposition}{Proposition}{Propositions}
+\Crefname{proposition}{Proposition}{Propositions}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\Crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{figure}{Figure}{Figures}
+\Crefname{figure}{Figure}{Figures}
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+\crefname{appendix}{Appendix}{Appendices}
+\Crefname{appendix}{Appendix}{Appendices}
+
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    labelsep=period,
+    skip=5pt
+}
+
+\setlength{\emergencystretch}{2em}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{.88}
+\renewcommand{\bottomfraction}{.80}
+\renewcommand{\textfraction}{.10}
+\renewcommand{\floatpagefraction}{.70}
+
+\allowdisplaybreaks
+
+\newcommand{\one}{\mathbf 1}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\proofstep}[1]{\par\smallskip\noindent\textit{#1}\enspace}
+\newcommand{\opt}{\operatorname{opt}}
+\raggedbottom
+
+\title{Fair Cuts}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Fair Cuts},pdfauthor={Trevor Vaughn}}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\begin{document}
+\maketitle
+Let $G$ be an undirected graph with $n$ vertices and $m$ edges
+of positive capacities $c$, and fix distinct vertices $s,t$.
+An $s$--$t$ cut is \emph{$(1+\rho)$-fair} if some feasible
+$s$--$t$ flow sends at least $c_i/(1+\rho)$ out of the source
+side on \emph{each} crossing edge $i$. Write $\delta(X)$ for the
+capacity leaving $X$.
+
+Orient the edges arbitrarily, let $Bf$ be net
+outflow and put $C=\diag(c)$. For demands $d$ summing to zero
+on each component, a congestion approximator $R$ of quality
+$Q\ge1$ satisfies
+\[
+        \|Rd\|_\infty\le\opt(d):=\min_{Bf=d}\|C^{-1}f\|_\infty
+                       \le Q\|Rd\|_\infty .
+\]
+Thus $Q\|Re\|_\infty$ bounds the congestion needed to repair an error $e$.
+
+\begin{theorem}\label{thm:fair}
+Let $0<\rho\le1/2$ and $N\ge 2+n+m$.
+If $m>0$, suppose $\delta(\{s\})/c_{\min}\le N^{O(1)}$, where
+$c_{\min}$ is the least capacity. Given a quality-$Q$ approximator
+with $O(n+m)$ rows and linear-time products by $R$, $RBC$,
+$|RBC|$ and their transposes, we can compute a $(1+\rho)$-fair
+cut and its witnessing flow deterministically in
+\[
+                     O\bigl((n+m)Q\log^2 N/\rho\bigr)
+\]
+time. With isolates set aside before preparing $R$, the time is
+$O(n+mQ\log^2 N/\rho)$.
+\end{theorem}
+
+The absolute value is entrywise. We count scalar arithmetic,
+exponentials and logarithms at unit cost. Logs are natural,
+with logarithmic factors in running times taken to be at least two.
+Only the application at the end needs a construction of $R$.
+
+\section{Improving the cut or the flow}\label{sec:algorithm}
+
+Assume $s$ and $t$ are connected. Otherwise return the component
+of $s$ and the zero flow. Write $b=\one_s-\one_t$ and
+$d(X)=\sum_{v\in X}d(v)$. A flow using $99$ of the $100$ units
+available on a cut could leave a unit edge completely unused.
+To rule this out we measure the shortfall in units of the
+\emph{smallest edge}. For a source side $S$ and a flow $|f|\le c$,
+the \emph{slack}
+\[
+                    \Phi=\delta(S)-(Bf)(S)
+\]
+is the sum of the unused outward capacities on the cut. Each
+summand is nonnegative. Thus $\Phi\le\omega c_{\min}$ forces
+at least a $1-\omega$ fraction of \emph{every} crossing capacity
+to be used outwards.
+
+\paragraph{An exact step.}
+Following Li and Li~\cite{LL25faircuts}, try to send another
+$a=\Phi/2$ units from $s$ to $t$. Ask for a replacement flow
+$f'$ in the original graph with
+\begin{equation}\label{eq:replacement}
+                     Bf'=d:=Bf+ab,\qquad |f'|\le c .
+\end{equation}
+Success halves the slack on $S$. Otherwise max-flow/min-cut
+gives a set $X$ with $d(X)>\delta(X)$, so
+\[
+           0\le \delta(X)-(Bf)(X)<a\,b(X).
+\]
+It follows that $X$ is itself a source side with less than
+half the old slack. This argument only uses the capacity bounds
+on $f$. It still works when the old flow violates conservation.
+
+\paragraph{Allowing errors.}
+Start with $S=\{s\}$ and $f=0$. Keep the correction demand $e$,
+initially zero, so that $Bf+e$ is a nonnegative multiple of $b$.
+If a replacement misses its target by $h=d-Bf'$, then
+\begin{equation}\label{eq:two-changes}
+                  e'=e+h,\qquad \Phi'=\Phi/2+h(S).
+\end{equation}
+Indeed $Bf'+e'=Bf+e+ab$. The target rises by $a$ even if
+$h(S)>\Phi/2$ makes the slack \emph{increase}. So we need to control
+$h(S)$ on the scale of the current slack. For the final repair,
+on the other hand, only the \emph{sum} of all the errors matters.
+
+\paragraph{Pricing the slack.}
+Allow a loss of $\omega c_i$ on each crossing edge before repair
+and another $\omega c_i$ during repair. We may then have to scale
+the flow down by $1+\omega$. Thus we need
+$(1-2\omega)/(1+\omega)\ge1/(1+\rho)$, or
+$(3+2\rho)\omega\le\rho$. Take $\omega=\rho/4$ and aim for slack
+$\Delta=\omega c_{\min}$ and repair congestion at most $\omega$.
+
+Since an exact step halves the slack,
+measure the work left by $\log(1+\Phi/\Delta)$.
+While $\Phi>\Delta$, a violated cut decreases this quantity by at
+least $\log(4/3)$. For a replacement, \eqref{eq:two-changes}
+and $\log x\le x-1$ give
+\begin{equation}\label{eq:price}
+        \log\frac{\Phi'+\Delta}{\Phi+\Delta}
+           \le -\frac{\Phi/2}{\Phi+\Delta}+\frac{h(S)}{\Phi+\Delta}
+           \le -\tfrac14+\frac{h(S)}{\Phi+\Delta}.
+\end{equation}
+This identifies the prices to use in the demand test.
+At $\xi=\one_S/(\Phi+\Delta)$ the last term is $\xi^\top h$.
+
+\paragraph{Testing the replacement.}
+Let $M$ consist of both signs of the rows of $R$, so
+$\max_i(Me)_i=\|Re\|_\infty$. Keep a positive distribution
+$\pi$ on these $p$ rows. By \emph{Congestion Approximators}~\cite[Lemma~6]{congestion_approximators},
+given $d,\xi,\pi$ and an integer $\lambda\ge1$, in
+$O((n+m)(\lambda+\log N))$ time we can find a violated cut
+or a flow $|f'|\le c$ and an updated distribution $\pi'$
+such that $h=d-Bf'$ satisfies
+\begin{equation}\label{eq:test}
+     \frac{h(S)}{\Phi+\Delta}+\lambda(Mh)_i
+         \le\tfrac18+\log\frac{\pi'_i}{\pi_i}
+                          \qquad\text{for every }i.
+\end{equation}
+The two terms can offset each other. It is their \emph{sum}
+that forces $\pi_i$ to grow when it exceeds $1/8$. We will
+see that starting uniformly gives a bound $L$ on the final
+$\lambda\|Re\|_\infty$. Since the repair algorithm of~\cite[Lemma~7]{congestion_approximators} routes
+$e$ at congestion $3Q\|Re\|_\infty$, choose $\lambda$ to make
+$3QL/\lambda\le\omega$.
+
+\begin{algorithm}[H]
+\caption{A fair cut from a congestion approximator}\label{alg:trial}
+\begin{enumerate}[leftmargin=2.2em,itemsep=2pt,topsep=3pt]
+\item Start with $S=\{s\}$, $f=e=0$ and $\pi$ uniform.
+Set $L=\log(1+\delta(\{s\})/\Delta)+\log p$ and
+$\lambda=\lceil3QL/\omega\rceil$.
+\item While $\Phi=\delta(S)-(Bf)(S)>\Delta$, test
+$d=Bf+(\Phi/2)b$ with $\xi=\one_S/(\Phi+\Delta)$, $\pi$ and $\lambda$.
+\begin{itemize}[leftmargin=1.25em,itemsep=1pt,topsep=1pt]
+\item On a violated cut $X$, set $S\gets X$.
+\item On a flow $f'$ and distribution $\pi'$, set
+$e\gets e+d-Bf'$, $f\gets f'$ and $\pi\gets\pi'$.
+\end{itemize}
+\item Route $e$, add the correction to $f$ and divide by $1+\omega$.
+Return the resulting flow and $S$.
+\end{enumerate}
+\end{algorithm}
+
+\paragraph{Summing on a fixed row.}
+Combining \eqref{eq:price} with \eqref{eq:test} gives
+\[
+  \log\frac{\Phi'+\Delta}{\Phi+\Delta}
+       +\lambda\bigl(M(e'-e)\bigr)_i
+       \le -\tfrac18+\log\frac{\pi'_i}{\pi_i}.
+\]
+This also holds on a cut answer, since $e$ and $\pi$ stay
+fixed. Keep the same row $i$ throughout the sum. Then the errors
+add to $(Me_k)_i$ and the log probabilities telescope. Maximizing
+separately at each step would lose both cancellations.
+Sum over $k$ steps, using $\pi_i^{(0)}=1/p$ and
+$\pi_i^{(k)}\le1$. Taking the maximum over the signed rows gives
+\begin{equation}\label{eq:budget}
+        k/8+\log(1+\Phi_k/\Delta)+\lambda\|Re_k\|_\infty
+                      \le L.
+\end{equation}
+All three terms are nonnegative. Thus we finish within $8L$
+steps. The repair in the last step has congestion at most
+$3Q\|Re\|_\infty\le3QL/\lambda\le\omega$.
+
+At termination every crossing edge carries at least
+$(1-\omega)c_i$ outwards. The correction restores conservation
+and can cost at most $\omega c_i$ on any edge. Scaling down by
+$1+\omega$ makes the flow feasible and leaves at least
+\[
+            \frac{1-2\omega}{1+\omega}c_i
+                           \ \ge\ \frac{c_i}{1+\rho}
+\]
+outwards on each crossing edge by our choice of $\omega$.
+
+\paragraph{Time for a fair cut.}
+For $\rho\ge(m+2)^{-2}$, the capacity assumption gives
+$L=O(\log N)$. With $\lambda=O(Q\log N/\rho)$, the $O(L)$
+tests cost $O((n+m)Q\log^2 N/\rho)$ in total. The final
+repair takes $O((n+m)Q\log^2 N)$ time.
+For smaller $\rho$ use Edmonds--Karp after setting aside isolates.
+It costs $O(n+m^3)=O(n+m/\rho)$ time. At maximum flow the
+source-reachable set in the residual graph has every crossing
+edge saturated outwards.
+
+\section{Including the construction time}\label{sec:application}
+
+\begin{corollary}\label{cor:all}
+On a simple undirected graph with capacity ratio
+$c_{\max}/c_{\min}\le(m+2)^{O(1)}$ we can find a $(1+\rho)$-fair
+cut and its witness with high probability in
+\[
+ O\!\left(n+\left(\frac{m\log^{9/2} n}{\sqrt\rho}
+               +\frac{m\log^4 n}{\rho}\right)\log\log n\right)
+\]
+time, for $0<\rho\le1/2$.
+\end{corollary}
+\begin{proof}
+Return the component of $s$ and zero flow if $s,t$ are disconnected.
+Otherwise remove isolates and apply \cite[Theorem~1]{congestion_approximators}
+with contraction factor $\chi\ge2$. The quality is
+$O(\chi\log^2 n\log\log n)$. Taking $N$ polynomial in $n$ in
+\Cref{thm:fair}, the total time after the initial scan is
+\[
+ O\!\left(m\log\log n\left(
+       \log^2 n+\frac{\log^5 n}{\chi}+\frac{\chi\log^4 n}{\rho}
+                                  \right)\right).
+\]
+The first two terms pay for construction and the last for the
+fair cut. They suggest $\chi=\max\{2,\sqrt{\rho\log n}\}$.
+If $\rho\log n\ge4$, the last two terms both equal
+$\log^{9/2}n/\sqrt\rho$. Otherwise $\chi=2$ and both are
+$O(\log^4 n/\rho)$. Cap the work at the asserted bound.
+The only possible failure is in preparing the approximator,
+with probability at most $(m+2)^{-a}$ for any fixed $a>0$.
+\end{proof}
+
+\section*{AI Methodology}
+
+The AI Methodology section of \emph{Cut--Matching with
+Attenuation}~\cite{cut_matching} describes how AI was used in the original
+work. OpenAI's GPT-6 Pro further simplified and improved the fair-cut
+algorithm and wrote this version.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

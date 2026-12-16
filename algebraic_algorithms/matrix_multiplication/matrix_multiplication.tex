@@ -1,0 +1,415 @@
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage{needspace}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{xcolor,microtype,lmodern,aliascnt}
+\usepackage{tikz}
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue!62!black,
+    citecolor=green!48!black,
+    urlcolor=blue!70!black
+]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\Crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\Crefname{lemma}{Lemma}{Lemmas}
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+
+\definecolor{figink}{RGB}{30,65,92}
+\newcommand{\M}{\mathsf M}
+\newcommand{\PP}{\mathsf P}
+\newcommand{\red}{\longrightarrow}
+\newcommand{\tr}{^{\mathsf T}}
+\newcommand{\coef}[1]{[z^{#1}]}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\title{A Simpler Proof of the $9/4$ Bound for Matrix Multiplication}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={A Simpler Proof of the 9/4 Bound for Matrix Multiplication},pdfauthor={Trevor Vaughn}}
+
+\begin{document}
+\maketitle
+
+\begin{theorem}\label{thm:main}
+We can multiply two $n\times n$ matrices over $\mathbb Q$ or
+$\mathbb C$ in $n^{9/4+o(1)}$ arithmetic operations.
+\end{theorem}
+
+\section{Two more products}\label{sec:packing}
+
+To prove OpenAI's bound~\cite{OAI}, view $XY$ as a list of
+applications of the same linear map $X$, one for each column of $Y$.
+How can we lengthen such a list at no extra multiplication cost?
+Try a linear map for which we can vary the length of the input.
+
+Suppose we can multiply a fixed linear polynomial $x$ by five
+quadratics of our choice. Can we multiply $x$ by six linear
+polynomials? Count coefficients. We have fifteen inputs on the
+right and twenty outputs. The six products use twelve inputs and
+eighteen outputs. We have room for one more product if it takes
+\emph{three} coefficients and returns \emph{two}. This is just
+what the transpose of multiplication by $x$ does.
+
+Let $\PP_{a,b}(x)$ multiply a polynomial of length $b$ by $x(z)$
+of length $a$. Length $b$ means degree below $b$. The product has length $s=a+b-1$.
+Suppose we can multiply $x$ by $c$ polynomials of length $b+1$.
+We first ask for the $c+1$ products $Z_i=xB_i$, where each $B_i$
+has length $b$. The $c$ differences $Z_i-Z_{i+1}$ would tell us everything
+if we knew $Z_0$. To recover $Z_0$ too, use the extra coefficient
+to shift the second term of each difference.
+We get
+\[
+ W_i=x(B_i-zB_{i+1})=Z_i-zZ_{i+1}\quad(0\le i<c),
+ \qquad
+ \sum_{i=0}^{c-1}z^iW_i=Z_0-z^c Z_c .
+\]
+For $c\ge s$, the first $s$ coefficients give $Z_0$.
+Now $Z_i-W_i=zZ_{i+1}$, so dropping the constant coefficient
+gives the next product. This recovers all $c+1$ products by
+linear operations.
+
+\paragraph{What fits in the gap?}
+The transpose of $\PP_{a,b}(x)$ takes $s$ coefficients and returns
+$b$. The shifted sum leaves degrees $s$ through $c-1$ unused, so
+the smallest $c$ with room for this answer is $s+b$. Take this
+value of $c$. To put a new input into the sum, take a polynomial $D=\sum_i d_i z^i$
+of length $s$, with $d_i=0$ for $i\ge s$. We can still recover
+the original products if we can set a parameter $t$ to zero at
+the end. Add $t d_i$ to the last
+coefficient of the $i$th right input. Now
+\begin{equation}\label{eq:shift}
+ W_i(t)=x(B_i-zB_{i+1}+t d_i z^b),\qquad
+ \sum_{i=0}^{c-1}z^iW_i(t)=Z_0+t z^b xD-z^c Z_c .
+\end{equation}
+\Needspace{13\baselineskip}
+In the opening example $a=b=2$ and $c=5$. The three terms
+occupy the following positions.
+\begin{center}
+\begin{tikzpicture}[x=.91cm,y=.45cm,font=\small]
+\node[anchor=e] at (-.25,3.55) {degree};
+\foreach \i in {0,...,7}{\node at (\i+.5,3.55) {$\i$};}
+\fill[figink!9] (0,2) rectangle (3,3);
+\fill[figink!9] (5,2) rectangle (8,3);
+\fill[figink!22] (3,1) rectangle (5,3);
+\draw[figink,thin] (0,2) rectangle (3,3) (5,2) rectangle (8,3);
+\draw[figink,thin] (2,1) rectangle (6,2);
+\draw[figink,densely dashed] (3,.78)--(3,3.1) (5,.78)--(5,3.1);
+\node at (1.5,2.50) {$Z_0$};
+\node at (6.5,2.50) {$-z^5 Z_5$};
+\node[anchor=e] at (-.25,1.50) {$t z^2 x D$};
+\foreach \i in {0,...,3}{\node at (2.5+\i,1.50) {$t u_{\i}$};}
+\node[anchor=west] at (8.38,1.56) {$xD=\sum_{i=0}^3 u_i z^i$};
+\end{tikzpicture}
+\end{center}
+\noindent
+For $t\ne0$ we can read $u_1,u_2$ by dividing by $t$.
+For $x=x_0+x_1z$ this gives precisely the transpose from
+the opening example, up to reversing coordinates.
+\[
+ \begin{pmatrix}u_2\\u_1\end{pmatrix}
+ =\begin{pmatrix}x_0&x_1&0\\0&x_0&x_1\end{pmatrix}
+   \begin{pmatrix}d_2\\d_1\\d_0\end{pmatrix}.
+\]
+In general, degrees $s,\ldots,c-1$ of the sum in \eqref{eq:shift}
+give degrees $a-1,\ldots,s-1$ of $xD$ after dividing by $t$.
+To see that this is $\PP_{a,b}(x)\tr D$ up to reversals, take
+$B$ of length $b$ and look at $\coef{s-1}\,xBD$. The coefficients
+of the variables of $D$ give $xB$ in reverse order. Those of $B$
+give just this middle part of $xD$ in reverse order.
+
+What happened to the first $c+1$ products? Recovering them as
+before gives $Z_i+t E_i$ for some errors $E_i$, by linearity.
+We could evaluate at $t=1$ and $t=-1$ and average. But we would
+pay for $2c$ products to get $c+2$. We need to make the cost
+of interpolation much smaller.
+
+\section{How much is a longer list worth?}\label{sec:lists}
+
+Fixing the first input $x$ of a bilinear operation gives a matrix
+$A(x)$ acting on the second input. A \emph{list} of length $c$
+computes $A(x)y_1,\ldots,A(x)y_c$. In \emph{independent copies}
+even the first inputs are separate.
+
+A \emph{step} uses a list of length $c$ for $A$ to compute a list
+of length $d$ for $B$. We may make linear substitutions in each
+input group and take linear combinations of the outputs. Any
+of the $d$ answers may use $B(x)\tr$ in place of $B(x)$. As in
+\cref{sec:packing}, the answers may be polynomials in $t$ that
+we can evaluate for every nonzero $t$. We ask that their values
+at zero be correct. Call $d/c$ the \emph{gain} of the step.
+
+\begin{lemma}\label{lem:gain}
+Suppose we have steps from $A_0$ to $A_1$, from $A_1$ to $A_2$,
+and so on down to scalar multiplication. We may swap the inputs
+between steps. If the gains multiply to $G>1$ and $A_0$ uses $R$
+products of linear forms, one form in each input, then
+\[
+                         \omega\le 3\log_G R ,
+\]
+where $\omega$ is the exponent of matrix multiplication.
+\end{lemma}
+
+\paragraph{The exponent.}
+We apply \cref{lem:gain} starting with $\PP_{\ell,\ell}$.
+Evaluating at $2\ell-1$ points, multiplying the values and
+interpolating uses $R=2\ell-1$ products. To go from length $m+1$
+to length $m$ we shorten the right input, swap the inputs and
+shorten the right input again. The two values of $c=a+2b-1$
+in \cref{sec:packing} are $3m$ and $3m-1$. Each step replaces $c$ products by $c+2$, so the combined gain is at least
+\[
+          \left(1+\frac{2}{3m}\right)^2
+             \ge \left(\frac{m+1}{m}\right)^{4/3},
+\]
+by concavity of $u^{2/3}$. Multiplying down to length one gives
+$G\ge\ell^{4/3}$. Hence $\omega\le 3\log_{\ell^{4/3}}(2\ell-1)$,
+which tends to $9/4$. We turn these bounds into a single algorithm
+in \cref{sec:matrix}.
+
+\paragraph{Why three?}
+Attach a variable to each output and write $A(x)y$ as
+$z\tr A(x)y$. A linear decoder acts by its transpose on $z$.
+Thus we make linear substitutions in three groups of variables
+and can exchange their roles in any identity. For matrix
+multiplication we get
+\[
+                 \M_h=\sum_{i,j,k=1}^h X_{ij}Y_{jk}Z_{ki}.
+\]
+Indeed the coefficient of $Z_{ki}$ is $(XY)_{ik}$.
+Each index occurs in two groups. The index $k$ lists the columns
+of $Y$ and of the product, leaving $X$ shared. If we can lengthen
+a list by a factor of $G$, we would like to do so once for each
+of the three pairs. We would gain a factor of $G$ in the matrix
+side at a cost of $R^3$ products.
+
+To put the three indices together, multiply trilinear forms by
+pairing indices in each group and multiplying coefficients.
+For example, a pair of terms $x_i y_j z_k$ and $u_a v_b w_c$
+gives $X_{ia}Y_{jb}Z_{kc}$. The new variables are arbitrary
+arrays. This is the tensor product, written by juxtaposition.
+Linear substitutions act along the corresponding axes, so
+identities multiply. In particular $\M_a\M_b=\M_{ab}$.
+
+Making a list of length $h$ means taking the tensor product with
+$x\sum_{i=1}^h y_i z_i$, since only the second input and the
+output get the new index. One list on each pair gives exactly
+\[
+ \left(x\sum_i y_i z_i\right)\otimes
+ \left(y\sum_j z_j x_j\right)\otimes
+ \left(z\sum_k x_k y_k\right)
+       =\sum_{i,j,k}X_{jk}Y_{ki}Z_{ij}=\M_h .
+\]
+
+\paragraph{Setting $t=0$.}
+Return to \eqref{eq:shift}. For $k$ factors, averaging over
+both signs in each factor would take $2^k$ evaluations.
+Instead, \emph{use the same $t$ in every factor}. The answers
+have degree at most $k$, so $k+1$ evaluations suffice. The
+cost per factor is now $(k+1)^{1/k}$, which tends to one.
+
+Write $A\red B$ if for every $k$ we can compute $B^k$ exactly
+by linear substitutions in $k^{O(1)}$ independent copies of
+$A^k$. These reductions compose and multiply, since polynomial
+factors multiply. If $A$ gives $B(t)$ of degree $e$ for every
+$t\ne0$, then $A\red B(0)$, using $ek+1$ evaluations. Only the
+answers need to be polynomial. The substitutions may divide by $t$.
+
+\section{Separating the first inputs}\label{sec:separate}
+
+We prove \cref{lem:gain}. Interpolation lets us recover all $d$
+answers of a step. But how do we use the next step? It expects
+a list of applications of $B$, and some of the answers use $B\tr$.
+
+Consider two axes. If the first uses $B$ and the second uses
+$B\tr$, we can exchange the axes in all three groups to get
+$B\tr\otimes B$. In general, as long as the number of transposes
+is the same, we can put all the factors in the same order.
+
+Keeping just the untransposed answers would lose one of our two
+extra products at every shortening. Instead, group words by the
+number of transposes, so that we lose only a polynomial factor
+over many shortenings in parallel.
+
+Take the $r$th power of the step, with $r$ fixed while we perform
+the interpolations in \cref{sec:lists}. The list indices pair just as the other indices do. A list
+of length $c^r$ for $A^r$ gives $d^r$ operations, one for each
+word of length $r$ on the $d$ output labels. Keep a largest class of words with the same
+number of transposes. There are at most $r+1$ classes, so we keep
+$p\ge d^r/(r+1)$ operations $U_0,\ldots,U_{p-1}$.
+
+There is one problem with putting the factors in order.
+In the two-axis example, if we exchange the axes for just one
+of the words, that word needs $X_{ji}$ where the other needs
+$X_{ij}$. The list has only \emph{one} first input $X$.
+
+Suppose we run the list once for each desired first input $X_i$,
+keeping only answer $i$ each time. We would use $p$ runs for $p$
+answers. To preserve the gain we need on the order of $p^2$
+answers from that many runs. We can ask for $p$ different right
+inputs in every row $i$ and get all $p^2$ answers in just $2p-1$
+runs, using the interpolation of Pass~\cite[Lemma~3.4]{Pass}.
+
+\paragraph{Two first inputs.}
+Suppose a call gives both $U_0(X,Y_0)$ and $U_1(X,Y_1)$.
+We want to use $X_0$ twice in the first operation and $X_1$
+twice in the second. Can we get all four answers in three calls?
+Put $\Delta=X_1-X_0$ and use the line $X(u)=X_0+u\Delta$.
+It takes the desired values at $u=0,1$.
+
+Fix $t\ne0$. For the first operation interpolate a line through
+$Y_{00},Y_{01}$ at $0,t$. For the second interpolate a line
+through $Y_{10},Y_{11}$ at $1,1+t$. Both answers are quadratic
+in $u$, so we can recover both from the \emph{same three calls}.
+Read each answer at the two points used for its right inputs.
+We get
+\[
+\begin{array}{c@{\qquad}cc}
+ & u=i & u=i+t \\[2pt]
+ i=0 & U_0(X_0,Y_{00}) & U_0(X_0+t\Delta,Y_{01})\\
+ i=1 & U_1(X_1,Y_{10}) & U_1(X_1+t\Delta,Y_{11}).
+\end{array}
+\]
+Now setting $t=0$ gives all four answers. The two points in
+each row come together, but the right inputs can still be
+chosen independently.
+
+\paragraph{The general case.}
+We want $U_i(X_i,Y_{ij})$ for all $0\le i,j<p$.
+Interpolate $X(i)=X_i$ and $Y_i(j)=Y_{ij}$ by polynomials of
+degree below $p$, entry by entry. We want to read the $j$th answer of row $i$ at $u=i+jt$.
+There the right input should be $Y_i(j)$, so we evaluate $Y_i$
+at $(u-i)/t$. For fixed $t\ne0$, one run of the
+list at $u$ gives all the values
+\[
+                  H_i(u)=U_i\left(X(u),Y_i\left(\frac{u-i}{t}\right)\right).
+\]
+Each has degree at most $2p-2$ in $u$, so $2p-1$ runs recover
+all the polynomials. Read row $i$ at the points $i+jt$. The
+division by $t$ cancels, leaving a polynomial in $t$,
+\[
+           H_i(i+jt)=U_i(X(i+jt),Y_{ij})
+                   \quad\xrightarrow{\ t=0\ }\quad U_i(X_i,Y_{ij}).
+\]
+Since the degree in $t$ is below $p$, this is a reduction in the
+sense of \cref{sec:lists}. We use two separate interpolations.
+We recover the exact operations $U_i$ before making the new
+substitutions, so the division by $t$ never acts on the errors
+in \eqref{eq:shift}.
+
+Now we can reorder axes separately for each $i$. Denote the
+common product of $r$ factors $B$ or $B\tr$ by $W$.
+The $p$ right inputs in row $i$ share $X_i$, and different rows
+have independent first inputs. Thus, with lists independent on each side,
+\begin{equation}\label{eq:lists}
+ (2p-1)\text{ lists of length }c^r\text{ for }A^r
+ \quad\red\quad p\text{ lists of length }p\text{ for }W .
+\end{equation}
+We lose a factor of at most two in the number of lists.
+The gain in the length of each list is $p/c^r$, whose $r$th
+root tends to $d/c$.
+
+\section{From lists to matrix products}\label{sec:matrix}
+
+\noindent
+The three cyclic orders in \cref{sec:lists} give us a matrix
+product. But a transpose exchanges two roles, taking a cyclic
+order to one of the other three. So use \emph{all six orders},
+as in Do\u{g}an et al.~\cite{DLSW}. Write $\bar A$ for
+the product of $A$ in these six orders. Now an exchange just
+reorders factors, so $\bar W=\bar B^r$ whatever the number of
+transposes. Each pair gets two list indices, so a list of length
+$h$ contributes $\M_{h^2}$.
+
+\paragraph{Chaining steps.}
+In \eqref{eq:lists} round $2p-1$ up to $2p$ and take all six orders.
+Taking a product of $u$ independent copies of one operation
+with $v$ of another pairs the copy indices, giving $uv$ copies.
+We obtain
+\[
+       (2p)^6\text{ copies of }\M_{c^{2r}}\,\bar A^r
+                \red p^6\text{ copies of }\M_{p^2}\,\bar B^r.
+\]
+Let a batch consist of $P$ independent copies, with $P$ divisible
+by every step's $p^6$. Take $P/p^6$ independent copies of the
+reduction. It now takes $64$ batches to produce one. For example, if there are two steps, initially supply the
+factor $\M_{c_1^{2r}}\M_{c_2^{2r}}$. The first step replaces
+$\M_{c_1^{2r}}$ by $\M_{p_1^2}$ and leaves $\M_{c_2^{2r}}$
+alone. The second replaces $\M_{c_2^{2r}}$ by $\M_{p_2^2}$.
+
+Use the same $r$ in all $L$ steps. Each $\bar B^r$
+is the next $\bar A^r$ even after an input swap. The last
+factor is scalar multiplication. The first costs $R^{6r}$
+products, since in each term we multiply the two input forms
+and use the third to decode. We conclude that
+\[
+ Q=64^L R^{6r}\ \text{batches of side }a
+       \quad\red\quad 1\ \text{batch of side }b .
+\]
+Here the products defining $a,b$ range over the steps, and the
+bounds follow from $d^r/(r+1)\le p\le d^r$.
+\[
+        a=\prod c^{2r},\qquad b=\prod p^2,\qquad
+        \frac{G}{(r+1)^{L/r}}\le (b/a)^{1/(2r)}\le G .
+\]
+
+\Needspace{28\baselineskip}
+\paragraph{Recursing on blocks.}
+Take $r$ large enough that $b>a$. By definition of $\red$,
+$N=k^{O(1)}Q^k$ batches of side $a^k$ give one of side $b^k$
+exactly. In our construction, each step in each order uses
+$rk+1$ evaluations for \eqref{eq:shift} and $(p-1)k+1$ to
+separate the inputs.
+A batch now contains $P^k$ independent products. Treating each
+product separately at the next level would introduce a factor of
+$P^k$ per level. Instead each of the $N$ batches already has
+exactly the number of products needed for another application
+of the same reduction.
+
+Put $f=\lfloor(b/a)^k\rfloor$ and keep side $a^k f$. Replacing
+scalars by blocks, preserving the order of multiplication,
+reduces a batch of side $a^k f x$ to $N$ batches of side $a^k x$.
+After $k$ levels, a batch of side $B=a^k f^k$ costs $N^k$ batches
+of side $a^k$. Keep one answer and multiply directly at the leaves.
+This gives a bilinear identity using at most $F=N^k P^k a^{3k}$
+products. With $r$ fixed, $\log F=k^2\log Q+O(k\log k)$ and
+$\log B=k^2\log(b/a)+O(k)$. Thus
+\[
+    \log_B F\ \xrightarrow{k\to\infty}\ \frac{\log Q}{\log(b/a)}
+               \ \xrightarrow{r\to\infty}\ \frac{3\log R}{\log G}.
+\]
+Block recursion gives $\omega\le\log_B F$, proving \cref{lem:gain}.
+
+\paragraph{One algorithm.}
+For $s=1,2,\ldots$, enumerate $\ell,r,k$ by increasing sum
+until $f\ge2$ and $F\le B^{9/4+1/s}$. Write out all rational
+coefficients. Run this generator for $\lfloor\log_2 n\rfloor$
+steps and use the last completed identity ($B,F\le\log_2 n$),
+or multiply directly if none. As $n$ grows, $s$ tends to infinity.
+Pad to the least power $B^j\ge n$ and recurse. The linear maps
+cost $O(Fx^2)$ at side $x$. Since $F\ge B^2$ by output dimension,
+the total is $O(jB^2 F^j)=O(n^{9/4+o(1)})$, proving \cref{thm:main}.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro produced the simplified proof
+of the $9/4$ bound~\cite{OAI} and wrote this paper.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

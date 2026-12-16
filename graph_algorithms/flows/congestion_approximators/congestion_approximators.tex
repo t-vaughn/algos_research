@@ -1,0 +1,1472 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[letterpaper,margin=1in]{geometry}
+
+\usepackage{xcolor}
+\usepackage{tikz}
+\definecolor{figink}{RGB}{30,65,92}
+\usepackage{needspace}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{lmodern}
+\usepackage{enumitem}
+\usepackage{mathtools}
+\usepackage{float}
+\usepackage{flafter}
+\usepackage{aliascnt}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue!62!black,
+    citecolor=green!48!black,
+    urlcolor=blue!70!black
+]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\newaliascnt{corollary}{theorem}
+\newtheorem{corollary}[corollary]{Corollary}
+\aliascntresetthe{corollary}
+\newaliascnt{observation}{theorem}
+\newtheorem{observation}[observation]{Observation}
+\aliascntresetthe{observation}
+\newaliascnt{proposition}{theorem}
+\newtheorem{proposition}[proposition]{Proposition}
+\aliascntresetthe{proposition}
+
+\crefname{theorem}{Theorem}{Theorems}
+\Crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\Crefname{lemma}{Lemma}{Lemmas}
+\crefname{corollary}{Corollary}{Corollaries}
+\Crefname{corollary}{Corollary}{Corollaries}
+\crefname{observation}{Observation}{Observations}
+\Crefname{observation}{Observation}{Observations}
+\crefname{proposition}{Proposition}{Propositions}
+\Crefname{proposition}{Proposition}{Propositions}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\Crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{figure}{Figure}{Figures}
+\Crefname{figure}{Figure}{Figures}
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+\crefname{appendix}{Appendix}{Appendices}
+\Crefname{appendix}{Appendix}{Appendices}
+
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    labelsep=period,
+    skip=5pt
+}
+
+\setlength{\emergencystretch}{2em}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{.88}
+\renewcommand{\bottomfraction}{.80}
+\renewcommand{\textfraction}{.10}
+\renewcommand{\floatpagefraction}{.70}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\newcommand{\one}{\mathbf 1}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\proofstep}[1]{\par\smallskip\noindent\textit{#1}\enspace}
+\newcommand{\opt}{\operatorname{opt}}
+\raggedbottom
+
+\title{Congestion Approximators}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Congestion Approximators},pdfauthor={Trevor Vaughn}}
+
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{0pt plus 2pt}
+\setlength{\belowdisplayshortskip}{4pt plus 2pt minus 1pt}
+Let $G$ be a simple undirected graph on $n$ vertices with $m$
+edges of positive capacity. Write $\delta_G(X)$ for the capacity
+leaving $X$ and $c_G(X,Y)$ for the capacity between disjoint
+sets. Orient the edges arbitrarily, with incidence matrix $B_G$
+positive at the tail, and put $C_G=\diag(c)$. A demand $b$ is
+balanced if its entries sum to zero. If it balances on each
+component, max-flow/min-cut gives
+\[
+  \opt_G(b)=\min_{B_G f=b}\max_e |f_e|/c_e
+       =\max_{X:\delta_G(X)>0}\frac{|b(X)|}{\delta_G(X)} .
+\]
+Here $B_G f$ denotes net outflow, $b(X)=\sum_{v\in X}b(v)$,
+and an empty maximum is zero. For a demand imbalanced on a
+component put $\opt_G(b)=+\infty$. A \emph{congestion approximator}
+of quality $Q$ is a matrix $R=R_G$ with
+\[
+        \|Rb\|_\infty\le\opt_G(b)\le Q\|Rb\|_\infty
+\]
+for every componentwise balanced $b$. Our rows act by $b(X)/u$
+for $u>0$ with $u\ge\delta_G(X)$, so the first inequality is
+automatic. The sets $X$ are laminar, meaning that any two are
+nested or disjoint.
+
+Assume the ratio of the largest to least capacity is
+$(m+2)^{O(1)}$. All time bounds hold on every execution.
+High probability means failure at most $(m+2)^{-a}$ for any
+fixed $a>0$. We count scalar arithmetic, rounding, exponentials,
+logarithms and random draws at unit cost. Logs are natural
+unless specified, with $0\log 0=0$. In size bounds take
+logarithmic factors to be at least two.
+\begin{theorem}[Congestion approximators]\label{ca:thm:tradeoff}
+For an undirected graph of polynomial capacity spread and a contraction
+factor $\chi\ge2$, the algorithm takes time $T_{\rm CA}$ and, with high
+probability, returns a laminar congestion approximator with $O(n)$ rows and
+quality $Q$, where
+\begin{equation}\label{ca:eq:tradeoff}
+ \begin{aligned}
+ T_{\rm CA}&=O\!\left(n+\bigl(m\log^2 n+\min\{n,m/\chi\}\log^5 n\bigr)\log\log n\right),
+\\
+ Q&=O(\chi\log^2 n\log\log n).
+ \end{aligned}
+\end{equation}
+Put $A=R_GB_GC_G$. After $O(n+m)$
+preprocessing, multiplication by $R_G$, $A$, $|A|$, and their
+transposes takes $O(n+m)$ time per product (\Cref{ca:prop:query-bounds}).
+\end{theorem}
+
+\begin{corollary}[Approximate maximum flow]\label{ca:cor:flow}
+For an undirected graph of polynomial capacity spread and a demand $b$
+that sums to zero on each component, the algorithm returns, with high
+probability, a flow routing $b$ at congestion at most
+$(1+\varepsilon)\opt_G(b)$. For $0<\varepsilon\le1/2$ its running time is
+\begin{equation}\label{eq:intro-flow}
+ O\!\left(n+\frac{m\log^4 n\log\log n}{\sqrt\varepsilon}
+                 +\frac{m\log^3 n\log\log n}{\varepsilon}\right).
+\end{equation}
+\end{corollary}
+
+\section{The congestion-approximator hierarchy}\label{sec:ca}
+
+\subsection{From congestion to the cost of extending a cut}\label{sec:terminal-tree}
+
+We want $O(n)$ cuts whose bounds on congestion approximately imply
+those of every cut. For a laminar family we can test exactly what
+the selected cuts imply by turning them into a routing problem.
+
+A rooted tree $T$ supplies one cut test per edge. Its terminals are the vertices of $G$, with zero demand
+at every other node. If $C_e$ is the set of terminals below an edge
+$e$ of capacity $u_e$, then $b(C_e)$ is the net flow that must leave
+that subtree. Thus at unit congestion the tree supports exactly
+the balanced demands satisfying $|b(C_e)|\le u_e$ for all $e$.
+This applies also to terminals at internal nodes.
+If a zero-capacity link has $b(C_e)\ne0$, set $\opt_T(b)=+\infty$.
+Otherwise $\opt_T(b)=\|R_T b\|_\infty$ using the positive-capacity rows.
+We call the capacity $u_e$
+\emph{valid} if $u_e\ge\delta_G(C_e)$, so any flow of congestion one in the
+graph meets the corresponding tree constraint.
+
+Fix a set $X$ of graph terminals. Color the terminals by their
+side of the cut and leave the other tree nodes free. Write
+$\lambda_T(X)$ for the least capacity of tree edges whose ends get
+different colors. By max-flow/min-cut, this is also the most flow
+the tree can carry from terminals in $X$ to terminals outside
+$X$. In the graph the analogous maximum is $\delta_G(X)$, attained
+by saturating every edge out of $X$. In terms of terminal demands,
+\[
+ \lambda_T(X)=\max_{\opt_T(b)\le1} b(X),\qquad
+ \delta_G(X)=\max_{\opt_G(b)\le1} b(X).
+\]
+Both maxima range over demands of total sum zero, taking infinite
+optimum for imbalance on a component of the network in question.
+By validity, every demand in the graph maximum is also feasible
+in the tree maximum. Thus $\delta_G(X)\le\lambda_T(X)$. The converse bound on congestion
+is equivalent to the following upper bound on extension cost.
+
+\begin{equation}\label{ca:sc:eq:cut-characterization}
+ \opt_G(b)\le q\,\opt_T(b)\text{ for all balanced }b
+ \quad\Longleftrightarrow\quad
+ \lambda_T(X)\le q\delta_G(X)\text{ for every }X.
+\end{equation}
+For the forward implication take a demand attaining $\lambda_T(X)$.
+It routes in the graph at congestion $q$, so its imbalance on $X$
+is at most $q\delta_G(X)$. Conversely, suppose
+we can extend each terminal cut $X$ at cost at most $q\delta_G(X)$.
+Any demand $b$ routable at unit congestion in the tree then satisfies
+$|b(X)|\le\lambda_T(X)\le q\delta_G(X)$ on every graph cut,
+since all the net flow from $X$ must cross its extension. On a whole
+graph component this forces $b(X)=0$. The graph cut conditions now
+give a routing at congestion $q$.
+
+For the star with spokes of capacity $\deg_G^c(v)$, the two choices for
+the center give extension costs $\deg_G^c(X)$ and $\deg_G^c(\bar X)$,
+where degrees are summed over the indicated set. Thus a graph of
+conductance $\phi$ admits a star of quality $1/\phi$. To handle a cheap
+cut with large volume on both sides, we put terminals in separate
+subtrees. We must then account for the edge to each subtree as well
+as the edges inside it.
+
+In the hierarchy every terminal is a leaf. We also write $C$ for the
+set of terminals below a node $C$. Give the edge from a parent $P$
+to its child $C$ capacity $\delta_G(C)$. A graph edge $uv$ then
+contributes its capacity to every tree edge on the path from $u$ to
+$v$. Its contribution to the extension cost is its capacity times the
+number of color changes along this path. Even if $u$ and $v$ are both
+red, we pay for $uv$ at least twice if their path visits a blue node.
+
+For a set $C$ of terminals, write
+$b_C(v)=c_G(\{v\},V(G)\setminus C)$ for the boundary weight at
+$v\in C$, summing over sets as usual. The edge to a child $C$
+costs $b_C(C)$ if its color differs from its parent's. In this case each terminal in $C$
+disagrees with exactly one of the two nodes. Thus we can charge
+each share $b_C(v)$ to the node whose color differs from $v$.
+This observation will let us pay for the tree as we build it.
+
+\Needspace{7\baselineskip}
+\begin{theorem}[Base construction]\label{ca:thm:base}
+Let $G$ be an undirected graph with $n$ vertices, $m$ positive-capacity
+edges and polynomial capacity spread. Fix $a>0$ and set $N=16(m+2)$.
+The construction takes
+\[
+ O\!\left(n+m\log^5 N\log\log N\right)
+\]
+work on every execution. With probability at least $1-N^{-a}$ it
+returns a terminal tree with $O(n)$ vertices, height
+$O(\log N)$, and cut denominators equal to the capacities of their
+descendant cuts in $G$. For every terminal set $X$ it satisfies
+\[
+ \delta_G(X)\le\lambda_T(X)\le q\,\delta_G(X),\qquad
+ q=O\!\left(\log^2 N\log\log N\right).
+\]
+In particular the tree has congestion quality $q$.
+For $A=R_TB_GC_G$, multiplication by $A,A^\top,|A|,|A|^\top$ takes
+$O(n+m)$ work per product after $O(n+m)$ preprocessing. Every recursive
+call uses the original $N$. For a simple input, $\log N=O(\log n)$.
+Constants may depend on the
+chosen failure exponent and polynomial capacity-spread bound.
+\end{theorem}
+
+For the construction and quality proof in this section assume that
+the local flow and cut queries succeed and every completed game
+meets the cut player guarantee in \cite[Section~1]{expander_decompositions}. \Cref{sec:ca-computation} implements the queries
+and bounds the work and probability of failure. A recursive input with $p$ edges may use any common
+$N\ge16(p+2)$ in which its capacity spread is polynomial.
+Write $s_J=|V(J)|+|E(J)|$.
+
+\subsection{Choosing groups inside a pending piece}\label{sec:ca-grouping}
+
+A piece $S$ pending under a tree node $P$ consists of terminals still to be
+placed among its children, as in Henzinger, M\"unk, and R\"acke~\cite{HMR26}.
+Suppose we attach $S$ as a child of $P$ and partition $S$ into
+groups to be its own children. If $v$ belongs to group $D$, the
+edges leaving $D$ at $v$ have weight $b_D(v)=b_S(v)+a(v)$, where
+$a(v)$ is the capacity from $v$ to other groups in $S$. The grouping determines
+where these new endpoints lie. On a whole component $b_S=0$, and
+choosing the $a$-majority color for $S$ makes the total weight
+of disagreeing endpoints exactly the $a$-weight of the lighter color. To pay for this choice on every
+terminal cut, we seek groups satisfying
+
+\begin{equation}\label{eq:internal}
+ \min\{a(X),a(S\setminus X)\}\le q_{\rm in}\delta_{G[S]}(X)
+ \qquad(X\subseteq S),\qquad q_{\rm in}=O(\log N).
+\end{equation}
+For a proper piece $S$ we will also have to pay for inherited
+weight $b_S$. Even for a whole component, putting all vertices in
+one group achieves $a=0$ but makes no progress. We also need
+the groups to shrink.
+
+We measure progress by the work left to do. Fix
+$\mu(v)=1+\deg_G^0(v)$ throughout this hierarchy, where $\deg_G^0$
+counts incident edges. Then $M=\mu(S)$ pays for a scan of $G[S]$
+even far down the hierarchy.
+
+\begin{lemma}[Internal grouping]\label{lem:internal}
+We can divide any nonsingleton $S$ into two groups satisfying
+\eqref{eq:internal}. Each group is a singleton or weighs at most
+$(1-\tau/4)M$, where $\tau=2^{-23}$. This takes at most one matching game with
+$O(\log N)$ requests and one fair cut.
+\end{lemma}
+
+If a vertex weighs more than $M/2$, make it a group by itself.
+On the side of any test cut avoiding that vertex every intergroup
+endpoint belongs to a crossing edge. Otherwise take a prefix of
+vertices just reaching weight $M/4$ as one side of a balanced cut
+$H,\bar H$. Its weight is at most $3M/4$.
+
+Balance alone gives no control of \eqref{eq:internal}. The
+edges from $H$ to $\bar H$ could have large total capacity on
+each side of a cheap test cut $X$. We will keep a balanced cut $H,\bar H$
+throughout a matching game. The game mixes walks started with
+weights $\mu$, which may have little to do with the endpoints
+of the saved cut. We use a fair cut to bring those endpoints
+into the argument. It finds a large core $A$ in an auxiliary
+network. There the boundary of a light set inside the core pays
+both for its share of the saved cut and for its edges leaving
+the core.
+
+This suggests how to choose the groups. Take the larger of
+$A\cap H,A\cap\bar H$ as one group $D$ and put everything else
+in the other. Every intergroup edge then has an end in the core.
+From there it either crosses the saved cut or leaves the core,
+exactly the two types of edges we can pay for.
+
+\Needspace{10\baselineskip}
+\subsubsection{The matching game}\label{sec:ca-local}
+
+On $J=G[S]$ run the cut player of
+\cite[Section~1]{expander_decompositions} with weights $\mu$ and
+$r=\Theta_b(\log N)$ rounds, taking $n_{\rm p}=N$ and failure
+allowance $N^{-b}$. The player looks for an origin label still
+well predicted by a walk's current position. Its predictions
+are the scores $x$. It chooses their sign so at most half the
+weight is positive and splits at the median of $\max\{-x,2x\}$.
+In score order on a circle this puts the middle interval on
+one side and the two tails on the other. We request a matching
+of the two halves $L,R$ to spoil the prediction.
+
+The player makes a fresh request each round. The saved cut changes
+only if the request fails. Scale its capacity to $M/4$. Then a
+failure finds a cut at most half as expensive, and on completion
+the total weight of the saved cut's endpoints is just $M/2$.
+
+\begin{algorithm}[H]
+\caption{Grouping the vertices of $S$}\label{alg:group}
+\begin{enumerate}[leftmargin=2.2em,itemsep=2pt,topsep=3pt]
+\item Save the initial balanced cut. If the saved cut ever has
+zero capacity, return its two sides.
+\item For each bisection requested by the player, scale the
+ordinary capacities so the saved cut has capacity $M/4$.
+On failure save the cheaper cut and retry the same request
+without redrawing the scores. On success append the pairing.
+\item After $r$ successful requests, mark the endpoints of the
+saved cut in proportion to their incident cut capacity. Extract
+the core $A$ by a fair cut. Return $D,S\setminus D$ as above.
+\end{enumerate}
+\end{algorithm}
+
+Write $c$ for the current capacities of $J$. Use ordinary
+capacities $4c$ and give the source and sink spokes the weights
+$a_L,a_R$ of the two semicircles. Split in half-units if necessary
+to make both totals exactly $M/2$. A failed request gives
+a terminal cut of capacity below $(1-\tau/2)M/2$. If $X$ is its
+ordinary source side, subtracting the spokes gives
+\begin{equation}\label{eq:spoke-shortfall}
+ 4\delta_J(X)+\tau M/4<a_L(X)-a_R(X)
+                        \le\min\{\mu(X),\mu(\bar X)\}.
+\end{equation}
+Thus both sides weigh at least $\tau M/4$, and the new cut costs
+at most $M/8$. Each retry at least doubles the ordinary capacities.
+Polynomial spread permits only $O(\log N)$ retries in total.
+
+A successful request pairs at least $(1-\tau)M/2$ weight across
+the diameter, respecting the spokes. Let $P$ be the graph of
+all paired edges from all rounds, with their paired weights.
+We ask only that in the final units
+\begin{equation}\label{eq:aggregate}
+                  \delta_P(X)\le5r\,\delta_J(X)
+                     \qquad(X\subseteq S).
+\end{equation}
+Routing each pairing at congestion four would suffice.
+We will let a tree carry the errors of approximate routings.
+Bounding the \emph{total} load on each tree edge lets us pay
+for accuracy once per game (\Cref{sec:matching-router}).
+
+On each pair, half the weight at each end moves to the other
+end and the rest stays. On unpaired weight the walk stays and,
+with probability $1/(2r)$, loses its label. We call the first
+such loss a stop. Symmetry preserves $\mu$. Thus if $g_j$ is the unpaired
+weight in round $j$, the weight stopping at each vertex is at most
+\[
+        E=\frac1{2r}\sum_{j=1}^r g_j,\qquad E(S)\le\tau M/2.
+\]
+Except with probability $N^{-b}$ the game either ends early
+or mixes. That is, for every $Y$ of weight at most $M/2$, a
+fraction $\gamma=2^{-15}$ of its walks stop or finish outside.
+Charge each such walk to its first exit from $Y$, or to its
+stop in $Y$ if it never left. Each exit uses a separated pair,
+so
+\begin{equation}\label{eq:exit}
+                \gamma\mu(Y)\le\delta_P(Y)+E(Y).
+\end{equation}
+
+\subsubsection{One fair cut for the core}\label{sec:extract}
+
+We use the fair-cut algorithm of~\cite[Theorem~1]{fair_cuts}.
+A $3/2$-fair cut is an $s$--$t$ cut with a feasible
+$s$--$t$ flow sending at least two thirds of the capacity of
+\emph{every} crossing edge out of the source side. This lets
+us restrict the guarantee to any subset of the sink side.
+The flow arriving there on crossing edges must leave through
+the interior or the sink. We will use the same calculation
+for extracting the core and for attaching a child.
+
+\begin{observation}[Inside a fair cut]\label{obs:fair-side}
+Add source spokes $z$ and sink spokes $s$ to an undirected graph $K$.
+Write $B,U$ for the sink and source sides of a $3/2$-fair cut.
+For $Y\subseteq B$, put $i=\delta_{K[B]}(Y)$. Then
+\begin{equation}\label{eq:side-fairness}
+ z(Y)+c_K(Y,U)\le\tfrac32(i+s(Y)).
+\end{equation}
+If $4s(Y)\le\delta_K(Y)+z(Y)$, then
+\begin{equation}\label{eq:fair-mixed}
+ s(Y)\le i,\qquad z(Y)+c_K(Y,U)\le3i .
+\end{equation}
+The same statements hold on $U$ with the spoke weights exchanged.
+\end{observation}
+\begin{proof}
+The witness brings at least $\tfrac23(z(Y)+c_K(Y,U))$ into $Y$
+across the fair cut. It must leave through the inside boundary or the
+sink spokes, proving \eqref{eq:side-fairness}. In the second case,
+$4s(Y)\le i+c_K(Y,U)+z(Y)\le\tfrac52 i+\tfrac32 s(Y)$.
+Thus $s(Y)\le i$, and \eqref{eq:side-fairness} gives the other bound.
+\end{proof}
+
+\paragraph{What must the inside boundary pay for?}
+Write $a_H$ for the endpoint weights of the saved cut in the
+final units. An edge from $D$ to the other group either contributes
+a mark to $a_H$ or leaves the core. We want the same inside boundary
+to pay for both. The edges leaving the core already enter the sink
+side of a fair cut. To make the marks enter as well, put them on
+source spokes. Include $E$ there too, to pay for the walks that
+stopped before reaching the boundary.
+
+We could use $J+P$ as the ordinary graph. The pairs supply
+\eqref{eq:exit} and $J$ supplies the edges leaving the core.
+There is room to add a scaled copy of our tree as well. This
+makes the graph easier for the tree to approximate and speeds
+up the fair cut (\Cref{sec:matching-router}). We need only
+two properties of the resulting $K\supseteq J$, both immediate
+for $J+P$ by \eqref{eq:aggregate}. Extend vertex weights by zero
+to auxiliary vertices.
+\begin{enumerate}[leftmargin=2em,itemsep=1pt,topsep=3pt]
+\item For every $Y\subseteq V(K)$ we have
+$\delta_P(Y\cap S)\le\delta_K(Y)+\tau\mu(Y)$.
+\item Every cut $X$ of $S$ extends to a cut $\widehat X$ of $K$
+with $\delta_K(\widehat X)\le C r\,\delta_J(X)$ for an absolute $C$.
+\end{enumerate}
+The first condition lets us use the game in $K$ at the cost
+of padding the source spokes by $\tau\mu$. The second lets
+us return to the test cut in $J$.
+
+Take a $3/2$-fair cut with
+\begin{equation}\label{ca:rc:eq:z}
+             z=\tau a_H+E+\tau\mu,\qquad s=(\gamma/4)\mu .
+\end{equation}
+Since $a_H(S)=M/2$, we have $z(S)\le2\tau M$.
+By \eqref{eq:exit}, $4s(Y)\le\delta_K(Y)+z(Y)$ for
+$\mu(Y)\le M/2$, as needed in \eqref{eq:fair-mixed}.
+Let $B$ be the sink side and $A=B\cap S$.
+The discarded sink spokes carry at least two thirds of their
+capacity, so $(\gamma/6)\mu(S\setminus A)\le z(S)\le2\tau M$.
+In particular $\mu(A)\ge7M/8$.
+
+\begin{proof}[Proof of \Cref{lem:internal}]
+The larger portion $D$ of the core weighs at least $7M/16$ and
+at most $(1-\tau/4)M$ by balance of the saved cut.
+For any test cut choose the side $X$ containing at most half
+the core weight and put $Y=\widehat X\cap B$. Then
+$\mu(Y)\le M/2$, so \eqref{eq:fair-mixed} gives
+\[
+ \tau a_H(A\cap X)+c_J(A\cap X,S\setminus A)
+       \le z(Y)+c_K(Y,V(K)\setminus B)
+       \le3\delta_K(\widehat X).
+\]
+Each intergroup edge wholly in $X$ has an end in $D\cap X$,
+so it appears in one of the two terms on the left. Such an
+edge contributes two endpoints to $a(X)$. An edge leaving $X$
+contributes at most one. Hence
+\[
+ a(X)\le\delta_J(X)+(6/\tau)\delta_K(\widehat X)
+       \le (1+6Cr/\tau)\delta_J(X).
+\]
+This proves \eqref{eq:internal} with $q_{\rm in}=1+6Cr/\tau$.
+The inequality is unchanged on returning to the original units.
+\end{proof}
+
+\subsection{Which terminals get a new parent?}\label{sec:ca-exterior}
+
+The algorithm builds one tree for all test cuts. To analyze
+its cost, fix any one test cut and color the root arbitrarily.
+For a piece $S$ pending under $P$, let $S^P$ be the terminals
+whose color differs from $P$'s. Reserve $b_S(S^P)$ for
+$P$'s share of the edges to its future children. Initially
+each component is pending under the root and this amount is zero.
+When $S$ splits under $P$, the reserve for each old boundary
+endpoint stays with it. We pay only for newly exposed endpoints
+disagreeing with $P$. Attaching a singleton as a leaf uses
+exactly its reserve.
+
+Suppose we give $S$ its own node, colored by the $a$-majority
+of the two terminal colors. By \eqref{eq:internal} we can afford
+the new endpoints exposed by splitting $S$ into its two groups.
+But what about the old boundary? Even when \emph{all} of it
+agrees with $P$, and so has no reserve, it may now disagree
+with $S$. We would like to leave such vertices under $P$.
+
+\paragraph{A fair cut for attachment.}
+The two choices cost us different things. Moving a vertex to
+a new parent makes us reconsider its old boundary $b_S(v)$.
+Keeping it under $P$ may expose $a(v)$ new endpoints there.
+Put these two costs on opposite sides of a $3/2$-fair cut,
+discounting the first by a factor $\beta\le1$ to be chosen.
+Use the original capacity units, with
+\begin{equation}\label{eq:boundary-network}
+        \text{source spokes } \beta b_S,\qquad
+        \text{sink spokes } a .
+\end{equation}
+Write $U,B$ for the ordinary source and sink sides. As before
+the ordinary graph $K$ may have auxiliary vertices. When taking
+groups, weights or boundaries in $G$, restrict the sides to $S$.
+
+\Needspace{6\baselineskip}
+\begin{enumerate}[leftmargin=2em,itemsep=2pt,topsep=3pt]
+\item Leave $U$ under $P$, split by the two groups.
+\item If $\mu(B)<\mu(S)/2$, leave $B$ under $P$ as a single
+piece. Otherwise attach $B$ as a child of $P$ with edge
+capacity $\delta_G(B)$ and split it by the two groups under $B$.
+\end{enumerate}
+A small $B$ already gives enough progress without changing its
+parent (\Cref{fig:attachment}). Omit empty sets and attach
+singletons directly as leaves.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1pt,y=1pt,font=\small,inner sep=2pt,
+  vertex/.style={circle,draw=figink,fill=figink!8,minimum size=17pt,
+                 line width=.7pt,inner sep=0pt},
+  pending/.style={draw=figink!85,line width=1.05pt,line cap=round,
+                  shorten <=2pt,dash pattern=on 0pt off 2.65pt}]
+  \node at (0,82) {$\mu(B)<M/2$};
+  \node[vertex] (p) at (0,58) {$P$};
+  \node (b) at (-47,0) {$B$};
+  \node (u1) at (0,0) {$U_1$};
+  \node (u2) at (47,0) {$U_2$};
+  \draw[pending] (p) -- (b);
+  \draw[pending] (p) -- (u1);
+  \draw[pending] (p) -- (u2);
+  \draw[figink!28] (88,-3) -- (88,86);
+  \begin{scope}[xshift=176pt]
+    \node at (0,82) {$\mu(B)\ge M/2$};
+    \node[vertex] (q) at (0,58) {$P$};
+    \node[vertex] (r) at (-36,29) {$B$};
+    \node (b1) at (-59,0) {$B_1$};
+    \node (b2) at (-13,0) {$B_2$};
+    \node (v1) at (22,0) {$U_1$};
+    \node (v2) at (62,0) {$U_2$};
+    \draw[figink,line width=.9pt] (q) -- (r);
+    \node[anchor=east] at (-26,52) {$\delta_G(B)$};
+    \draw[pending] (r) -- (b1);
+    \draw[pending] (r) -- (b2);
+    \draw[pending] (q) -- (v1);
+    \draw[pending] (q) -- (v2);
+  \end{scope}
+\end{tikzpicture}
+\caption{Dotted lines join pending pieces to their current parent.
+Subscripts denote intersections with the two groups. All pieces
+shown are nonsingletons. Only the right-hand case creates a
+tree edge. Then at most half of $M=\mu(S)$ stays directly under $P$.}
+\label{fig:attachment}
+\end{figure}
+
+By \Cref{lem:internal} every continuing piece weighs at most
+$(1-\tau/4)\mu(S)$. The initial weight off isolates is at most
+$4m\le N$, so each branch has at most
+$d=1+\lceil\log_{1/(1-\tau/4)}N\rceil$ calls. Each call produces
+at least two pieces counting singletons, so there are $O(n)$
+calls and nodes.
+
+\paragraph{Where the fair cut can charge an edge.}
+Let $x(W)$ be the capacity of the test cut inside $G[W]$, and
+$k(W)$ the cost of an extension inside $K[W]$. We have two
+ways to implement \eqref{eq:boundary-network}.
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+\item A fast cut uses a graph $K$ containing $2J$, for
+$J=G[S]$, with $k(V(K))=O(r)x(S)$ for some extension.
+\item A slower cut uses $K=4q_{\rm in}J$. This gives the same
+bound, but also $k(B)=4q_{\rm in}x(B)$.
+\end{itemize}
+In a fast cut the added tree can cross the test cut inside
+$B$ even when $x(B)=0$. Thus a graph edge left in $U$ may
+pay for this attachment and then for another under the same
+parent. With the slower cut only edges whose ends move to $B$
+need pay. They cannot pay again under $P$.
+
+\proofstep{Splitting under $P$.}
+First consider $B$ and the two portions of $U$ as pieces under
+$P$. Let $Y$ be the vertices of $U$ disagreeing with $P$,
+including any auxiliary vertices of that color. The boundary
+of $Y$ inside $K[U]$ is exactly the test cut there.
+At $Y$ we expose at most $a(Y)+c_J(Y,B)$ in new boundary.
+A new reserve at the $B$ end of an edge to $U$ either has its
+other end in $Y$ or crosses the test cut. Thus the new reserves
+cost at most
+\begin{equation}\label{eq:stay}
+  x(S)+a(Y)+2c_J(Y,B)
+     \le x(S)+\tfrac32\bigl(k(U)+\beta b_S(Y)\bigr)
+\end{equation}
+by $K\supseteq 2J$ and the source side of \eqref{eq:side-fairness}.
+We pay $O(r)x(S)$ plus a small fraction of the old reserves.
+
+\proofstep{Attaching a large $B$.}
+For a nonsingleton $B$ use the $a$-majority color of \emph{all}
+of $S$, so the total $a$-weight of the other color is small
+by \eqref{eq:internal}. Let $L$ be the vertices of $B$ with the opposite color.
+The edge $PB$ costs at most $b_B(B^P)+b_B(L)$ since, if it changes
+color, every terminal of $B$ disagrees with exactly one end.
+The first term is already reserved. The new pieces under $B$
+need at most $b_B(L)+a(L)$ in reserves. So it remains to pay
+$2b_B(L)+a(L)$.
+
+The choice of color gives $a(L)\le q_{\rm in}x(S)$.
+By the sink side of \eqref{eq:side-fairness},
+\begin{equation}\label{eq:go}
+       \beta b_B(L)\le\beta b_S(L)+c_K(L,U)
+                         \le\tfrac32(k(B)+a(L)).
+\end{equation}
+Thus the cost is $O(r/\beta)x(S)$. For a slower cut, since
+$a(L)\le a(S)/2$, applying \eqref{eq:internal} to $L\cap S$
+gives $4a(L)\le\delta_K(L)$. Now \eqref{eq:fair-mixed}
+bounds both $a(L)$ and $\beta b_B(L)$ by $3k(B)$.
+The cost is then just $O(r/\beta)x(B)$.
+
+\subsection{Choosing the discounts}\label{sec:hierarchy-allowance}
+
+A small $\beta$ keeps the repeated charges to an old reserve in
+\eqref{eq:stay} affordable, but makes attachment expensive in
+\eqref{eq:go}. Suppose first that we always use the slower cut.
+If a piece has spent $j$ calls under its parent, take $\beta$
+proportional to $1/j$. The discounts charged to one reserve
+then sum to a harmonic series. And whenever a test edge pays
+for attachment, its ends move to a new parent, so we can charge
+the factor $j$ to the $j$ calls just completed.
+
+With a fast cut the edge may instead stay under the old parent.
+We can still pay for attachment if we spend half its counter
+and keep the rest. Each time we do so, at most half the weight
+stays. This lets us limit the number of halvings under any one
+parent. Once little weight remains, we can afford the slower cut.
+
+\paragraph{The rule.}
+Each piece starts under a new parent with counter $j=1$.
+Work in passes under this parent. In a fast pass, use the fast
+cut and update the counter of each continuing piece.
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+\item For a small $B$, continue on all resulting pieces in
+the same pass with counter $j+1$.
+\item For a large $B$, defer the pieces left under the parent
+to the next pass with counter $(j+1)/2$.
+\end{itemize}
+After $H=\lceil2\log_2 d\rceil$ fast passes at most a $1/d^2$
+fraction of the initial weight remains (\Cref{sec:ca-work}).
+Finish with the slower cut, increasing $j$ by one on every step
+under the same parent. In all passes set
+\begin{equation}\label{eq:discount}
+           D=\log(d+1)+H\log 2,\qquad \beta=\frac1{6Dj}.
+\end{equation}
+
+\proofstep{One reserve.}
+Follow a reserved boundary endpoint while it stays under its
+parent. Incrementing $j$ increases $\log j$ by
+$\log(1+1/j)\ge1/(2j)$. There are at most $H$ halvings, each
+subtracting $\log 2$. Since $1\le j\le d+1$, telescoping gives
+$\sum 1/j\le2D$, counting a final increment when the endpoint
+leaves. Thus $\sum(3/2)\beta\le1/2$ over its lifetime.
+
+\proofstep{One test edge.}
+Follow the edge while its ends lie in a common piece. Whenever
+it pays for attachment the next counter is at most $(j+1)/2$,
+by deferral or by starting afresh. Use one also when the ends
+separate. Otherwise the counter rises by at most one. Each charge thus reduces the counter by at least $j/2$
+relative to a unit increment. Starting and ending at one gives
+\[
+                   \sum_{\text{attachments charged to the edge}}j
+                       \le 2d .
+\]
+By \eqref{eq:go} the attachment cost per unit of edge capacity
+is $O(rDd)$.
+
+Let $W$ count every reserve once, at creation, and every
+unreserved payment for a tree edge. Each reserve is spent at most
+once, so the extension costs at most $W$. The two bounds and
+\eqref{eq:stay} give
+\[
+             W\le O(rDd)\delta_G(X)+W/2 .
+\]
+This proves quality $q=O(\log^2 N\log\log N)$ by
+\eqref{ca:sc:eq:cut-characterization}. \Cref{sec:tree-queries}
+computes the descendant-cut capacities and prepares the products
+in linear work.
+
+\section{Testing and repairing demands}\label{sec:queries}
+
+Suppose we are asked to route $d$ at congestion one. We will
+either exhibit a violated cut or find a flow $|f|\le c$ whose
+residual $h=d-Bf$ looks small on the rows of $R$. The second
+answer is useful even if we do not know whether $d$ is routable.
+We can repair $h$ later, at a cost controlled by $\|Rh\|_\infty$.
+In the matching game we will control errors over many requests
+together.
+
+\subsection{Applying the rows}\label{sec:tree-queries}
+
+Consider a graph $G$ with a valid terminal tree $T$. Put
+$R=R_T$, $B=B_G$, $C=C_G$ and $A=RBC$. We need products
+by $R$, $A$, $|A|$ and their transposes, with entrywise absolute
+values. All take linear work after linear preprocessing.
+
+For coefficients $y_e$ on the positive-capacity tree edges, let
+$P(v)$ be the sum of $y_e/u_e$ along the root path to $v$, omitting
+zero links. Then $R^\top y=P$ on the terminals. In the column of
+$A$ for an oriented edge $i=uv$, the common prefix of the paths
+to $u$ and $v$ cancels. In $|A|$, each positive-capacity edge
+of the $u$--$v$ path counts once. Thus
+\[
+ (A^\top y)_i=c_i(P(u)-P(v)),\qquad
+ (|A|^\top y)_i=c_i\bigl(P(u)+P(v)-2P(\operatorname{lca}(u,v))\bigr).
+\]
+Precompute lowest common ancestors in linear time~\cite{BFC00}.
+Reversing the additions gives the forward products in the same
+work. For example, the transpose of root-path summation adds
+weights over each subtree. To compute the descendant cut capacities
+themselves, temporarily give every tree edge unit capacity and
+compute $|A|\one$. Each graph edge then adds its capacity to the
+tree edges on the path between its ends.
+
+\subsection{The demand test}\label{sec:operations}
+
+For a query on an undirected graph with $n$ vertices and $m$
+edges, omit the graph subscripts on $B,C,\delta,\opt$. Allow
+parallel edges. We need only $\|Rd\|_\infty\le\opt(d)$ and the
+six products above in linear time. Write $s$ for the total
+number of vertices, edges and rows, polynomial in $N$.
+
+Let $M$ consist of both signs of the rows of $R$, so the largest
+entry of $Mh$ is $\|Rh\|_\infty$. Include a zero row for each
+zero link of a tree. A natural way to test a demand is to
+minimize this largest error. To see how to reuse work between
+tests, imagine keeping a probability $\pi_i$ on each signed row.
+When the charge to a row exceeds a fixed allowance,
+its probability must increase. Since no probability can
+exceed one, this limits the total charge to each row.
+
+We charge row $i$ its error $\lambda(Mh)_i$ plus a common
+term $\xi^\top h$ at any vertex prices $\xi$. For example, $\xi=t\one_S$ charges
+$t$ per unit of net shortfall on a specified cut $S$. This is
+how \textit{Fair Cuts} will control the slack of its current cut.
+For the queries in this note take $\xi=0$.
+
+\begin{lemma}[Demand test]\label{lem:test}
+Given a zero-sum demand $d$, vertex prices $\xi$, a positive
+distribution $\pi$ on the $p\ge1$ rows of $M$ and an integer
+$\lambda\ge1$, in $O(s(\lambda+\log N))$ time we can find either
+a cut $X$ with $d(X)>\delta(X)$ or a flow $|f|\le c$ and a positive
+distribution $\pi'$ such that $h=d-Bf$ balances on every component and
+\begin{equation}\label{eq:row-test}
+     \xi^\top h+\lambda(Mh)_i
+        \le \tfrac18+\log\frac{\pi'_i}{\pi_i}
+                        \qquad\text{for every }i .
+\end{equation}
+\end{lemma}
+
+With $\xi=0$ and $\pi$ uniform, one flow answer gives
+$\lambda\|Rh\|_\infty\le 1/8+\log p$. Thus taking
+$\lambda=\lceil(1+\log p)/\eta\rceil$ gives tolerance $\eta$
+in $O(s(1+1/\eta)\log N)$ time. For repeated tests, pass $\pi'$
+to the next call. Summing on any fixed row telescopes the
+logarithms. With $R$ fixed, after $k$ flow answers we have
+\[
+            \lambda\Big\|R\sum_{j=1}^k h_j\Big\|_\infty
+                         \le k/8+\log p.
+\]
+We pay the $\log p$ only once. In \Cref{sec:matching-router}
+we will see how to do this even when the rows change and
+opposite errors cannot cancel.
+
+\begin{proof}[Proof of \Cref{lem:test}]
+First return any component of positive demand. Otherwise $d$
+balances on every component, as does $d-Bf$ for any $f$.
+
+At vertex prices $\psi$, sending full capacity downhill on every
+edge minimizes the priced residual. The resulting deficit is
+\[
+  D(\psi)=\min_{|f|\le c}\psi^\top(d-Bf)
+         =\psi^\top d-\sum_{uv}c_{uv}|\psi(u)-\psi(v)|.
+\]
+A positive deficit reveals a violated cut. Shift the minimum price
+to zero, which preserves $D$ since $d$ sums to zero. For
+$X_z=\{v:\psi(v)>z\}$, each vertex is present for an interval of
+length $\psi(v)$ and each edge crosses for the price difference
+of its ends. Thus
+\[
+            D(\psi)=\int_0^\infty\bigl(d(X_z)-\delta(X_z)\bigr)\,dz .
+\]
+Sorting by price and sweeping whole price classes finds the cut.
+
+\proofstep{Choosing prices.}
+The worst charge in \eqref{eq:row-test} is
+\[
+ \xi^\top h+\lambda\|Rh\|_\infty
+         =\max_i(\xi+\lambda M_{i,*}^\top)^\top h.
+\]
+Let the maximizer mix these prices with probabilities $y$.
+Writing $f=Cx$ and dividing by $\lambda$ gives the box--simplex
+game with payoff
+\[
+ \mathcal L(x,y)=(\xi/\lambda+M^\top y)^\top(d-BCx),
+      \qquad |x|\le1,\quad y\ge0,\quad\one^\top y=1 .
+\]
+The absolute column sums of its matrix $-(MBC)^\top$ are at most one.
+Indeed, for $|x|\le1$ the flow $Cx$ routes $BCx$ at unit
+congestion. Thus $\|MBCx\|_\infty\le1$, and maximizing each
+row over the box gives the claim.
+
+Run the algorithm of \emph{A Simpler Box--Simplex Solver}~\cite[Theorem~1]{box_simplex} starting at $\pi$ for
+$8\lambda$ steps. It returns averages $\bar x,\bar y$ and a
+positive distribution $\pi'$. We use $\bar y$ to find a cut
+and keep $\pi'$ for the next test on a flow answer.
+Comparing against the point mass
+$\one_i$ on row $i$ gives, for every box point $u$,
+\[
+ \lambda\bigl(\mathcal L(\bar x,\one_i)-\mathcal L(u,\bar y)\bigr)
+                \le 1/32+\log\frac{\pi'_i}{\pi_i}.
+\]
+Indeed the relative entropy of $\one_i$ against $\pi$ is
+$\log(1/\pi_i)$, and the solver gives the difference of the
+two relative entropies. Put $h=d-BC\bar x$ and minimize over
+$u$ to obtain
+\[
+       \xi^\top h+\lambda(Mh)_i
+       \le D(\xi+\lambda M^\top\bar y)
+                         +1/32+\log\frac{\pi'_i}{\pi_i}.
+\]
+If the deficit is positive, sweep. Otherwise return $C\bar x$
+and $\pi'$. The updates of~\cite[Eqs.~(7)--(8)]{box_simplex} use only
+products by the matrix, its absolute value and their transposes,
+plus linear work. Sorting for the sweep costs $O(s\log N)$,
+which gives the stated bound.
+\end{proof}
+
+\subsection{Exact repair and fair cuts}\label{sec:query-repair}
+
+The test itself only needed the lower bound on congestion.
+For repair we use the upper bound to set a feasible scale.
+A constant factor reduction in that scale at every step will
+suffice, since a spanning forest can finish the last fraction.
+
+\begin{lemma}[Exact repair]\label{lem:repair}
+If $R$ has quality $Q$, we can route any componentwise balanced
+$e$ at congestion at most $3Q\|Re\|_\infty$ in
+$O(sQ\log^2 N)$ time.
+\end{lemma}
+\begin{proof}
+For $m=0$ there is nothing to route. For the current residual
+$d$, initially $e$, put $g=Q\|Rd\|_\infty$ and stop if
+$g=0$. Test $d/g$ at tolerance $1/(2Q)$. Since it routes at
+unit congestion, the test must give a flow $f$. Add $gf$ to the
+routing, leaving $Q\|R(d-gBf)\|_\infty\le g/2$. Each correction
+costs congestion at most $g$, so the geometric series costs at
+most $2Q\|Re\|_\infty$.
+
+After $\lceil\log_2 m\rceil$ corrections the remaining demand
+has optimum at most $Q\|Re\|_\infty/m$. Finish on a maximum
+spanning forest, sending the demand of each subtree up its
+parent edge. If $X_i$ is the subtree below edge $i$, no edge
+leaving $X_i$ has capacity larger than $c_i$, since it could
+replace $i$ in the forest. Thus
+\[
+    |d(X_i)|\le \delta(X_i)\opt(d)
+               \le m c_i\opt(d)\le c_i Q\|Re\|_\infty .
+\]
+This adds at most $Q\|Re\|_\infty$ congestion. Finding the forest
+takes $O(s\log N)$ time. The tests take the stated time.
+\end{proof}
+
+Finally, on a graph of capacity spread polynomial in $N$,
+the algorithm of~\cite[Theorem~1]{fair_cuts} uses \Cref{lem:test,lem:repair}
+to find a $3/2$-fair cut and its witness in $O(sQ\log^2 N)$
+time. All three routines are deterministic given the approximator.
+In particular the fair-cut theorem takes its approximator as input.
+We can therefore use it during construction as soon as a smaller
+recursive call has supplied a tree.
+
+\section{Constructing the congestion approximator}\label{sec:ca-computation}
+
+One smaller tree will serve every query on $J=G[S]$. Fix a bound
+$q=C_b\log^2 N\log\log N$ large enough for
+\Cref{sec:hierarchy-allowance} and for $q\ge r^2$.
+Both the matching game and the fast fair cuts can spend
+$O(r)\delta_J(X)$ on any cut $X$. In the game this lets the tree
+carry a little flow over all $r$ rounds. For a fair cut we can
+spend the same allowance at once by adding the tree itself,
+scaled down, to the graph.
+
+\subsection{Contracting a forest}\label{sec:ca-preparation}
+
+Suppose we route only the total demand of each tree of a
+rooted forest $F\subseteq J$. We can finish within each tree
+by sending the remaining demand below each edge $e$ to its
+parent. If $S_e$ is the set below $e$, this last step costs
+congestion $|d(S_e)|/c_e$ for residual demand $d$. A cut test
+on $S_e$ controls $|d(S_e)|$ in units of $\delta_J(S_e)$.
+To lose at most $\kappa$ in converting between these units,
+we want
+\begin{equation}\label{eq:good-forest}
+                   \delta_J(S_e)\le\kappa c_e
+                          \qquad(e\in F).
+\end{equation}
+A maximum spanning forest achieves $\kappa=|E(J)|$, since
+every edge crossing $S_e$ has capacity at most $c_e$.
+We will use more roots to reduce $\kappa$, while keeping
+the problem of routing between roots small.
+
+\begin{lemma}\label{ca:lem:forest}
+On a graph $J$ with $v$ vertices and $p$ edges, for any $\kappa\ge2$
+we can find a rooted forest satisfying \eqref{eq:good-forest}
+in $O(v+p\log N)$ work. Its contraction leaves
+$O(\min\{v,p/\kappa\})$ nonisolated vertices.
+\end{lemma}
+\begin{proof}
+Run Kruskal's algorithm in decreasing capacity order to get a
+maximum spanning forest. We will choose roots so that each
+descendant set below an edge meets at most $\kappa$ graph edges.
+
+Root each tree temporarily and sum the unweighted graph degrees
+from the leaves up. Whenever the sum at a vertex exceeds $\kappa$,
+mark it and pass zero to its parent. Deleting the marks leaves
+pieces of degree sum at most $\kappa$, the sum passed by the
+highest vertex of each piece. The marks consume disjoint sums
+exceeding $\kappa$, so there are fewer than $2p/\kappa$ of them
+when $p>0$. In a tree without marks, mark its root. Such a
+component will contract to an isolate.
+
+To separate the marks, run Kruskal again in the same order after
+identifying the marks of each tree. Every edge skipped in the first
+run still has its ends connected by earlier edges, so the second
+forest uses only edges of the first. Undo the identifications
+and root each resulting tree at its unique mark.
+
+Now $S_e$ is connected in the first forest and avoids the marks,
+so at most $\kappa$ edges cross it. The cut is unchanged by
+identification. By the second run each crossing edge has capacity
+at most $c_e$, proving \eqref{eq:good-forest}.
+\end{proof}
+
+\paragraph{The smaller problem.}
+Let $F$ be this forest, and let $H=J/F$ have $k$ nonisolated
+vertices. Delete loops and merge parallel edges by adding their
+capacities. We keep the full quotient for routing, but need only
+its cuts to build a tree. This lets us reduce the recursive input
+to $O(k)$ edges even when $H$ is dense.
+
+On the active part of $H$ use the sign descent algorithm
+of~\cite[Theorem~1]{sign_descent} to obtain a spectral sparsifier
+with $O(k)$ edges and relative error at most $1/2$. We prove the
+failure bound $N^{-b}$ in \Cref{sec:sampling} below.
+For each retained edge of new weight $c'_e$
+give it weight $2c'_e+c_e$ in the recursive graph $\widehat H$,
+where $c_e$ is its capacity in $H$. Doubling makes the sample
+dominate $H$, and adding back the original weights keeps the
+minimum positive capacity from dropping. Evaluating on cut
+indicators gives
+\begin{equation}\label{eq:sparse-comparison}
+            \delta_H(X)\le\delta_{\widehat H}(X)\le4\delta_H(X)
+                     \qquad\text{for every }X.
+\end{equation}
+The same bounds hold for total capacity by summing singleton cuts.
+Abort if the components change. All preparation so far takes
+\[
+ O_b\bigl(v+p\log^2 N+k\log^3 N(\log\log N)^4\bigr)
+\]
+work. The last term depends on the number of vertices \emph{after}
+contraction.
+
+Run the base construction on $\widehat H$. Its tree $T$ has valid
+rows for $H$, and any cut extends at cost at most
+$q\delta_{\widehat H}(X)\le4q\delta_H(X)$. Attach isolated
+quotient vertices to the root by zero-capacity links. If there
+are no edges, use just these links to a common root and skip
+the recursive call.
+
+\begin{proposition}[Lifting the tree]\label{ca:prop:query-bounds}
+Attach each tree of $F$ to its terminal in $T$ by identifying
+its root with that terminal. Give each forest edge $e$ capacity
+$\kappa c_e$. On success of the sample and the recursive call,
+the resulting tree $T_J$ has $O(v)$ vertices, valid rows and
+quality at most $Q_0=(1+12q)\kappa$. Its products take linear
+work after linear preprocessing. We can route any componentwise
+balanced $b$ at congestion at most $Q_0\|R_{T_J}b\|_\infty$ in
+$O(v+p q\log^2 N)$ work.
+\end{proposition}
+\begin{proof}
+The old rows are valid because their cuts consist of whole forest
+trees. The new rows are valid by \eqref{eq:good-forest}.
+The product formulas of \Cref{sec:tree-queries} apply unchanged.
+
+Suppose $b$ fits $T_J$ at unit congestion. Its totals on the
+forest trees then fit $T$ at unit congestion. In particular they
+balance on each component of $H$, since every component cut
+extends at cost zero. By \Cref{lem:repair} we can route
+these totals on $H$ at congestion at most $3\cdot4q=12q$.
+Split the flow on each merged edge proportionally to the original
+capacities to get a flow $f$ on $J$.
+
+The residual $d=b-B_Jf$ now balances on every forest tree. On
+a descendant cut we need only pay for the original imbalance
+and what the quotient flow sent across it. Thus
+\[
+              |d(S_e)|\le\kappa c_e+12q\,\delta_J(S_e)
+                       \le (1+12q)\kappa c_e .
+\]
+Finishing on $F$ gives the claimed bound since $f$ uses no
+forest edge. This proves the extension bound by
+\eqref{ca:sc:eq:cut-characterization}. For a componentwise
+balanced demand, validity makes its totals across zero links
+zero, so scaling gives the stated congestion. All operations
+outside the routing on $H$ are linear. In particular, the factor
+$\kappa$ enters the congestion just once, after the last
+demand test.
+\end{proof}
+
+\subsection{Using one tree for all the queries}\label{sec:matching-router}
+
+We have a tree for the ordinary graph. Adding a terminal with
+the same spokes to both preserves the approximation, since the
+spokes cost the same on every extension. We need only turn the
+tree with the extra spokes back into a tree.
+
+\begin{lemma}[Adding a star]\label{lem:star}
+Let $K$ consist of a tree $T$ and a new vertex $s$ with arbitrary
+spokes to $T$. In linear time we can construct a tree $T'$ on the
+same vertices with
+\[
+             \delta_K(X)\le\delta_{T'}(X)\le9\delta_K(X)
+                       \qquad(X\subseteq V(K)).
+\]
+Each edge of $T'$ with both ends in $T$ is an old tree edge
+whose capacity increased by at most a factor of three.
+\end{lemma}
+\begin{proof}
+Root $T$ arbitrarily. A subtree with few spokes can send their
+weight up through its parent edge. If the spokes outweigh the
+edge by a factor of two, connect the subtree directly to $s$
+and pass the old edge's weight up instead.
+
+More precisely, process the vertices from the leaves up. Let
+$c_v$ be the old parent capacity, zero at the root, and $A_v$
+the spoke weight at $v$ plus the amounts passed up by its old
+children. If $A_v\le2c_v$, keep the parent and pass $p_v=A_v$.
+Otherwise make $s$ the parent and pass $p_v=c_v$. Always attach
+the root to $s$ with $p_v=0$. In either case give the new
+parent edge capacity $c_v+A_v$.
+
+This is exactly the boundary in $K$ of the new subtree at $v$.
+A child that stayed contributes the spokes and detached edges
+below it, while a child that left contributes its old parent
+edge. Thus every edge of $K$ can be sent along its tree path
+within capacity, proving the lower bound.
+
+Take $s\notin X$ by complementation. The retained edges cost at
+most $3\delta_T(X)$. To pay for the edges to $s$, sum the amount
+kept back at vertices in $X$. Internal transfers cancel, and
+at most $2c_v$ passes up each old edge. Thus, writing $a(X)$
+for the spoke weight in $X$,
+\[
+ \sum_{v\in X}(A_v-p_v)\le a(X)+2\delta_T(X).
+\]
+Only vertices reattached to $s$ keep anything back, and their
+edges cost $c_v+A_v\le3(A_v-p_v)$. Adding the two bounds proves
+the lemma.
+\end{proof}
+
+\paragraph{Paying for all the matchings at once.}
+Write $T=T_J$ and $Q_0=(1+12q)\kappa$. Scale $T$ with $J$.
+For each request add the two stars to $4T$ by \Cref{lem:star}.
+Use the resulting tree to test the demand
+\[
+               (1-\tau/2)(M/2)(\one_s-\one_t).
+\]
+A cut answer gives \eqref{eq:spoke-shortfall}. On a flow answer,
+route the residual \emph{on the tree itself}. This completes
+the requested flow on the union of the graph and the tree.
+The player needs only the path endpoints. A tree edge at $s$
+or $t$ may bypass a requested endpoint, so we discard such paths
+each round. Interior tree edges can increase the weight paired
+across a test cut. By \eqref{eq:aggregate} we can pay for these
+crossings over the whole game.
+
+\proofstep{Adding absolute errors.}
+How much repair can we afford? An extension in $T$ can cost
+$Q_0\delta_J(X)$, and the ordinary edges already use $4r$ of
+the $5r$ allowed by \eqref{eq:aggregate}. Up to the constant
+factors for scaling and adding stars, this leaves room for a
+total fraction $r/Q_0$ of each tree edge's capacity. Testing each
+round separately at tolerance $O(1/Q_0)$ would work, but would
+pay the $\log p$ in \Cref{sec:operations} on every round.
+
+To pay it once, we need to accumulate \emph{absolute} errors.
+For example, sending a unit up a tree edge in one round and down
+it in the next leaves zero net flow but can supply two units of
+separated pairs. Keep one probability per tree edge. Split it
+equally between the two signs for each test, then add their
+returned probabilities back together. This lets the more heavily
+charged sign in either round draw on the same initial probability.
+
+Keep the root of $T$ fixed across requests. Each added star
+makes its center the new root, first $s$, then $t$, preserving
+the orientation of every retained edge. Index a tree edge by
+its child. Thus a surviving edge of $T$ keeps its index even
+when the spokes change. Its cut may change as well. We need
+only bound the total load at its index. A zero link has zero
+error since its cut is a union of balanced components.
+
+Start uniformly on the $p_0$ indices. Leave probabilities unchanged
+on a cut answer. On a flow answer write $w_i,w'_i$ for the old
+and new probabilities at index $i$, and $u_i$ for the signed
+row error. The sign realizing $|u_i|$ started with $w_i/2$ and
+ends with at most $w'_i$. Hence
+\[
+           \lambda |u_i|\le\tfrac18+\log 2+\log\frac{w'_i}{w_i}.
+\]
+Summing over at most $r$ successes telescopes the logarithms.
+With $\lambda=\lceil C_\tau Q_0\rceil$ for a sufficiently large
+constant $C_\tau$, the total fraction used at each index is at most
+\begin{equation}\label{eq:cumulative}
+           \ell:=\frac{\log p_0+r(1/8+\log 2)}{\lambda}
+                   \le \frac{\tau r}{1024Q_0},
+\end{equation}
+since $\log p_0=O(r)$. We used $O(Q_0)$ solver steps per
+request, saving the $\log p_0$ factor of a fresh test.
+
+\proofstep{Which paths to keep.}
+Decompose the combined flow into simple $s$--$t$ paths and
+cycles. Keep paths whose first and last edges are actual spokes,
+and pair the ordinary ends of these spokes. Applying the two
+star bounds to $\{s\}$ and $\{t\}$ gives at most $81M$ incident
+tree capacity in total. Thus each round loses at most
+$81M\ell\le\tau M/8$ value, leaving at least $(1-\tau)M/2$.
+
+Between its spokes a kept path uses only ordinary edges and
+surviving edges of $4T$, enlarged by at most a factor of nine.
+Fix a cut $X$ of $J$ and extend it to $T$ in the final units at
+cost at most $Q_0\delta_J(X)$. Earlier capacities were no larger.
+Over the entire game each ordinary edge carries at most $4r$
+times its final capacity in $J$, and each interior tree edge
+at most $36\ell$ times its final capacity in $T$. Every separated
+pair crosses this extension. Thus
+\[
+        \delta_P(X)\le (4r+36Q_0\ell)\delta_J(X)
+                        \le5r\delta_J(X),
+\]
+as required in \eqref{eq:aggregate}.
+
+\proofstep{Recording a layer.}
+Only the end spokes and amount of each path are needed. Cancel
+cycles and extract paths by subtracting the minimum flow on
+each path, using dynamic trees~\cite[Section~6]{ST83}. In the
+acyclic flow keep one positive outgoing arc per vertex with
+outflow. These form a tree towards $t$. Exposing the path
+from $s$ to $t$ gives its end arcs and minimum flow, and
+subtracting this minimum exhausts an arc. Cut exhausted arcs and replace them by the next positive
+arcs if any. Each arc enters and leaves at most once, so we obtain
+$O(s_J)$ pairs in $O(s_J\log N)$ work. A scan applies the layer
+in either direction.
+
+\paragraph{Making a fair cut cheaper.}
+The fair-cut routine costs $O(s_J Q_0\log^2 N)$ with a tree of
+quality $O(Q_0)$. For matching we let a little flow use the tree.
+For a fair cut we can give it a little capacity in the graph
+itself. If we may spend $r\delta_J(X)$ on the extension of any
+cut $X$, a tree of quality $Q_0$ can be added at scale $r/Q_0$.
+Take
+\begin{equation}\label{eq:fast-graph}
+                       K=2J+(r/Q_0)T .
+\end{equation}
+Keep the internal nodes of $T$ as vertices. Every cut $X$ of
+$J$ extends to $K$ at cost at most $(2+r)\delta_J(X)$.
+Conversely $3T$ dominates every cut of $K$ since $\delta_T\ge\delta_J$
+on every extension and $r/Q_0\le1$. It costs at most
+$3Q_0/r$ times as much, since $K$ contains $(r/Q_0)T$.
+These are precisely the two directions we need. Use this $K$
+for fast attachments. Add the two terminals to $3T$ by
+\Cref{lem:star}, increasing quality by at most $81$. Indeed the
+same spokes cost the same on any fixed coloring of both graphs.
+
+For core extraction we also need the paired edges $P$ in $K$.
+Delete loops, merge parallel edges and reduce their number to
+$O(|S|)$ by the same half-error sparsifier as before. Double
+its weights to get cut capacities between those of $P$ and
+$3P$, then drop weights below $\tau/N^2$. The dropped weight is
+at most $\tau$, covered by $\tau\mu(Y)$ whenever $Y$ contains
+a terminal. By \eqref{eq:aggregate} the extra cut cost is at most
+$15r\,\delta_J(X)$, so $C=18$ suffices in \Cref{sec:extract}.
+
+There is no need to add paired edges to the tree. Charge
+each separated pair to an endpoint opposite the sink. The
+sparsified pairs at $v$ weigh at most three times its degree
+in $P$, hence at most $3r\mu(v)$. So in the tree alone increase
+the sink spokes by $3r\mu$ before applying \Cref{lem:star}.
+This costs a factor $O(r)$ on those spokes, whose original
+weights are $(\gamma/4)\mu$. The resulting quality is
+$O(Q_0/r+r)=O(Q_0/r)$ since $Q_0\ge r^2$.
+
+For a slower attachment use the unmodified graph $4q_{\rm in}J$
+with the correspondingly scaled tree and the two stars, at quality
+$O(Q_0)$.
+
+\subsection{Construction time and success probability}\label{sec:ca-work}
+
+\paragraph{Cost of a piece.}
+Take $\kappa=C_0\log N$ for a sufficiently large constant $C_0$.
+Then $Q_0=O(q\log N)$. Recall $s_J=|V(J)|+|E(J)|$.
+For local queries we can keep isolates, using $s_J$ in place
+of the active graph size throughout \Cref{sec:queries}. There
+are $O(s_J)$ rows and each product costs $O(s_J)$. At a piece we pay
+\[
+\begin{array}{ll}
+ O(\log N)\text{ matching tests, including paths} & O(s_J Q_0\log N),\\
+ \text{player and sparsification of the pairings} & O(s_J\log^3 N(\log\log N)^4),\\
+ \text{each fast fair cut} & O(s_J(Q_0/r)\log^2 N).
+\end{array}
+\]
+The player applies the $O(s_J)$-size layers $O(r^3)$ times
+in total. The paired graph has $O(s_Jr)$ edges but only $O(s_J)$
+vertices. Thus the edge term in \eqref{eq:sign-cost} is
+$O(s_J\log^3 N)$, and the vertex term gives the bound in the table.
+Both fit in $O(s_J q\log^2 N)$ since $(\log\log N)^3=O(\log N)$.
+One scan gives $a$
+and $b_S$, the latter by subtracting the degrees in $J$ from the
+degrees in $G$. Thus including preparation, the work outside the
+recursive build is $O(s_J q\log^2 N)$, with an additional
+$O(s_J q\log^3 N)$ for a slower attachment query.
+
+\paragraph{Why the slower cuts are rare.}
+In a hierarchy on $p$ edges, the pieces at each depth are
+disjoint and $s_J\le\mu(S)$. Hence $\sum_S\mu(S)=O(pd)$ off
+isolates. Under a fixed parent each fast pass defers at most
+half its starting weight. Indeed, a small $B$ only causes a
+split, and a large $B$ removes at least half the weight of
+its piece. After $H$ passes at most a $2^{-H}$ fraction remains
+for slower cuts. Even if every such vertex takes $d$ more
+steps under this parent, the starting weights over all parents
+sum to $O(pd)$, so the total weight facing slower cuts is
+\[
+                   O(pd)\,2^{-H}d=O(p).
+\]
+This pays for their extra logarithm. The total local work is
+$O(pq\log^3 N)$.
+
+\paragraph{Recursive builds.}
+Each piece starts at most one new hierarchy on $O(s_J/\kappa)$
+edges. Summing over all depths gives a total of $O(p\log N/\kappa)$
+edges, at most $p/2$ by the choice of $C_0$. Thus the edge counts
+decrease geometrically between generations of builds.
+
+The ratio of total capacity to least positive capacity grows
+by at most a factor of four per generation, by \eqref{eq:sparse-comparison}.
+No spokes or paired edges enter recursion. Thus the ratio stays
+polynomial in $N$. This suffices also for the fair cuts. In
+attachment, the scale applied to $J$, the tree factor and the
+discount all lie in $[N^{-O(1)},N^{O(1)}]$. In the core
+query, scaling the saved cut to $M/4$ puts ordinary and positive
+tree capacities between $N^{-O(1)}$ and $N^{O(1)}$. The padding
+in \eqref{ca:rc:eq:z} and the threshold on paired edges give the
+same bounds for the remaining positive capacities.
+
+\paragraph{Putting the bounds together.}
+Assume all samples succeed and completed games mix. By induction
+on the number of edges, the smaller builds supply the trees
+of \Cref{ca:prop:query-bounds}. The queries then give exactly the
+cut guarantees used in \Cref{sec:ca}. Hence
+\Cref{sec:hierarchy-allowance} gives quality $q$ afresh, independent
+of the contraction loss in the queries. Summing all generations
+and including the initial vertex scan gives
+\[
+         O(n+mq\log^3 N)=O(n+m\log^5 N\log\log N).
+\]
+
+In the initial scan, attach isolates to the root by zero-capacity links
+and return this tree if no edges remain. For the active input impose
+the $O(mq\log^3 N)$ work cap just obtained. Abort on budget exhaustion
+or a reported failure. This permits only
+polynomially many random calls on any execution. Conditional on a
+history of successful calls, each fresh sample fails with probability
+at most $N^{-b}$, and each new game completes without mixing with
+probability at most $N^{-b}$. Summing the probabilities of a first
+bad call, choose $b=b(a)$ sufficiently large to make their total at
+most $N^{-a}$. On the complementary event the induction ensures that
+the work fits the cap and the returned tree satisfies \Cref{ca:thm:base}.
+
+For the outer contraction take $\kappa=\chi$ in
+\Cref{sec:ca-preparation}. Preparation costs
+$O(n+m\log^2 N+k\log^3 N(\log\log N)^4)$, where
+$k=O(\min\{n,m/\chi\})$. The $k$ term is absorbed by the
+$O(k\log^5 N\log\log N)$ budget for the base construction on
+$O(k)$ vertices and edges. The same failure
+allowance covers this sample. By \Cref{ca:prop:query-bounds}
+the lifted tree has quality $O(\chi q)$. Since $\log N=O(\log n)$
+on simple inputs, this proves \eqref{ca:eq:tradeoff}.
+
+\section{Approximate maximum flow}\label{sec:compression}
+
+\begin{proof}[Proof of \Cref{ca:cor:flow}]
+Set aside isolates and take $N=16(m+2)$. Prepare the tree and router of
+\Cref{ca:prop:query-bounds} with contraction factor $\chi$. Write
+$R=R_{T_G}$, $B=B_G$, and $C=C_G$. Let $Q=O(\chi\log^2 N\log\log N)$ be a known
+upper bound on the router's congestion factor.
+
+\proofstep{Searching with a deferred correction.}
+Fix a componentwise balanced demand $b$, returning the zero flow if
+$b=0$. A test of the proposed congestion (\Cref{sec:operations}) gives
+either a lower bound from a violated cut or an edge vector $f$ that
+may have the wrong divergence. The prepared router
+can correct $b-Bf$ at congestion at most $Q\|R(b-Bf)\|_\infty$, so
+we already have an upper bound
+\[
+ \opt_G(b)\le U(f):=\|C^{-1}f\|_\infty+Q\|R(b-Bf)\|_\infty .
+\]
+We can defer the correction until the search ends. Maintain a cut certifying
+a lower bound $\ell$ and a flow $f$ certifying $U(f)\le u$. Initially
+$f=0$, $\ell=\|Rb\|_\infty>0$ and $u=Q\ell$. A row attaining $\ell$
+certifies the lower bound by validity of its cut denominator.
+
+Suppose $u>(1+\varepsilon)\ell$. Testing $b/t$ at row tolerance $\eta$
+either certifies $\opt_G(b)>t$ or, after scaling the returned flow
+by $t$, supplies $f$ with $U(f)\le t+Qt\eta$. Choose the two
+bounds to trisect $[\ell,u]$ on a logarithmic scale. With
+$a=(u/\ell)^{1/3}$ this gives
+\[
+             t=a\ell,\qquad \eta=(a-1)/Q,\qquad
+             t(1+Q\eta)=a^2\ell .
+\]
+A cut answer raises $\ell$ to $a\ell$, and a flow answer lowers $u$ to
+$a^2\ell$. In either case save the new certificate and retain the one
+for the other endpoint.
+
+The logarithmic width $h=\log(u/\ell)$ thus shrinks by the same factor
+$2/3$ on either answer. Since $a-1\ge h/3$ and $h\le\log Q\le Q$,
+\Cref{sec:operations} gives test cost $O(mQ\log N/h)$. If there are
+$k\ge1$ tests, let $h_i$ be the width just before test $i$.
+Then $h_k>\log(1+\varepsilon)$ and the geometric series gives
+$\sum_{i=1}^k 1/h_i\le3/h_k$. Thus all tests together cost
+$O(mQ\log N/\varepsilon)$. Route the saved residual $b-Bf$ once.
+The completed flow has congestion at most
+$U(f)\le u\le(1+\varepsilon)\ell\le(1+\varepsilon)\opt_G(b)$.
+For connected terminals $s,t$, take $b=\one_s-\one_t$. Scaling the
+computed unit routing to congestion one gives value at least
+$1/[(1+\varepsilon)\opt_G(b)]$, a $1/(1+\varepsilon)$ fraction of
+the maximum.
+
+\proofstep{Choosing the contraction factor.}
+Contracting more vertices makes the tree cheaper to build but
+increases $Q$, so each test needs a smaller residual for the same
+accuracy. After the initial scan, the construction costs
+$O((\log^2 n+\log^5 n/\chi)m\log\log n)$. The search costs
+$O((\chi\log^3 n/\varepsilon)m\log\log n)$, and by
+\Cref{ca:prop:query-bounds} the one correction costs
+$O(m\log^4 n\log\log n)$ independently of $\chi$.
+Balance construction and search by taking
+\[
+                    \chi=\max\{2,\sqrt\varepsilon\log n\}.
+\]
+When $\sqrt\varepsilon\log n\ge2$ both costs are
+$O(m\log^4 n\log\log n/\sqrt\varepsilon)$, covering the
+correction. Otherwise the search bound covers both other
+terms and gives $O(m\log^3 n\log\log n/\varepsilon)$.
+This proves \eqref{eq:intro-flow}. The corresponding fair-cut bound
+is in \emph{Fair Cuts}~\cite[Section~2]{fair_cuts}.
+
+All queries are deterministic once the preparation succeeds.
+Cap the work at the stated bound up to a constant, aborting on
+budget exhaustion or a reported failure.
+\end{proof}
+
+\section{Sparsifying small graphs by sign descent}\label{sec:sampling}
+
+The same subroutine sparsifies the contracted graph and the graph of
+paired edges. On a graph with $k$ active vertices and $u$ edges, we
+need a reweighted subgraph with $O(k)$ edges, relative spectral error
+at most $1/2$, and failure probability at most $N^{-b}$. We use
+\begin{equation}\label{eq:sign-cost}
+ O_b\bigl(u\log^2 N+k\log^3 N(\log\log N)^4\bigr)
+\end{equation}
+work. Theorem~1 of \emph{Linear-Size Spectral Sparsification by Sign
+Descent}~\cite{sign_descent} gives this directly when $k$ is a fixed
+positive power of $N$. For smaller graphs we explain how to raise the
+success probability without increasing this bound. Skip empty graphs
+and keep graphs of bounded size unchanged after merging parallel edges.
+
+\paragraph{Checking one candidate.}
+Write $L$ for the input Laplacian. The preprocessing in~\cite[Eq.~(17)
+and Algorithm~3]{sign_descent} gives a map $R$ such that
+\[
+ \alpha L^\dagger\preceq R^\top R\preceq L^\dagger,
+ \qquad \alpha=1/2304 .
+\]
+Indeed, first sample to within a factor of two as in that algorithm.
+For the sampled Laplacian, the squared singular values on its image
+after normalization lie in $[1/1152,9/32]$, and $R$ kills its kernel.
+The factor of two gives the displayed bounds for $L$. Run the
+preprocessing through the construction of $R$ even if the sample
+already has linear size. With failure probability at most $k^{-c}$
+for a sufficiently large constant $c$, construction takes
+$O(u\log k+k\log^2 k)$ work and each product by $R$ or $R^\top$
+takes $O(k\log k)$ work. Cap all operations at these bounds.
+
+For a candidate Laplacian $L'$ supported on the original edges, put
+$E=L^{\dagger/2}(L'-L)L^{\dagger/2}$ and $A=R(L'-L)R^\top$.
+Since $L'-L$ vanishes on the kernel of $L$, the singular value
+bounds for $RL^{1/2}$ give
+\[
+ \alpha\|E\|_{\rm op}\le\|A\|_{\rm op}\le\|E\|_{\rm op}.
+\]
+Draw a standard Gaussian vector $g$ and accept if
+$\|A^j g\|_2\le(\alpha/4)^j$ for $j=\lceil C\log k\rceil$.
+Except with probability $O(k^{-c})$, $\|g\|_2\le k^{c+2}$ and
+its absolute projection onto a fixed unit eigenvector of largest
+absolute eigenvalue is at least $k^{-c}$. Thus for large enough $C$
+the test accepts error at most $\alpha/8$ and rejects error above
+$1/2$. Here error means $\|E\|_{\rm op}$.
+A failed construction or exceeded cap counts as rejection.
+
+\paragraph{Amplification.}
+Generate $t=\lceil C_b\log N/\log k\rceil$ independent candidates by
+sign descent with error parameter $\alpha/8$. Discard failures and
+outputs exceeding the linear edge bound. Independently prepare $t$
+checking maps and test each candidate with each map using fresh
+Gaussian vectors. Return any candidate accepted by a strict majority,
+or report failure if none qualifies. The chance that no accurate
+candidate is generated is at most $k^{-ct}$, choosing the failure
+exponent accordingly. Conditional on the candidates, each accurate
+or invalid candidate gets the wrong majority decision with probability
+at most $2^t(O(k^{-c}))^{t/2}$. Candidates of intermediate error are
+safe to return. A union bound gives total failure at most $N^{-b}$
+for large enough $C_b$.
+
+The $t$ calls to sign descent at constant accuracy fit in
+\eqref{eq:sign-cost} since $t\log k=O_b(\log N)$.
+All checks together cost
+$O(t^2(u+k\log k)\log k)=O_b((u+k)\log^2 N)$,
+including construction of the maps.
+
+\section*{AI Methodology}
+
+The AI Methodology section of \emph{Cut--Matching with
+Attenuation}~\cite{cut_matching} describes how AI was used in the original
+work. OpenAI's GPT-6 Pro further simplified and improved the congestion
+approximator and wrote this version.
+
+\Needspace{21\baselineskip}
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

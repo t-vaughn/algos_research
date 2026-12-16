@@ -1,0 +1,399 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,enumitem,aliascnt,caption,needspace}
+\usepackage{algorithm}
+\usepackage[indLines=true,noEnd=true,rightComments=true,italicComments=true]{algpseudocodex}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\title{Integer 3SUM via Subset Convolution}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Integer 3SUM via Subset Convolution},pdfauthor={Trevor Vaughn}}
+
+\begin{document}
+\maketitle
+
+Given three sets $A,B,C$ of integers, we want to decide for each
+$c\in C$ whether some $a\in A$ and $b\in B$ satisfy $a+b=c$.
+We give the algorithm of Chan, Itakura, Ma, and Yu~\cite{CIMY26}.
+
+\begin{theorem}[Randomized integer 3SUM]
+\label{thm:integer_three_sum_trimmed}
+For $A,B,C\subseteq[-n^{O(1)},n^{O(1)}]$ with
+$|A|,|B|,|C|\le n$, whether $c\in A+B$ can be decided for every
+$c\in C$ by a one-sided Monte Carlo algorithm in expected
+$O(n^{1.965})$ word operations, with total error probability
+at most $n^{-2}$.
+\end{theorem}
+
+\section{Making a sum into a disjoint union}
+If the binary expansions of two numbers have no common one-bit,
+addition simply takes the union of their one-bit positions. A given
+witness need not have this property. We can randomize both summands
+independently while preserving the equation modulo a prime.
+
+Take a power of two $P=2^d$ and an integer $t\le d/2$.
+In each trial, independently pick a uniform prime $p\in(P,2P]$, a uniform
+$\xi\in\mathbb F_p^*$, and uniform $\alpha,\beta\in\mathbb F_p$.
+Write
+\begin{equation}
+    x(a)=(\xi a+\alpha)\bmod p,\qquad
+    y(b)=(\xi b+\beta)\bmod p,\qquad
+    z(c)=(\xi c+\alpha+\beta)\bmod p.
+    \label{eq:three_sum_affine_hashes}
+\end{equation}
+For $0\le u<P$, let $\pi(u)\subseteq[d]$ be its one-bit positions,
+and write $\operatorname{val}(X)=\sum_{i\in X}2^{i-1}$
+for the inverse encoding.
+In particular, if $a+b=c$, both input hashes are below $P$, and $\pi(x(a))\cap\pi(y(b))=\varnothing$,
+then $z(c)=x(a)+y(b)<P$ and
+$\pi(z(c))=\pi(x(a))\cup\pi(y(b))$.
+
+Keep only input hashes below $P$ with exactly $t$ one-bits.
+For a target hash below $P$ with $2t$ one-bits, we now want all
+splits of its mask into two $t$-sets. We need only the masks that
+occur among the targets.
+
+\section{Trimmed subset convolution}
+For functions $F,G:2^{[d]}\to R$ supported on sets of size $t$, define
+\[
+    (F*G)(Z)=\sum_{X\subseteq Z}F(X)G(Z\setminus X),
+    \qquad |Z|=2t.
+\]
+Here $R$ is any fixed commutative ring. We use $\widetilde O$ to hide
+polylogarithmic factors. Write
+$\binom{u}{\le v}=\sum_{j\le v}\binom uj$ and
+$\binom{u}{\ge v}=\sum_{j\ge v}\binom uj$.
+
+\begin{lemma}[Selected-entry subset convolution]
+\label{lem:three_sum_trimmed_convolution}
+For $t\le s\le2t$, we can preprocess $F,G$ in
+$O\bigl(d(n+\binom d{\le s})\bigr)$ ring operations and subsequently
+compute $(F*G)(Z)$ for any $|Z|=2t$ in
+$O\bigl(d\binom{2t}{\ge s}\bigr)$ ring operations.
+\end{lemma}
+\begin{proof}
+Allowing overlaps makes the calculation easier. The pairs whose
+union lies in $X$ are exactly those whose two parts lie in $X$,
+so we can count them by multiplying two subset sums.
+Write $\mathcal ZU(X)=\sum_{Y\subseteq X}U(Y)$ and
+$\mathcal MU(X)=\sum_{Y\subseteq X}(-1)^{|X\setminus Y|}U(Y)$
+for the zeta and inverse zeta transforms. Let
+$H(Z)=\sum_{X\cup Y=Z}F(X)G(Y)$ be the covering product. Then
+\[
+    \mathcal ZH(X)=\mathcal ZF(X)\,\mathcal ZG(X),
+    \qquad H=\mathcal M(\mathcal ZF\cdot\mathcal ZG).
+\]
+For $|Z|=2t$, the condition $X\cup Y=Z$ and $|X|=|Y|=t$
+forces $X\cap Y=\varnothing$, so $H(Z)=(F*G)(Z)$.
+
+Both transforms use the same dynamic program. Starting from
+$U_0(X)=U(X)$, for $i=1,\ldots,d$ compute
+\begin{equation}
+    U_i(X)=U_{i-1}(X)+\varepsilon\mathbf1_{i\in X}
+                   U_{i-1}(X\setminus\{i\}),
+    \qquad \varepsilon=+1\text{ or }-1.
+    \label{eq:three_sum_transform_dp}
+\end{equation}
+The final array is $\mathcal ZU$ for $\varepsilon=+1$ and
+$\mathcal MU$ for $\varepsilon=-1$. Precompute all intermediate states
+of the two forward transforms and the inverse transform on $|X|\le s$.
+This uses $O(d\binom d{\le s})$ operations. For a query $Z$, continue
+the same three DPs only on $X\subseteq Z$ with $|X|>s$, using the saved
+states at $|X|=s$ as boundary values. Dependencies in
+\eqref{eq:three_sum_transform_dp} only delete elements, so no other
+states are needed. There are at most $\binom{2t}{\ge s}$ such states
+per DP stage. This proves the claimed costs.
+\end{proof}
+
+\paragraph{One convolution also verifies the sums.}
+A split certifies only $a+b\equiv c\pmod p$. We can afford to
+reject a true target in this trial if even one incorrect pair
+contributes. To detect such a pair without listing the splits,
+sum $(a+b-c)^2$ over them. Since $c$ enters only at query time,
+we need the count and the first two moments of $a+b$.
+
+Use the ring of integer triples with coordinatewise addition and
+multiplication
+\[
+  (u_0,u_1,u_2)(v_0,v_1,v_2)
+  =(u_0v_0,\ u_1v_0+u_0v_1,\ u_2v_0+2u_1v_1+u_0v_2).
+\]
+This is polynomial multiplication truncated after degree two,
+with the quadratic coefficient stored twice, so it is associative.
+Assign an integer $a$ the weight $w(a)=(1,a,a^2)$. Then
+$w(a)w(b)=(1,a+b,(a+b)^2)$. Thus a subset-convolution query returns
+$M=(M_0,M_1,M_2)$, the count and first two moments of all contributing
+pairs. We accept a target $c$ precisely when
+\begin{equation}
+    M_0>0,\qquad M_2-2cM_1+c^2M_0=0.
+    \label{eq:three_sum_moment_test}
+\end{equation}
+Indeed, the second expression is
+$\sum_{(a,b)\text{ contributing}}(a+b-c)^2$, so the test cannot
+accept a false target. If several numbers hash to the same mask,
+simply add their weights; no collision handling is required.
+
+\section{Choosing the hash range and the cutoff}
+Let $T=\binom d{2t}$ and $K=\binom{2t}{t}$. There are $T$ possible
+query masks, each with $K$ ordered splits. For a fixed witness $a+b=c$,
+the two input hashes are independent and uniform given $p$, so the
+probability that they realize one of these splits is $TK/p^2$.
+We would like to use the smallest range in which incorrect pairs
+rarely spoil such a split.
+
+An incorrect sum must first agree with $c$ modulo $p$. We will see that
+this costs a factor $O(\log n/P)$ in probability. Even then, its first
+hash must hit one of the $K$ parts of our particular query mask. When
+the multiplier is still free to randomize this hash, that costs another
+factor $O(K/P)$. For $n^2$ pairs this suggests taking $P$ a little
+larger than $n\sqrt K$. Since $K\le 4^t$, choose
+\[
+  P=2^d=\Theta(n2^t\log n),\qquad
+  t=\lfloor0.2\lg n\rfloor,\qquad
+  s=\lfloor0.367\lg n\rfloor,
+\]
+where $\lg$ denotes the base-two logarithm. The last two choices
+balance preprocessing against the cost of the eligible queries,
+as we calculate below. We handle bounded $n$ directly.
+
+\begin{algorithm}[H]
+\caption{Randomized 3SUM with trimmed subset convolution}
+\label{alg:integer_three_sum_trimmed}
+\begin{algorithmic}[1]
+\Require Sets $A,B,C$ of at most $n$ polynomially bounded integers
+\State Set $t,s,d,P,T,K$ as above and
+       $R\gets\lceil c_0 P^2\log n/(TK)\rceil$
+       for a sufficiently large constant $c_0$
+\State Mark every $c\in C$ as unanswered
+\For{$r=1,\ldots,R$}
+    \State Independently draw $p,\xi,\alpha,\beta$ and define $x,y,z$ by
+           \eqref{eq:three_sum_affine_hashes}
+    \State Initialize sparse maps $F,G$ with default value $(0,0,0)$
+    \For{$a\in A$}
+        \If{$x(a)<P$ and $|\pi(x(a))|=t$}
+            \State $F(\pi(x(a)))\gets F(\pi(x(a)))+w(a)$
+        \EndIf
+    \EndFor
+    \For{$b\in B$}
+        \If{$y(b)<P$ and $|\pi(y(b))|=t$}
+            \State $G(\pi(y(b)))\gets G(\pi(y(b)))+w(b)$
+        \EndIf
+    \EndFor
+    \State Build the trimmed convolution index for $F,G$ at cutoff $s$
+    \For{each unanswered $c\in C$ with
+          $z(c)<P$ and $|\pi(z(c))|=2t$}
+        \State $(M_0,M_1,M_2)\gets(F*G)(\pi(z(c)))$ using the index
+        \If{$M_0>0$ and $M_2-2cM_1+c^2M_0=0$}
+            \State Mark $c$ as answered \emph{yes}
+        \EndIf
+    \EndFor
+\EndFor
+\State Answer \emph{no} for every remaining unanswered $c$
+\end{algorithmic}
+\end{algorithm}
+
+\Needspace{9\baselineskip}
+\section{Success probability and running time}
+
+\begin{lemma}[A fixed witness survives]
+\label{lem:three_sum_witness_survives}
+For any $a\in A$, $b\in B$, and $c\in C$ with $a+b=c$,
+one trial of \cref{alg:integer_three_sum_trimmed} accepts $c$ with
+probability $\Omega(TK/P^2)$.
+\end{lemma}
+\begin{proof}
+Fix a witness $a+b=c$. We first bound two ways in which a prime
+$p\in(P,2P]$ can be unfavorable.
+
+Call $p$ \emph{bad} if some $a'\in A\setminus\{a\}$ satisfies
+$a'\equiv a\pmod p$, or some $b'\in B\setminus\{b\}$ satisfies
+$b'\equiv b\pmod p$. Let $D_p$ be the indicator of this event, and let
+\[
+N_p=\#\{(a',b')\in A\times B:
+    a'+b'\ne c,\quad a'+b'\equiv c\pmod p\}.
+\]
+Thus $N_p$ counts incorrect pairs whose sums happen to agree with
+$c$ modulo $p$.
+
+Every nonzero integer of polynomial magnitude has only $O(1)$
+prime divisors larger than $P=n^{1.2+o(1)}$. Since there are
+$\Omega(P/\log n)$ primes in $(P,2P]$, a uniformly chosen prime
+divides any fixed nonzero difference with probability
+$O(\log n/P)$. A union bound therefore gives
+\begin{equation}
+\mathbb E_p D_p=O\left(\frac{n\log n}{P}\right),
+\qquad
+\mathbb E_p N_p=O\left(\frac{n^2\log n}{P}\right).
+\label{eq:three_sum_prime_obstructions}
+\end{equation}
+
+Now fix a prime $p$ and disjoint masks $X,Y\subseteq[d]$ of size
+$t$. The event
+\[
+x(a)=\operatorname{val}(X),
+\qquad
+y(b)=\operatorname{val}(Y)
+\]
+has probability exactly $p^{-2}$: for every choice of $\xi$,
+there is exactly one choice of $\alpha,\beta$ realizing these two
+equalities. In particular, $\xi$ remains uniform in
+$\mathbb F_p^*$ after conditioning on this event.
+
+Under the event, the witness contributes to the query
+$Z=X\cup Y$. Indeed, since $X$ and $Y$ are disjoint,
+\[
+z(c)=x(a)+y(b)=\operatorname{val}(Z)<P<p.
+\]
+We only need to ensure that no incorrect pair contributes to the
+same query, since then every contributing pair is a genuine
+solution and the moment test accepts.
+
+Suppose $p$ is not bad. If an incorrect pair $(a',b')$ contributes
+to $Z$, necessarily
+\[
+a'+b'\equiv c\pmod p.
+\]
+Moreover, $a'\not\equiv a\pmod p$: otherwise $a'=a$ by the
+choice of $p$, and the displayed congruence would imply
+$b'\equiv b\pmod p$, hence $b'=b$, a contradiction.
+
+Consequently,
+\[
+x(a')=x(a)+\xi(a'-a)\pmod p
+\]
+is uniform over $\mathbb F_p\setminus\{x(a)\}$. To contribute to
+$Z$, its mask must be one of the
+$K=\binom{2t}{t}$ subsets of $Z$ of size $t$. Thus each incorrect
+pair counted by $N_p$ contributes with conditional probability at
+most $K/(p-1)\le K/P$. By a union bound, the probability of any
+incorrect contribution is at most $KN_p/P$.
+
+There are exactly $TK$ ordered pairs of disjoint $t$-element
+masks $(X,Y)$, and their witness-hash events are disjoint.
+It follows that
+\[
+\Pr(\text{accept }c\mid p)
+\ge
+\frac{TK}{p^2}
+\left(1-D_p-\frac{KN_p}{P}\right).
+\]
+The bound remains valid when the right-hand side is negative.
+
+Finally, average over the uniformly chosen prime. Since
+$P<p\le2P$, \eqref{eq:three_sum_prime_obstructions} gives
+\[
+\begin{aligned}
+\Pr(\text{accept }c)
+&\ge
+\frac{TK}{4P^2}
+-\frac{TK}{P^2}
+\left(\mathbb E_p D_p+\frac K P\mathbb E_p N_p\right)\\
+&\ge
+\frac{TK}{P^2}
+\left(\frac14-
+O\left(\frac{n\log n}{P}
+       +\frac{n^2K\log n}{P^2}\right)\right).
+\end{aligned}
+\]
+Using $P=\Theta(n2^t\log n)$ and $K\le4^t$, the error term is
+\[
+O\left(2^{-t}+\frac1{\log n}\right)=o(1).
+\]
+Hence the success probability is $\Omega(TK/P^2)$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:integer_three_sum_trimmed}]
+By~\eqref{eq:three_sum_moment_test} a false target is never accepted.
+For a true target, \cref{lem:three_sum_witness_survives} gives
+success probability $\Omega(TK/P^2)$ in each trial. The trials
+are independent, so for a sufficiently large constant $c_0$,
+\[
+R=\left\lceil\frac{c_0P^2\log n}{TK}\right\rceil
+\]
+makes the probability of missing any fixed true target at most
+$n^{-3}$. A union bound over the at most $n$ targets gives total
+error probability at most $n^{-2}$.
+
+It remains to bound the expected running time. Write
+\[
+H=\binom d{\le s},
+\qquad Q=\binom{2t}{\ge s}.
+\]
+By \cref{lem:three_sum_trimmed_convolution}, building the index
+costs $\widetilde O(n+H)$ per trial, and each eligible target
+costs $\widetilde O(Q)$ to query.
+
+For any fixed $p$ and $c$, the hash $z(c)$ is uniform in
+$\mathbb F_p$. Exactly $T=\binom d{2t}$ integers below $P$
+have binary weight $2t$, so the probability that $c$ is eligible
+is $T/p\le T/P$. Thus the expected number of eligible targets
+per trial is at most $nT/P$, and the total expected time is
+\[
+\widetilde O\left(
+R\left(n+H+\frac{nTQ}{P}\right)
+\right).
+\]
+Since $K=\Theta(4^t/\sqrt t)$ and
+$P=\Theta(n2^t\log n)$, we have
+$R=\widetilde O(n^2/T)$. Substituting yields
+\begin{equation}
+\widetilde O\left(
+\frac{n^3}{T}+\frac{n^2H}{T}+\frac{n^3Q}{P}
+\right).
+\label{eq:three_sum_total_time}
+\end{equation}
+
+Increasing $s$ raises the second term and lowers the third. To see
+where they nearly agree, write $H_2$ for binary entropy.
+For $t=\lfloor0.2\lg n\rfloor$,
+$s=\lfloor0.367\lg n\rfloor$, and
+$d=1.2\lg n+O(\log\log n)$, standard binomial-entropy bounds give
+\[
+\begin{aligned}
+\log_n T&=1.2H_2(0.4/1.2)+o(1),&
+\log_n H&=1.2H_2(0.367/1.2)+o(1),\\
+\log_n Q&=0.4H_2(0.367/0.4)+o(1),&
+\log_n P&=1.2+o(1).
+\end{aligned}
+\]
+The three limiting exponents in \eqref{eq:three_sum_total_time} are
+approximately $1.898045$, $1.964011$, and $1.964371$.
+Thus the expected
+running time is $O(n^{1.965})$.
+
+One sieve up to $2P$ lists the primes for uniform sampling in
+$\widetilde O(P)$ time. All ring elements have polynomial magnitude, so each arithmetic
+operation takes $O(1)$ machine-word operations.
+\end{proof}
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro wrote this exposition of the
+integer 3SUM algorithm of Chan, Itakura, Ma, and Yu~\cite{CIMY26}.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

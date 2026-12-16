@@ -1,0 +1,183 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage{needspace}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor,enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newcommand{\E}{\mathbb E}
+\newcommand{\vol}{\operatorname{vol}}
+\setlist{leftmargin=*,itemsep=3pt,topsep=5pt,parsep=0pt}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\title{A Simpler Explicit Expander}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={A Simpler Explicit Expander},pdfauthor={Trevor Vaughn}}
+
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayshortskip}{4pt plus 2pt minus 1pt}
+
+For a set $S$ of vertices, write $\partial S$ for its edge
+boundary and $\vol(S)$ for the sum of its degrees. The conductance
+of a graph is the minimum of
+$|\partial S|/\min\{\vol(S),\vol(V\setminus S)\}$ over nonempty
+proper subsets $S$.
+
+\begin{theorem}
+For every $n\ge2$ we can construct in $O(n)$ time a simple undirected
+graph on $n$ vertices with maximum degree at most ten and conductance
+at least $1/13$. For powers of two the conductance is at least $1/10$.
+\end{theorem}
+
+\section{The construction}
+Gabber and Galil~\cite{GG} use permutations of pairs of residues.
+We use ten involutions on binary words. We want a coin toss to randomize
+a low bit, and a shift to carry this randomness to higher bits.
+
+Start with $N=16^k$ vertices, where $k\ge1$. A vertex is a list of
+five $k$-bit words $x_0,\ldots,x_4$ with XOR zero, so any four
+determine the fifth. Index the words modulo five, and number the bit
+columns from zero starting at the low end. To pick a random neighbor,
+choose a source word $x_i$ uniformly and toss a fair coin.
+\begin{enumerate}
+\item Shift a copy of $x_i$ left by one bit, discarding overflow.
+XOR it into the other four words.
+\item On heads flip the low bits of $x_{i-1}$ and $x_{i+1}$.
+On tails flip those of $x_{i-2}$ and $x_{i+2}$.
+\end{enumerate}
+The XOR stays zero because each column changes in an even number of
+places. Each move is its own inverse since $x_i$ stays fixed. The
+shift contributes nothing to the low column, and the ten moves flip
+the ten distinct pairs of low bits. Thus the graph is simple and
+ten-regular.
+
+\section{Reading the walk backwards}
+Suppose $x_0$ is the source. What determines bit $j$ of $x_1$ after
+the step? For $j>0$ the answer is $x_{1,j}\oplus x_{0,j-1}$, the
+parity of two input bits, one a column lower. For $j=0$ it is
+$x_{1,0}\oplus b$, where $b$ is one for heads and zero for tails.
+The low bit is therefore uniform for every starting vertex.
+
+Following a single bit backwards has already led us to two bits.
+Following a parity is easier. Each selected bit contributes a parity,
+and a bit that occurs twice drops out. Write a parity $P$ as $(-1)$ raised to the sum of
+some selected bits. The five bits in each column sum to zero modulo
+two, so complementing the selection in a column leaves $P$ unchanged.
+Thus we need at most two bits per column. Let $j$ be the lowest
+selected column of a nonconstant parity in this representation.
+We want to reach column zero, where the next coin can cancel the
+parity. We count distance by the \emph{lowest} selected column because
+one uncancelled copy of the coin suffices, however many high bits remain.
+For the vertex $X_t$ after $t$ steps from $x$, we claim
+\begin{equation}\label{eq:parity}
+                     |\E_x P(X_t)|\le 2^j(4/5)^t .
+\end{equation}
+
+The factor $2^j$ allows a parity involving only high bits to take
+longer to become unbiased. We will show that one backwards step
+reduces this factor in expectation by at least a fifth, counting a
+parity with zero conditional mean as having factor zero.
+
+The claim is immediate at $t=0$. Fix the last source $i$ and average
+over the last coin. The two choices of coin differ only in which
+low bits are flipped. Thus they give either opposite signs, which
+cancel, or the same parity of $X_{t-1}$ up to sign. In the latter
+case the parity is still nonconstant since each move is a bijection.
+How does its lowest column change?
+
+For $j>0$, each selected bit in column $j$ outside the source
+contributes a copy of $x_{i,j-1}$. For $j=0$ it contributes the
+coin or its complement, since switching the coin flips all four low
+bits outside the source. One copy lowers $j$ by one, halving $2^j$,
+or gives mean zero if $j=0$. Two copies cancel up to sign.
+\begin{itemize}
+\item \emph{One selected bit in column $j$.} Four choices of source
+halve the factor $2^j$ or give zero. The fifth can at most double it.
+Indeed, a fixed move lowers the lowest selected column by at most
+one. Since the move is its own inverse, it also raises it by at most one.
+\item \emph{Two selected bits in column $j$.} Choosing either selected
+word as the source halves the factor or gives zero. The other three
+choices leave $j$ unchanged. The two copies cancel, and column $j+1$
+can only toggle $x_{i,j}$, so it cannot erase both selected bits.
+\end{itemize}
+This also explains the choice of $2^j$. With a weight $a^j$ for $a>1$ the two
+cases give factors at most $(4/a+a)/5$ and $(2/a+3)/5$.
+Choosing $a=2$ minimizes the first and makes the second just as small.
+Applying the induction hypothesis for each source and averaging gives
+\[
+ |\E_x P(X_t)|
+ \le 2^j(4/5)^{t-1}
+ \max\!\left\{\frac{4\cdot\tfrac12+2}{5},\,
+               \frac{2\cdot\tfrac12+3}{5}\right\}
+ = 2^j(4/5)^t .
+\]
+
+The parities on the four free words form an orthogonal basis, since
+the product of two distinct parities has mean zero under the uniform
+distribution. Thus every mean-zero eigenfunction $f$ of the walk
+matrix $M$ is a linear combination of nonconstant parities. By
+\eqref{eq:parity}, if $Mf=\lambda f$, then
+$\lambda^t f(x)=\E_x f(X_t)=O_f((4/5)^t)$. Taking $x$ with
+$f(x)\ne0$ and letting $t$ grow gives $|\lambda|\le4/5$.
+For a set $S$ of size $m\le N/2$, let $g=\mathbf 1_S-(m/N)\mathbf 1$.
+Since $10(I-M)$ is the graph Laplacian,
+\[
+ |\partial S|=10g^\top(I-M)g\ge2\|g\|_2^2
+             =2m(1-m/N)\ge m .
+\]
+
+\section{Every number of vertices}
+For any power of two $N\ge16$, take the smallest $k$ with
+$16^k\ge N$. Retain the first $\log_2 N$ bits of the four free words,
+reading column by column from low to high. Even in a partially
+retained column, a bit changes only according to the complete
+column below it. Thus every move is well defined on these shorter
+labels, and the low column still distinguishes the moves. Each
+move pairs the completions of one label bijectively with the
+completions of its neighbor. Lifting a set by taking all completions
+therefore multiplies both its size and its edge boundary by $16^k/N$.
+Thus $|\partial S|\ge |S|$ for $|S|\le N/2$, giving conductance at
+least $1/10$.
+
+For an arbitrary $n$, we can fill in the gap by subdividing edges.
+A cut separating two old endpoints still has to cross their path.
+The danger is that many new vertices on one side could give it large
+volume at little cost to the cut. We therefore subdivide at most two
+edges at each old vertex.
+
+Take the largest power of two $N\le n$, using a clique if $N<16$.
+The clique also has at least $m$ crossing edges for every set of
+$m\le N/2$ vertices, since there are $m(N-m)$ such edges. Subdivide $n-N$ distinct edges once each, choosing
+them from two edge-disjoint perfect matchings. Any two moves give such
+matchings. For a clique on $N\ge4$ vertices use alternate edges of a
+Hamiltonian cycle, and for $N=2$ the one edge suffices.
+
+Given a cut of size $b$, consider the side with $m\le N/2$ old
+vertices. Each old crossing edge still accounts for a distinct cut
+edge, so $m\le b$. The new vertices on this side have total degree at
+most $2m+b$. Their edges either cross the cut or meet an old vertex
+on this side, and each old vertex has at most two new neighbors.
+Thus this side has volume at most $10m+2m+b\le13b$, as desired.
+
+Storing the four free words separately lets us compute each neighbor
+in constant time on a word RAM with $\Theta(\log n)$-bit words. Listing
+the edges and subdividing the chosen ones therefore takes $O(n)$ time.
+
+\Needspace{11\baselineskip}
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro produced the construction,
+proof, and exposition presented here.
+
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}

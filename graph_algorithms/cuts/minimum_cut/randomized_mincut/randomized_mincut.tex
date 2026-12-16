@@ -1,0 +1,471 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor,caption,enumitem}
+\usepackage{float,aliascnt,needspace}
+\usepackage{tikz}
+\definecolor{figink}{RGB}{30,65,92}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\Crefname{theorem}{Theorem}{Theorems}
+\Crefname{lemma}{Lemma}{Lemmas}
+\Crefname{algorithm}{Algorithm}{Algorithms}
+\Crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+\newcommand{\E}{\mathbb E}
+
+\title{A Simpler $O(m\log n)$ Algorithm for Minimum Cut}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\hypersetup{pdftitle={A Simpler O(m log n) Algorithm for Minimum Cut},pdfauthor={Trevor Vaughn}}
+\date{}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\begin{document}
+\maketitle
+Let $G=(V,E)$ be an undirected graph with positive edge weights $w_e$.
+We want a nonempty proper subset $S$ of the vertices minimizing the
+weight $w(\delta S)$ of the edges with exactly one endpoint in $S$.
+Write $\lambda$ for this minimum.
+
+\begin{theorem}\label{thm:main}
+For every fixed $a>0$, a randomized algorithm finds a minimum cut of a
+connected weighted undirected graph with $n\ge2$ vertices and $m$ edges
+in $O(m\log n)$ time with probability at least $1-n^{-a}$.
+\end{theorem}
+
+Mu-Xia Sun~\cite{Sun} first achieved this time bound and also
+constructed a cactus representing all minimum cuts. Here we seek one cut.
+
+\section{A minimum cut as an interval}\label{sec:order}
+Fix a minimum cut $C$. Following Karger~\cite{Karger}, suppose we
+have a spanning tree $T$ with at most two edges in $C$. If there is
+just one, doubling every tree edge gives an Euler tour crossing $C$
+exactly twice. Each side of the cut is an interval in the cyclic order
+of first visits. We will see how to find a lightest interval cut in
+linear time.
+
+If two tree edges cross $C$, the tour crosses it four times. In
+\Cref{fig:tour} the two edges of weight one form the unique minimum
+cut. Doubling the path $a,u,v,b$ gives the tour $u,a,u,v,b,v,u$.
+The first visits alternate between the two sides. Adding $ab$ instead
+lets us walk around the cycle and cross the cut only twice.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,
+  vertex/.style={circle,draw=figink,line width=.7pt,minimum size=14pt,
+                 inner sep=0pt,fill=white,font=\small},
+  outside/.style={vertex,fill=figink,text=white},
+  edge/.style={draw=black!85,line width=.74pt},
+  tour/.style={edge,->,shorten >=.6pt},
+  weight/.style={above=1pt,font=\small,inner sep=1pt}]
+  \foreach \offset/\index in {0/0,5.05/1,10.1/2}{
+    \begin{scope}[shift={(\offset,0)}]
+    \node[outside] (a) at (0,0) {$a$};
+    \node[vertex] (u) at (1.13,0) {$u$};
+    \node[vertex] (v) at (2.26,0) {$v$};
+    \node[outside] (b) at (3.39,0) {$b$};
+    \ifcase\index
+       \draw[edge] (a)--node[weight] {$1$}(u)
+                     (u)--node[weight] {$2$}(v)
+                     (v)--node[weight] {$1$}(b);
+       \draw[edge] (a) to[out=-62,in=-118] node[midway,above=1pt,font=\small] {$2$} (b);
+       \node[font=\small] at (1.695,-1.57) {Original graph};
+    \or
+       \foreach \i/\j in {a/u,u/v,v/b}{
+          \draw[tour] (\i) to[bend left=32] (\j);
+          \draw[tour] (\j) to[bend left=32] (\i);
+       }
+       \node[font=\small] at (1.695,-1.57) {Doubled tree \quad $u,a,v,b$};
+    \or
+       \draw[tour] (u)--(a);
+       \draw[tour] (v)--(u);
+       \draw[tour] (b)--(v);
+       \draw[tour,draw=figink,line width=1.05pt] (a) to[out=-62,in=-118] (b);
+       \node[font=\small] at (1.695,-1.57) {Tree with $ab$ \quad $u,a,b,v$};
+    \fi
+    \end{scope}
+  }
+\end{tikzpicture}
+\caption{The filled vertices form one side of the minimum cut.
+Both tours start by going from $u$ to $a$. Below each tour we list
+the vertices in order of first appearance.}\label{fig:tour}
+\end{figure}
+
+In general, deleting the two crossing edges from $T$ leaves three
+components $A,S,B$ in path order. The middle component $S$ is one side
+of the cut. Sun observed that the weight $w(A,B)$ between the two
+outer components is at least half the minimum cut value. Indeed,
+\[
+                2w(A,B)=w(\delta A)+w(\delta B)-w(\delta S)
+                  \ \ge\ \lambda .
+\]
+We will sample edges so that with constant probability we miss $C$
+and pick an odd number of edges joining $A$ and $B$. In the union of the tree and the sample,
+each of $A$ and $B$ then has an even number of edges leaving it.
+The same must hold after we double tree edges to make all degrees
+even. Doubling either crossing edge would make one of these two
+boundaries odd.
+
+\section{The algorithm}\label{sec:algorithm}
+
+We want to miss all $\lambda$ units of $C$ with constant probability,
+yet hit a set of weight $\lambda/2$ with constant probability too.
+This suggests sampling in proportion to weight at scale $\lambda$.
+A constant-factor estimate suffices. Find $U$ with
+$\lambda\le U\le8\lambda$ as in \Cref{sec:scale}. Cap each probability
+at $1/2$ so that even a single heavy edge can randomize the parity.
+We use the same probabilities to build trees and complete tours.
+A \emph{sample} takes each edge $e$
+independently with probability $p_e$, where
+\[
+     p_e=\frac{\min\{w_e,U\}}{2U},\qquad
+     p(D)=\sum_{e\in D}p_e,\qquad \mu=\frac{\lambda}{2U}.
+\]
+On the minimum cut, $p(C)=\mu\in[1/16,1/2]$. Every cut $D$ has
+$p(D)\ge\mu$ since a single capped edge contributes $1/2$.
+Only the analysis uses $\mu$.
+
+Take $r$ to be a sufficiently large multiple of $\log n$. We use
+Sun's \emph{first fit} rule~\cite{Sun} with fresh independent coins on
+each pass. The next edge may depend on everything seen so far,
+provided we choose it before seeing its coin.
+
+\begin{algorithm}[H]
+\caption{Minimum cut}\label{alg:main}
+\begin{enumerate}[leftmargin=2.4em,itemsep=3pt,topsep=3pt]
+\item Start with empty forests $F_1,\ldots,F_r$. Make $r$ passes over
+$E$. On inspecting $e=uv$, with probability $p_e$ add a copy of $e$
+to the first forest in which $u$ and $v$ are disconnected, if any.
+\item For each forest that is a spanning tree $T$, do the following.
+\begin{enumerate}[leftmargin=1.9em,itemsep=2pt,topsep=2pt]
+\item Add a fresh sample to $T$, keeping a separate copy of any
+sampled tree edge. Root $T$ and process the nonroot vertices from
+leaves to root. If the current degree of a vertex is odd, double its
+parent edge.
+\item List the vertices in order of first appearance on an Euler tour.
+Find a lightest interval avoiding the last vertex, measuring its cut
+in the original graph.
+\end{enumerate}
+\item Return the lightest cut found, including an arbitrary singleton
+among the candidates.
+\end{enumerate}
+\end{algorithm}
+
+\paragraph{Completing the tour.}
+Each nonroot degree stays even once fixed. The root then
+has even degree by the handshaking lemma. This use of a tree to
+correct parities also occurs in cycle space sampling~\cite{PT}.
+
+Call $T$ \emph{useful} if it crosses $C$ at most twice. With
+probability at least $1-p(C)\ge1/2$ the fresh sample misses $C$.
+If $T$ crosses $C$ once, that edge must double since every cut of
+an even graph has even size. If $T$ crosses twice, we want an odd
+number of edges between $A$ and $B$ in the sample.
+
+Think of marking each edge independently with probability $2p_e$
+and keeping each marked edge by a fair coin. The edges between $A$
+and $B$ have total sampling probability at least $\mu/2$ even after
+capping. Thus with probability at least $1-e^{-\mu}$ some such edge
+is marked. Its fair coin makes the parity uniform, independently of
+missing $C$.
+
+So for each useful tree, with probability at least $(1-e^{-\mu})/4$
+the tour crosses $C$ exactly twice. Keeping just the first visit to
+each vertex preserves the two cyclic intervals. The side avoiding the
+last vertex is an ordinary interval considered by \Cref{alg:main}.
+
+\section{Packing the trees}\label{sec:packing}
+
+Over the $r$ passes we expect to sample $\mu r$ edges of $C$,
+counting repetitions. Each tree crossing $C$ more than twice uses
+at least three of these copies. We show that first fit completes at
+least $2\mu r/5$ trees with high probability. Since $2/5>1/3$, a
+constant fraction must be useful when the count is close to its mean.
+
+Let $d_t$ be the number of components of $F_t$ minus one, the number
+of edges it still needs. Summing the boundaries of the components
+shows that the edges between them have total sampling probability
+at least $\mu d_t/2$. A sampled edge joining two components may go
+to an earlier forest. A single edge may fit in all $r$ forests but
+reduce just one deficit. To count it toward all of them, give the
+first eligible forest a constant fraction of the total weight of
+the eligible forests. Geometric weights do this for every suffix.
+Following Sun, set
+\[
+              \Phi=\sum_{t=1}^r q^{t-1}d_t,\qquad q=9/10 .
+\]
+
+\Needspace{8\baselineskip}
+\begin{lemma}\label{lem:pass}
+If $\Phi$ and $\Phi'$ are the potentials before and after a pass,
+then $(1+\mu/20)\E\Phi'\le\E\Phi$.
+\end{lemma}
+\begin{proof}
+Just before flipping the coin for $e$, let $I_e$ be the set of indices
+of forests in which its endpoints are disconnected. If $I_e$ is nonempty,
+a successful flip decreases $\Phi$ by
+\[
+          q^{\min I_e-1}\ \ge\ (1-q)\sum_{t\in I_e}q^{t-1}.
+\]
+If $I_e$ is empty the sum is zero. Conditioning just before each
+flip and adding gives
+\[
+     \E[\Phi-\Phi']\ \ge\
+     (1-q)\E\sum_{t=1}^r q^{t-1}\!\sum_{e:\,t\in I_e}p_e .
+\]
+Every edge between final components of $F_t$ also joined different
+components when inspected. Thus the inner sum is at least $\mu d'_t/2$
+for the final deficit $d'_t$, giving $\E[\Phi-\Phi']\ge(\mu/20)\E\Phi'$.
+\end{proof}
+
+\paragraph{Completing the trees.}
+The component partitions are nested. Whenever an edge joins a forest
+its endpoints are already connected in all earlier forests. Thus the
+completed trees form a prefix. If fewer than $2\mu r/5$ trees finish,
+the first incomplete forest alone contributes at least $q^{2\mu r/5}$
+to the final potential. Initially $\Phi\le10n$, so \Cref{lem:pass}
+and Markov's inequality bound the probability of this event by
+\[
+       10n\,\frac{(10/9)^{2\mu r/5}}{(1+\mu/20)^r}
+           \ \le\ 10n\exp\left(-\frac{\mu r}{315}\right).
+\]
+Here $\log(10/9)\le 1/9$ and $\log(1+\mu/20)\ge\mu/21$.
+
+\paragraph{Counting crossings.}
+Let $X$ count sampled edges of $C$ over all passes. This is a sum
+of independent indicators. We could toss all coins in advance and merely reveal
+them in the inspection order. By Chernoff, $X\le 11\mu r/10$ except
+with probability $e^{-\Omega(r)}$. If we finish $k\ge2\mu r/5$ trees,
+of which $g$ are useful, then
+\[
+         3k-2g\le X\le 11\mu r/10,
+         \qquad\text{so}\qquad g\ge \mu r/20 .
+\]
+Fix any outcome of the passes with $g\ge\mu r/20$. The fresh samples
+are independent, so the probability that none reveals $C$ is at most
+$e^{-\Omega(r)}$. Altogether the failure probability is at most
+$n^{-a}$ for any fixed $a>0$ by taking $r=\lceil c_a\log n\rceil$
+for a sufficiently large constant $c_a$.
+
+We now implement a pass and a search for a lightest interval, each
+in $O(m)$ time.
+
+\section{One search for all the forests}\label{sec:search}
+
+Visit the vertices one at a time, inspecting each edge when we
+visit its first endpoint. For empty forests we would like the first
+sampled edge reaching an unvisited $v$ to go into $F_1$, the next
+into $F_2$, and so on. For the second edge $uv$ to go into $F_2$,
+$u$ must already be connected to $v$ in $F_1$. Maximum adjacency
+search~\cite{NI} ensures this simultaneously for all the forests.
+
+Call a component \emph{touched} if it contains a vertex visited in the
+current pass. The \emph{key} of an unvisited vertex counts the forests
+in which its component is touched. By nesting these form a prefix.
+All keys start at zero on each pass.
+
+\begin{algorithm}[H]
+\caption{One pass of first fit}\label{alg:search}
+\begin{enumerate}[leftmargin=2.4em,itemsep=3pt,topsep=3pt]
+\item Visit an unvisited vertex $u$ of maximum key, recording its key
+just before the visit. Mark its components touched in all forests
+and update keys before inspecting its edges.
+\item For each $uv$ with $v$ unvisited, if $uv$ is sampled and $v$
+has current key $s<r$, add $uv$ to $F_{s+1}$. Mark the joined
+component touched there and update keys before the next edge.
+\item Repeat until all vertices have been visited.
+\end{enumerate}
+\end{algorithm}
+
+\paragraph{Why the key gives the first fit.}
+Suppose all insertions so far have followed first fit, so the
+partitions are still nested. Fix a forest $F_t$. At most one touched
+component has unvisited vertices. Indeed, once a visit starts a
+component, its unvisited vertices have key at least $t$, and all
+vertices in untouched components have key less than $t$. The search
+must finish this component before starting another. Each insertion
+in $F_t$ only enlarges the current component by joining an untouched
+one.
+
+Thus while inspecting the edges of $u$, an unvisited $v$ is connected
+to $u$ in $F_t$ exactly when its key is at least $t$. This proves
+the rule for the next insertion. It also shows that the final
+components of $F_t$ are intervals of the visit order. A new interval
+starts exactly when the recorded key is less than $t$.
+
+\paragraph{Storing the components.}
+Keep the previous visit order as a path, labeling each gap by the
+recorded key of the vertex on its right. Initially use any order
+with zero labels. The gaps of label at least $t$ connect precisely
+the components of $F_t$ at the start of the pass. This one path
+describes all $r$ partitions. We store the forest edges separately.
+
+\paragraph{Raising the keys.}
+Adding $uv$ to $F_{s+1}$ touches the component of $v$ in this
+forest. Since it was untouched, it is still a component from the
+start of the pass. The same holds for every component first touched
+by visiting a vertex. So both operations raise a vertex to some key
+$y$, where $y=s+1$ for an insertion and $y=r$ for a visit. At each
+newly reached level $t$, we raise the entire old component of the
+vertex in $F_t$ to at least $t$.
+
+For example, suppose the old order gives the labeled path
+\[
+   a \ \overset{1}{\rule[.23em]{2.5em}{.45pt}}\ b
+     \ \overset{3}{\rule[.23em]{2.5em}{.45pt}}\ c
+     \ \overset{2}{\rule[.23em]{2.5em}{.45pt}}\ d
+     \ \overset{0}{\rule[.23em]{2.5em}{.45pt}}\ e .
+\]
+Visiting $c$ first gives $a,b,d,e$ keys $1,3,2,0$, the minimum
+labels on their respective paths to $c$. If the next sampled edge
+from $c$ goes to $a$, it enters $F_2$ and raises $a$'s key to two.
+Suppose we now visit $b$ and sample $ba$. This edge enters $F_3$,
+even though $a$ and $b$ were disconnected in $F_2$ at the start
+of the pass.
+
+Start with the path in one piece of key zero. Keep a common key
+on each piece. To raise $v$ to $y$, find its piece by predecessor
+among the left endpoints (\Cref{sec:positions}). If all internal
+gaps have label greater than $y$, give the piece key $y$. Otherwise
+split at a minimum gap of label $d\le y$, give both halves key $d$,
+and continue on the half containing $v$. Indeed, the raise reaches
+the entire piece through level $d$ and cannot cross the gap above
+$d$. We never need to cross it again since both sides now have key
+at least $d$.
+
+The tree of splits at minimum gaps is the Cartesian tree of the gap
+labels. Build it in linear time by keeping the right spine on a stack,
+popping larger labels as each gap arrives. Each split adds one left
+endpoint. A visit leaves a singleton, which we discard while keeping
+its position in the set of left endpoints.
+
+Keep unvisited pieces in buckets by key. A mask of nonempty buckets
+fits in $O(1)$ words since $r=O(\log n)$. Visit the first vertex of
+any piece of maximum key. With at most $n-1$ splits, the pass takes
+$O(m)$ time.
+
+\subsection{Finding the sampling scale}\label{sec:scale}
+We use the empty-forest case of \Cref{alg:search} to find $U$ by
+contraction, following Matula~\cite{Matula}. With $N$ current vertices
+and $M$ edges, record the minimum weighted degree $d$. Suppose each
+edge supplies one copy per $\eta$ units of weight and we contract
+the components of the last of $k$ forests. A cut lost to contraction
+must supply at least $k$ copies, so we want $k\eta$ comparable to $d$.
+Rounding down can leave almost $M\eta$ weight unrepresented. To
+keep this within a small fraction of $Nd$, take $k$ at least $M/N$.
+Specifically, set
+\[
+             k=\lceil M/N\rceil,\qquad
+             \eta=\frac{d}{8k},\qquad
+             c_e=\min\{k,\lfloor w_e/\eta\rfloor\}.
+\]
+Start with $k$ empty forests and offer $c_e$ copies of each edge in
+succession. Since the old components are singletons, this just adds
+$c_e$ to the unvisited endpoint's key, capped at $k$. Contract the
+components of $F_k$, retaining the original weights of surviving
+edges. Repeat down to one vertex and let $U$ be the least recorded degree.
+
+Every recorded degree is the weight of a cut. In the first round
+contracting across $C$, two vertices on opposite sides are connected
+in all $k$ forests. Each forest uses a distinct copy across $C$,
+so $\lambda\ge k\eta=d/8$. Thus $\lambda\le U\le8\lambda$.
+
+Every copy of a surviving edge went into the first $k-1$ forests,
+so none of these edges reached the cap. Allowing for rounding, the total
+surviving weight is at most $\eta((k-1)(N-1)+M)\le Nd/4$. Each
+singleton contributes at least $d$ to the sum of surviving degrees,
+so there are at most $N/2$ singletons and at most $3N/4$ vertices
+remain. Scanning buckets for a maximum costs $O(Nk+M)$ per round
+since the key increases sum to at most $Nk$. This gives $O(m\log n)$
+time in total.
+
+\section{Finding a lightest interval}\label{sec:interval}
+Number the vertices $1,\ldots,n$ in order of first visits. Sweep
+the right endpoint $j$ from $1$ to $n-1$. For each start $i\le j$,
+write $D_i=w(\delta[i,j])$. Appending $j$ adds its weighted degree to
+every old value. For each edge $uj$ with $u<j$, subtract $2w_{uj}$
+from the prefix $i\le u$, since the edge is internal for exactly these
+starts. Finally append $D_j=\deg(j)$.
+
+We only need the minimum. Write $f_i=\min_{h\le i}D_h$ and keep
+the last value of $f$ together with the positive drops
+$g_i=f_{i-1}-f_i$ for $i>1$. A common addition changes only the
+last value. When we append $D_j$, the new drop is
+$\max\{f_{j-1}-D_j,0\}$ for $j>1$, and the new last value is
+$\min\{f_{j-1},D_j\}$.
+
+\paragraph{Decreasing a prefix.}
+Suppose we decrease $D_1,\ldots,D_u$ by $x$. Through $u$ all prefix
+minima decrease by $x$. After $u$ they become $\min\{f_i,f_u-x\}$.
+Thus we cancel $x$ units of drops after $u$, in order. If the drops
+run out, subtract the amount left over from the last value.
+
+For instance, if $f=(9,9,6,4,4,1)$ and we decrease the first two
+values of $D$ by four, then $f$ becomes $(5,5,5,4,4,1)$. The drop
+of three disappears and the next drop falls from two to one.
+
+Keep the positions of the positive drops, always retaining position
+one. The last retained position through $j$ attains the minimum.
+Start with all positions present, including future starts, and delete
+a position as soon as its drop is zero. To cancel drops, repeatedly
+take the successor of $u$, stopping before $j$. Each query either
+finishes an edge or erases a position, giving $O(m)$ time. Save the
+best pair of endpoints.
+
+\paragraph{Predecessors and successors.}\label{sec:positions}
+In \Cref{sec:search} we only insert positions, and here we only
+delete them. Store a bit mask per block of $\Theta(\log n)$ positions.
+Find the nearest set bit within a block by a bit scan. To skip empty blocks,
+have every block in a maximal empty run point to a shared record of
+the run's endpoints. A block changes emptiness at most once.
+When a run splits or two runs merge, keep the record on the larger
+side and change pointers on the smaller side. Each block changes
+pointers $O(\log n)$ times by halving or doubling, so the total cost
+over all blocks is $O(n)$. Bit scans can use a table on
+$\max\{1,\lfloor(\log_2 n)/2\rfloor\}$ bits.
+
+\paragraph{Running time.}
+There are $r$ passes and at most $r$ tours. Forming the even graph,
+taking an Euler tour and sweeping the resulting order each take
+$O(m)$ time per tree. Together with \Cref{sec:scale} this proves
+\Cref{thm:main}.
+
+We count arithmetic on weights and sums, including rounding a bounded
+quotient, in constant time. Word-sized integer weights suffice. Combine
+parallel edges by two bucket sorts so that $m\le n^2$. For bounded
+randomness, round probabilities to multiples of $2^{-b}$. Coupling
+each flip to its rounded version with the same uniform draw, the
+probability that any outcome changes is at most $2mr\,2^{-b}$.
+Use exponent $a+1$ above and take $b=O_a(\log n)$ sufficiently large.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro developed and analyzed the
+simpler minimum cut algorithm presented here and wrote this paper.
+
+\Needspace{15\baselineskip}
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

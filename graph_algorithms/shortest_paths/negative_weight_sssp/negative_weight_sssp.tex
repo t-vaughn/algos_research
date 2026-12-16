@@ -1,0 +1,699 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,enumitem,aliascnt,caption,needspace}
+\usepackage{algorithm}
+\usepackage[indLines=true,noEnd=true,rightComments=true,italicComments=true]{algpseudocodex}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\title{Deterministic Negative-Weight Shortest Paths}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Deterministic Negative-Weight Shortest Paths},pdfauthor={Trevor Vaughn}}
+
+\makeatletter
+\providecommand{\theHALG@line}{}
+\renewcommand{\theHALG@line}{\thealgorithm.\arabic{ALG@line}}
+\makeatother
+\begin{document}
+\maketitle
+Let $G=(V,E,w)$ be a directed graph with $n$ vertices, $m$ arcs and
+integral weights $w(e)\ge-W$, where $W\ge1$. Given a source $s$,
+we seek shortest paths from $s$ or a negative cycle anywhere in $G$.
+
+\begin{theorem}[Deterministic negative-weight shortest paths]
+\label{thm:nw_sssp}
+For a directed graph with integral weights at least $-W$, one can
+find a negative-weight cycle or compute exact single-source shortest
+paths deterministically in
+\[
+ O\!\left((m+n\log\log n)\log^2n\log\log n\log(nW)\right)
+\]
+time.
+\end{theorem}
+
+\section{Reweighting and padding}
+
+A potential $p:V\to\mathbb R$
+reweights an arc $u\to v$ to $w(u,v)+p(u)-p(v)$. This leaves every
+cycle weight unchanged and shifts the weight of every $s$--$t$ path
+by the same amount. If all reduced weights are nonnegative, Dijkstra
+finishes the problem. We discard nonnegative self-loops (a negative
+self-loop is already a certificate), and for each ordered pair keep
+only a cheapest arc. This preserves distances and the existence of
+a negative cycle, and gives $m=O(n^2)$.
+
+It is enough to make the reduced weights progressively less negative.
+Given a lower bound $-W$, define $c(e)=w(e)+W/2$. A potential satisfying
+\begin{equation}
+ p(v)\le p(u)+c(u,v)\qquad(u\to v\in E)
+ \label{eq:nw_feasibility}
+\end{equation}
+raises the lower bound on the reduced $w$-weights from $-W$ to
+$-W/2$. Repeating this operation and using integrality at the end
+will recover exact distances. We concentrate first on one such
+\emph{scaling step}: find a feasible $c$-potential or a negative
+$w$-cycle.
+
+\paragraph{How far must we follow a negative walk?}
+Initialize every label to zero and decrease labels by relaxing
+arcs of cost $c$. Every label is the cost of some walk. If an
+inequality in \eqref{eq:nw_feasibility} still fails, appending its
+arc to the walk at the tail gives a walk cheaper than the label
+at the head. In particular, its $c$-cost is negative.
+
+Suppose we have already accounted for all short walks. We would
+like a remaining violation to exhibit a walk so negative in the
+original weights that we can afford to close it into a cycle.
+For a walk $P$ with $c(P)<0$, the saving $W/2$ per arc gives
+$w(P)<-|P|W/2$, where $|P|$ counts arcs. How can we measure
+distance so that this saving covers a return path?
+
+A nonnegative length that dominates $w$ will upper bound the cost
+of returning. Take the positive part of $c$,
+\begin{equation}
+ \ell(e)=\max\{c(e),0\},\qquad H=(V,E,\ell).
+ \label{eq:nw_clipped_length}
+\end{equation}
+Clipping adds at most $W/2$ per arc since $c(e)\ge-W/2$.
+Thus $\ell(P)\le c(P)+|P|W/2$, just what the saving can pay for.
+In terms of individual arcs we have
+\begin{equation}
+ w(e)\le\ell(e),\qquad w(e)\le2c(e)-\ell(e).
+ \label{eq:nw_weight_bounds}
+\end{equation}
+Consequently, a walk $P$ satisfying
+\begin{equation}
+ c(P)<0,\qquad \ell(P)>d
+ \label{eq:nw_failure_certificate}
+\end{equation}
+has $w(P)\le2c(P)-\ell(P)<-d$. If its end can reach its start
+along a path of $\ell$-length at most $d$, then adjoining that path
+gives a negative closed walk, and hence a negative cycle.
+
+This explains the diameter requirement. A set $S$ has weak
+$\ell$-diameter at most $d$ if every ordered pair of vertices in $S$
+can be connected by a path of $\ell$-length at most $d$ \emph{in the
+whole graph $H$}. These connecting paths need not stay in $S$.
+Our recursion will maintain a slightly more convenient version:
+except at the initial distance scale, there is an anchor $a$ with
+\begin{equation}
+ \operatorname{dist}_H(a,v),\
+ \operatorname{dist}_H(v,a)\le d/2
+ \quad\text{for every }v\in S.
+ \label{eq:nw_anchor}
+\end{equation}
+The two anchor paths concatenate to the return route needed above.
+At the initial scale we can instead choose $d\ge nW$: a walk of
+$w$-weight less than $-d$ cannot become a simple path after removing
+only nonnegative cycles, since a simple path has at most $n-1$ arcs,
+each of weight at least $-W$.
+
+Once $d<W/2$, either
+all arcs of $G[S]$ have $c(e)\ge0$, in which case the zero potential
+is feasible, or some arc $u\to v$ has $w(u,v)=c(u,v)-W/2<-W/2$.
+The anchor gives a return route from $v$ to $u$ of $\ell$-length,
+and therefore $w$-weight, at most $d<W/2$. The arc and return route
+form a negative cycle. There is no need to decompose further at
+this scale.
+
+\paragraph{Why padding makes pieces mergeable.}
+How can we account for walks of $\ell$-length at most $d$ without
+relaxing one arc at a time? A walk of length zero may already use
+many negative arcs. If we solve smaller pieces recursively, each
+piece's potential lets Dijkstra handle an entire subwalk there in
+one pass. We need to control how often a walk makes us revisit a
+piece. This is the role of Li's padded decomposition~\cite{Li}.
+
+Consider an ordered pair of overlapping children $(A_1,A_2)$
+covering a set $A$. A vertex in $A_1\cap A_2$ can be treated as
+belonging to either child. If we process child $2$ before child $1$,
+a walk can move freely from color $2$ to color $1$, but a move from
+color $1$ to color $2$ may force us to restart the processing.
+Only a walk from $A_1\setminus A_2$ to $A_2\setminus A_1$ is
+\emph{forced} to make this unfavorable change: an occurrence in the
+overlap can be colored to avoid it.
+
+We therefore require the two exclusive regions to be separated by
+clipped distance $\delta$ in precisely that direction. Call an
+ordered split $(A_1,A_2)$ \emph{$\delta$-padded} if
+\begin{equation}
+ \operatorname{dist}_{H[A]}(u,v)\ge\delta
+ \quad(u\in A_1\setminus A_2,\ v\in A_2\setminus A_1).
+ \label{eq:nw_padded_split}
+\end{equation}
+The graph $H[A]$ is induced on $A$. There is no corresponding
+condition in the reverse direction, because reverse changes are
+already compatible with the processing order.
+
+An ordered cover $\mathcal Y=(Y_1,\ldots,Y_k)$ can be built by
+repeatedly replacing one member by a padded ordered split. A
+\emph{coloring} of a walk assigns each vertex occurrence an index
+of a child containing it; a coloring is nonincreasing if these
+indices never increase. Occurrences of the same vertex may have
+different colors.
+
+\begin{lemma}[Padding under refinement]
+\label{lem:nw_padding}
+If an ordered cover is obtained by $\delta$-padded refinements,
+then every walk in the original set of $\ell$-length less than
+$\delta$ has a nonincreasing coloring by the final cover.
+\end{lemma}
+\begin{proof}
+Start with the constant coloring of the one-member cover. Suppose
+a nonincreasing coloring is available before splitting a member
+$A$ into $(A_1,A_2)$. The occurrences colored $A$ form one
+consecutive interval. In this interval use color $2$ until the
+first occurrence in $A_1\setminus A_2$, then use color $1$.
+If no such occurrence exists, use color $2$ throughout. After the
+first $A_1$-exclusive occurrence there can be no
+$A_2$-exclusive occurrence: the intervening subwalk lies in $A$
+and would have length at least $\delta$. Thus every new color is
+valid and the sequence is nonincreasing. Replacing one color by two
+consecutive colors does not change the order of the other intervals.
+Repeat for every refinement.
+\end{proof}
+
+The strength of this lemma is that the width is not lost when many
+balls are removed. We need not pay a separate crossing bound for
+each split; any walk shorter than $\delta$ is compatible with the
+\emph{entire} final cover.
+
+\section{Merge with reverse Dijkstra sweeps}
+Suppose $\mathcal Y=(Y_1,\ldots,Y_k)$ is such a cover of $S$, and
+we have feasible $c$-potentials $\phi_i$ on $G[Y_i]$. Initialize
+$D(v)=0$ for every $v\in S$, representing a length-zero walk from
+an arbitrary starting vertex. We decrease labels only through
+actual $c$-walks, but we do not insist on finding the exact minimum.
+
+One \emph{reverse sweep} processes $Y_k,Y_{k-1},\ldots,Y_1$.
+Within $Y_i$, run multi-source Dijkstra using the nonnegative
+reduced costs
+$c_{\phi_i}(u,v)=c(u,v)+\phi_i(u)-\phi_i(v)$, starting with
+labels $D(v)-\phi_i(v)$, and then add $\phi_i$ back. Equivalently,
+the update performs the exact closure
+\begin{equation}
+ D(v)\gets\min_{u\in Y_i}
+ \left(D(u)+\operatorname{dist}_{c,G[Y_i]}(u,v)\right)
+ \qquad(v\in Y_i).
+ \label{eq:nw_child_closure}
+\end{equation}
+After that Dijkstra call, relax every arc of $G[S]$ whose tail lies
+in $Y_i$, even if its head is outside $Y_i$. For example, with
+two children an arc from $Y_2\setminus Y_1$ to $Y_1\setminus Y_2$
+belongs to neither
+induced graph. Relaxing it now lets the next Dijkstra call use the
+improved label in the same sweep.
+
+A reverse sweep handles a nonincreasing-colored walk: Dijkstra
+handles its successive portions inside each child, and outgoing
+relaxations move to the next, smaller child index. The global label
+of a vertex automatically transfers between children containing it.
+The final outgoing relaxation may also handle \emph{one arbitrary
+edge}, regardless of the next child's index. This is the only
+property of a sweep that we need.
+
+A longer walk can be divided into short portions and a few separating
+edges. Scan it in order, and whenever the next edge would bring the
+current portion's $\ell$-length to at least $\delta$, set that edge
+aside and start a new portion. Each portion has length less than
+$\delta$ and hence a nonincreasing coloring; each portion together
+with its following set-aside edge has length at least $\delta$.
+These disjoint blocks show that a walk of length at most $d$ has at
+most $\lfloor d/\delta\rfloor$ set-aside edges. One sweep handles a
+portion and its following edge, so
+\begin{equation}
+ q:=1+\left\lfloor\frac d\delta\right\rfloor
+ \label{eq:nw_sweep_parameter}
+\end{equation}
+sweeps dominate the cost of every walk of $\ell$-length at most $d$.
+In particular, a walk can have arbitrarily many negative-cost edges
+of clipped length zero without requiring extra sweeps.
+
+After the sweeps, check all original feasibility inequalities on
+$G[S]$. If they hold, $D$ is a feasible potential. Otherwise,
+some $u\to v$ has $D(u)+c(u,v)<D(v)$. Since $D(u)$ is the cost
+of a represented walk, appending this edge gives a walk $P$ with
+$c(P)<D(v)\le0$. If $\ell(P)\le d$, the preceding domination
+property would imply $D(v)\le c(P)$, a contradiction. Thus $P$
+satisfies \eqref{eq:nw_failure_certificate}. This is why approximate
+short-walk labels suffice: a single scan for feasibility converts
+any remaining error into the failure certificate we want.
+
+\begin{algorithm}[H]
+\caption{Merging a padded ordered cover}
+\label{alg:nw_merge}
+\begin{algorithmic}[1]
+\Function{Merge}{$S,d,\delta,(Y_i,\phi_i)_{i=1}^k$}
+ \State $q\gets1+\lfloor d/\delta\rfloor$; $D(v)\gets0$ for every $v\in S$
+ \For{$t=1,\ldots,q$}
+   \For{$i=k,k-1,\ldots,1$}
+     \State Run multi-source Dijkstra on $G[Y_i]$ with costs $c_{\phi_i}$
+        and starting labels $D-\phi_i$; restore labels by adding $\phi_i$
+     \State Relax every $u\to v$ in $G[S]$ with $u\in Y_i$
+   \EndFor
+ \EndFor
+ \If{$D(v)\le D(u)+c(u,v)$ for every arc $u\to v$ of $G[S]$}
+   \State \Return $D$
+ \Else
+   \State \Return a violating arc and the predecessor pointers
+ \EndIf
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+Predecessor pointers also suffice to recover a certificate without
+expanding the possibly very long represented walk. Whenever a label
+is strictly improved, retain the predecessor used in that update.
+For every final predecessor arc $u\to v$,
+$D(v)\ge D(u)+c(u,v)$: the label of $u$ may only have decreased
+since the pointer was set. A predecessor cycle therefore has
+$c$-weight at most zero and strictly negative $w$-weight. If the
+predecessor graph is acyclic, tracing the pointers from a violated
+edge yields an actual walk of cost at most its tail label; appending
+the violated edge gives the required long negative walk.
+
+For the running time, use the vertex mass
+\begin{equation}
+ \omega(v)=\deg_G(v)+\lambda,\quad
+ \lambda=\left\lceil\log_2\log_2(4n)\right\rceil,\qquad
+ M(A)=\sum_{v\in A}\omega(v).
+ \label{eq:nw_mass}
+\end{equation}
+Degrees count both incoming and outgoing arcs in the original graph.
+Scale the dyadic keys to integers and add a common offset to make them nonnegative.
+We assume the resulting keys fit in one word. Thorup's priority
+queue~\cite{Thorup} supports insertion and decrease-key in constant
+time and delete-min in $O(\log\log n)$ time (see also
+\cite[Theorem~1]{integer_priority_queues}). Thus Dijkstra's algorithm
+processes $G[A]$ in $O(M(A))$ time. If
+$I=\sum_i M(Y_i)$ is the \emph{incidence mass} of the cover, one
+sweep costs $O(I)$ and the merge costs
+\begin{equation}
+ O\!\left(\left(1+\frac d\delta\right)I\right).
+ \label{eq:nw_merge_time}
+\end{equation}
+The remaining task is to construct a cover with large padding
+width $\delta$, small incidence mass, and enough progress to pay for
+its recursive calls.
+
+\section{Credits for progress in the recursion}
+The overlap that saves sweeps also duplicates recursive work.
+How much more overlap can we afford when a split cuts off a tiny
+piece? We use Duong's size-sensitive accounting~\cite{Duong}.
+
+A mass-$b$ piece has roughly $\log_2b$ possible size-halving levels
+left; a scale-$d$ piece has roughly $\log_2(4d/W)$ possible halvings
+before $d<W/2$. Assigning each unit of mass a credit for each
+remaining level suggests the potential
+\begin{equation}
+ \Psi(b,d)=b\left(\log_2b+\log_2\frac{4d}{W}\right),\qquad
+ \Psi(0,d)=0.
+ \label{eq:nw_potential}
+\end{equation}
+We do not require every recursive call to halve mass or scale.
+Instead, the exact decrease in this potential will pay for work even
+when a split extracts a very small piece.
+
+Halving the scale of a child of mass $b$ saves exactly $b$ credits.
+For a disjoint same-scale split of mass $r$ into $b$ and $r-b$, the
+saving is
+\begin{equation}
+ \begin{aligned}
+ \kappa(r,b)
+ &=r\log_2r-b\log_2b-(r-b)\log_2(r-b)\\
+ &=b\log_2\frac rb+(r-b)\log_2\frac r{r-b}.
+ \end{aligned}
+ \label{eq:nw_entropy_credit}
+\end{equation}
+The first term counts the size levels skipped by the extracted mass:
+each of its $b$ units belonged to a size-$r$ problem and now belongs
+to a size-$b$ one, saving $\log_2(r/b)$ levels. The remaining
+$r-b$ units also save a little, since their problem shrinks. In
+particular, for $0<b\le r/2$,
+\begin{equation}
+ b\log_2(r/b)\le\kappa(r,b)
+ \le b\log_2(r/b)+\frac b{\ln2},\qquad
+ \kappa(r,b)\ge2b.
+ \label{eq:nw_entropy_bounds}
+\end{equation}
+The last inequality follows from concavity of binary entropy.
+The smaller the extracted core relative to its parent, the more
+credits it earns \emph{per vertex}. This matters because a tiny ball
+may have a boundary too large to be paid for by merely $O(b)$ work.
+
+To make a split padded, retain a surrounding shell of mass $\sigma$
+in \emph{both} children. A duplicated unit is processed again, and
+may participate in later recursive calls. Its extra potential is at
+most $O(L)$, where
+\begin{equation}
+ M_0=M(V),\qquad L=\left\lceil\log_2(2M_0)\right\rceil.
+ \label{eq:nw_L}
+\end{equation}
+Indeed, in the relevant range $W/4\le d'\le2nW$,
+\begin{equation}
+ \Psi(b+\sigma,d')-\Psi(b,d')\le6L\sigma
+ \quad(0\le b\le b+\sigma\le M_0).
+ \label{eq:nw_copy_cost}
+\end{equation}
+This follows by differentiating $\Psi$ with respect to its mass;
+the derivative is
+$\log_2 b+(\ln2)^{-1}+\log_2(4d'/W)\le6L$.
+Thus a light core of mass $b<r/2$, whose separation earns
+$\kappa(r,b)=\Theta(b(1+\log_2(r/b)))$, can afford a shell of mass
+\begin{equation}
+ \sigma\le\frac{\theta}{L}\,b
+ \left(1+\log_2\frac rb\right),\qquad\theta=1/256.
+ \label{eq:nw_shell_budget}
+\end{equation}
+The $1/L$ compensates for the future work of boundary copies; the
+$\log(r/b)$ comes from the saved size levels. We will use the same
+rule for large balls, where the additive $1$ supplies a shell
+allowance even when $b$ is close to $r$.
+
+\section{Finding thin shells by growing balls}
+Consider an instance $(S,d)$ with $M=M(S)$ and a current residual
+$R\subseteq S$ of mass $r>M/2$. In the nonnegative graph $H[R]$,
+choose a center $z$ and grow either its outward balls
+$C_t^+=\{v:\operatorname{dist}_{H[R]}(z,v)\le t\}$ or inward balls
+$C_t^-=\{v:\operatorname{dist}_{H[R]}(v,z)\le t\}$.
+For either orientation, at radius $t$ take the core $C=C_t^\pm$
+and the pad $B=C_{t+\delta}^\pm$. Its shell is $B\setminus C$;
+write $b=M(C)$ and $\sigma=M(B\setminus C)$. Accept it when
+\eqref{eq:nw_shell_budget} holds, with $r$ fixed during the search.
+Otherwise replace $C$ by $B$ and try the next radius. Start with
+radius zero, including every vertex at zero distance. A ball is
+\emph{light} if $b<r/2$, and \emph{heavy} otherwise.
+
+The same boundary allowance that pays for overlap also bounds the
+number of unsuccessful increments. While the ball is light, set
+$x=\log_2(r/b)>1$, its remaining number of size-halving levels.
+If the shell test fails, the ball grows from mass $b$ to
+\[
+ b'>b\left(1+\frac{\theta(1+x)}L\right),
+ \qquad x=\log_2(r/b).
+\]
+Since $1<x\le L$ and $\theta\le1/2$, we have
+$0\le\theta(1+x)/L\le2\theta\le1$.
+For $0\le u\le1$, concavity gives
+$\log_2(1+u)\ge u$, by comparing with the chord
+joining $(0,0)$ and $(1,1)$. Therefore
+\begin{equation}
+\begin{aligned}
+ x'
+ =\log_2(r/b')
+  =x-\log_2(b'/b)
+ <x-\log_2\left(1+\frac{\theta(1+x)}L\right)
+ \le x-\frac{\theta(1+x)}L
+ \le\left(1-\frac{\theta}L\right)x.
+\end{aligned}
+\label{eq:nw_ball_growth}
+\end{equation}
+Thus each failed test reduces the logarithmic size deficit
+$x$ by a factor of at least $1-\theta/L$. Starting from
+$x\le L$, after $O(L\log L)$ failures we must have $x\le1$,
+meaning that the ball has become heavy.
+Once heavy, every further rejection
+grows its mass by at least $1+\theta/L$, so there can be only
+$O(L)$ additional rejections before the mass would exceed $r$.
+
+Fix a sufficiently large constant $C_0$ and use
+\begin{equation}
+ Q=8\left\lceil C_0L\log_2(2L)\right\rceil,
+ \qquad\delta=\frac dQ.
+ \label{eq:nw_padding_width}
+\end{equation}
+Every search finds a light thin shell or reaches half the residual
+within radius $d/8$. If continued after becoming heavy, it finds
+a thin shell within another $d/8$. Thus every returned pad has
+radius at most $d/4$. Our earlier merge bound now gives
+$q=Q+1=O(L\log L)$ sweeps for each recursive instance.
+For a heavy ball, \eqref{eq:nw_shell_budget} also gives
+$\sigma\le2\theta r/L$.
+
+\paragraph{One residual and two directions.}
+The ball direction determines the order of its split. An outward
+ball $(C,B)$ yields
+\begin{equation}
+ (B,\ R\setminus C).
+ \label{eq:nw_out_split}
+\end{equation}
+Its exclusive regions are $C$ and $R\setminus B$; going from the
+former to the latter costs at least $\delta$ in $H[R]$, by the
+triangle inequality for distance from $z$. Thus this split is
+$\delta$-padded. For an inward ball, the separated direction is
+from $R\setminus B$ into $C$, so the valid order is
+$(R\setminus C,B)$.
+
+Maintain one residual $R$, initially $S$, inside one ordered cover,
+initially $(S)$. While $M(R)>M/2$, choose $z\in R$ and race the two
+ball searches in $H[R]$, advancing them with comparable work budgets.
+If either finds a thin \emph{light} ball first, replace $R$ by its
+ordered padded split and remove $C$ from the residual. Its padded
+child stays in the cover. The cores removed in successive rounds
+are disjoint. Inward and outward choices may alternate because each
+operation is an ordered padded refinement.
+
+If neither orientation finds a light ball, both searches have
+reached at least half the residual. Continue them to thin heavy
+shells $(C^+,B^+)$ and $(C^-,B^-)$ around the same center $z$.
+Instead of extracting a light piece, use the two balls to split
+$R$ into three ordered children:
+\begin{equation}
+ \bigl(B^+\setminus C^-,\quad
+ B^+\cap B^-,\quad R\setminus C^+\bigr).
+ \label{eq:nw_heavy_children}
+\end{equation}
+This is the outward split $(B^+,R\setminus C^+)$ followed by the
+inward split $(B^+\setminus C^-,B^+\cap B^-)$ inside its first
+member. The second split remains padded because restricting to
+$B^+$ can only increase induced distances. Each side child omits
+one of the heavy cores and so has mass at most $r/2$.
+
+The middle child has a different advantage. Every vertex in it
+lies in both pads, whose radii are at most $d/4$. Hence it can be
+reached from $z$ and can reach $z$ in $H$ within length $d/4$.
+It receives the smaller recursive scale $d/2$, with $z$ as its
+anchor. It need not be small: the two-sided reachability gives the
+progress that a mass reduction would otherwise provide.
+
+\begin{algorithm}[H]
+\caption{Constructing a padded ordered cover}
+\label{alg:nw_cover}
+\begin{algorithmic}[1]
+\Function{Cover}{$S,d$}
+ \State $R\gets S$; $\mathcal Y\gets(S)$
+ \While{$M(R)>M(S)/2$}
+   \State Choose $z\in R$; race inward and outward searches in $H[R]$
+   \If{one search finds a thin light core $C$ and pad $B$}
+      \State Replace $R$ by $(B,R\setminus C)$ if outward,
+        or $(R\setminus C,B)$ if inward
+      \State $R\gets R\setminus C$
+   \Else
+      \State Continue both heavy searches to thin core--pad pairs
+      \State Replace $R$ by the triple in \eqref{eq:nw_heavy_children}
+      \State Give the middle child scale $d/2$; other children scale $d$
+      \State \Return the ordered cover and child scales
+   \EndIf
+ \EndWhile
+ \State \Return the cover with scale $d$ on every child
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Each refinement pays for its own overlap.}
+We now prove that the children created by the ball searches are not
+too expensive. A split earns the potential decrease it would have
+without padding; any duplicated shell is charged against that
+saving. Because the algorithm always refines the current residual,
+these local charges telescope without reassigning vertices to the
+final children.
+
+For a light core of mass $b<r/2$, the ideal saving is
+$\kappa(r,b)$. With $x=\log_2(r/b)>1$, the shell satisfies
+\begin{equation}
+ \sigma\le\frac\theta L b(1+x)
+ \le\frac{2\theta}L\,bx
+ \le\frac{2\theta}L\kappa(r,b).
+ \label{eq:nw_light_credit}
+\end{equation}
+Duplicating $\sigma$ units costs at most $6L\sigma$, leaving
+at least $(1-12\theta)\kappa(r,b)\ge b$ actual credits.
+
+For a heavy split, first assign vertices disjointly to
+$C^+\setminus C^-$, $C^+\cap C^-$, and $R\setminus C^+$.
+Each side core belongs to a child of mass at most $r/2$, so every
+unit in it earns at least one size credit. The central core belongs
+to a child with half the scale, so every unit in it earns one
+\emph{distance} credit. The ideal saving is therefore at least $r$.
+The two heavy shells together contain at most $4\theta r/L$ mass;
+by \eqref{eq:nw_copy_cost} they consume at most $24\theta r$
+credits. The actual decrease is at least $r/2$.
+
+Let $M=M(S)$ and write $\Pi$ for the decrease in $\Psi$ from the
+parent to the final overlapping children. If the construction ends
+after light balls, they removed total core mass at least $M/2$.
+If it ends with a heavy split on residual mass $r$, previous light
+balls earn at least $M-r$ credits and the heavy split earns $r/2$.
+In either case,
+\begin{equation}
+ \Pi=\Psi(M,d)-\sum_i\Psi(M(Y_i),d_i)\ge M/2.
+ \label{eq:nw_progress}
+\end{equation}
+Moreover every shell has mass $O(1/L)$ times the actual saving of
+its refinement. Summing gives the total duplicated mass and child
+incidence mass:
+\begin{equation}
+ \mathcal D=\sum_i M(Y_i)-M=O(\Pi/L),\qquad
+ I=\sum_i M(Y_i)=O(M).
+ \label{eq:nw_incidence}
+\end{equation}
+These inequalities show both why the recursion progresses and why
+padding does not erase that progress.
+
+The cover itself is built in $O(M)$ time. Each search is an
+incremental Dijkstra exploration, pausing at successive radii rather
+than restarting; a successful light search examines
+$O(M(B))=O(M(C))$ mass by the shell rule. Balancing the work of the
+two orientations keeps the unsuccessful search within the same
+bound. Accepted cores are disjoint, while the final heavy case costs
+$O(M(R))$ only once. Every same-scale child has mass at most
+$(1/2+O(\theta))M$, and only a half-scale middle child may be larger.
+
+\Needspace{9\baselineskip}
+\section{The recursive scaling step}
+Choose a power-of-two initial scale $d_0$ with
+$nW\le d_0<2nW$. Solve $(V,d_0)$ recursively. A same-scale child
+inherits an existing anchor when there is one; the half-scale
+middle child of a heavy split obtains an anchor from its center.
+Thus every instance satisfies either $d=d_0$ or
+\eqref{eq:nw_anchor}. As discussed at the start, a failed merge
+returns either a nonpositive $c$-cycle (immediately a negative
+$w$-cycle) or a walk with \eqref{eq:nw_failure_certificate}.
+Below the root scale, the anchor closes that walk with a return path
+of $w$-weight at most $d$; at the root scale, removing nonnegative
+cycles would otherwise leave a simple path of weight below
+$-d_0\le-nW$, which is impossible. The terminal case $d<W/2$ was
+also handled at the beginning. All failures therefore yield a
+negative cycle in the original weights.
+
+\begin{algorithm}[H]
+\caption{One negative-weight scaling step}
+\label{alg:nw_solve}
+\begin{algorithmic}[1]
+\Function{Solve}{$S,d$}
+ \If{$S=\varnothing$} \State \Return the empty potential \EndIf
+ \If{$d<W/2$}
+   \If{every $c$-arc in $G[S]$ is nonnegative}
+      \State \Return the zero potential
+   \Else
+      \State \Return a negative $w$-cycle using the anchor
+   \EndIf
+ \EndIf
+ \State $(\mathcal Y,(d_i))\gets\Call{Cover}{S,d}$
+ \For{each child $Y_i$}
+   \State $\phi_i\gets\Call{Solve}{Y_i,d_i}$;
+     propagate any negative-cycle certificate
+ \EndFor
+ \State \Return $\Call{Merge}{S,d,d/Q,(Y_i,\phi_i)_i}$,
+   converting a failure to a negative cycle
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+Every same-scale child has a constant-factor smaller mass; a
+potentially large middle child halves $d$. Thus the recursion
+terminates. At an instance of mass $M$, the cover costs $O(M)$,
+its incidence mass is $O(M)$, and the merge costs $O(QM)$.
+Since the potential decreases by $\Pi=\Omega(M)$, this work
+can be charged to $O(Q\Pi)$.
+
+Summing these charges telescopes the potential:
+\[
+ \sum_{\text{nonterminal }S}\Pi_S
+ =\Psi(M_0,d_0)
+  -\sum_{\text{terminal }S}\Psi(M(S),d(S))
+ \le\Psi(M_0,d_0)=O(M_0L),
+\]
+where terminal potentials are nonnegative. Consequently,
+one scaling step takes
+\begin{equation}
+ O(M_0QL)=O(M_0L^2\log(2L)).
+ \label{eq:nw_scaling_step_time}
+\end{equation}
+Terminal scans are charged to their parents' incidence mass,
+and one final clipped-graph Dijkstra search recovers an anchor
+return path if necessary.
+
+\Needspace{8\baselineskip}
+\section{Exact distances by scaling and rounding}
+Maintain a potential $p$ and a power-of-two bound $K>0$ such that
+the current reduced weights
+$a(u,v)=w(u,v)+p(u)-p(v)$ satisfy $a(e)\ge-K$. Start with $p=0$
+and the least power of two $K\ge W$. Apply the scaling-step solver to $a$ using bound
+$K$. If it finds a potential $h$ feasible for $a+K/2$, replace
+$p$ by $p+h$ and $K$ by $K/2$. If it finds a negative cycle, its
+weight is negative under the original weights as well.
+
+After $O(\log(nW))$ halvings, choose $K$ with $nK<1/2$. There can
+be no negative cycle: any negative simple cycle has integral
+original weight at most $-1$, whereas summing the reduced weights
+around a cycle gives its original weight, and every reduced arc is
+at least $-K$. Thus the cycle has weight at least $-nK>-1/2$.
+
+Run Dijkstra from the desired source $s$ using nonnegative costs
+$a(e)+K$, and let $D(v)$ be the resulting distances. For each
+reachable $v$, the exact distance $\delta_a(v)$ under the reduced
+costs satisfies
+\begin{equation}
+ \delta_a(v)\le D(v)<\delta_a(v)+nK.
+ \label{eq:nw_rounding_bound}
+\end{equation}
+Indeed, adding $K$ per edge cannot shorten any path; applied to an
+optimal simple path, it increases its weight by less than $nK$.
+Since $\delta_a(v)=\operatorname{dist}_w(s,v)+p(s)-p(v)$ and original
+distances are integral, we recover them exactly as
+\begin{equation}
+ \operatorname{dist}_w(s,v)
+ =\left\lfloor D(v)-p(s)+p(v)\right\rfloor.
+ \label{eq:nw_rounding}
+\end{equation}
+Unreachable vertices remain unreachable. The paths returned by
+Dijkstra are also shortest in the original weights. Undoing the
+potential and subtracting the $K$ charges gives each such path an
+integral weight at most the right side of \eqref{eq:nw_rounding}.
+Since $M_0=O(m+n\log\log n)$ and $L=O(\log n)$, multiplying
+\eqref{eq:nw_scaling_step_time} by $O(\log(nW))$ gives
+\cref{thm:nw_sssp}.
+
+Duong~\cite{Duong} removes the $\log\log n$ factor multiplying $\log^2 n$ in this bound.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro produced the version of the
+shortest-path algorithm presented here, its analysis, and the writeup.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

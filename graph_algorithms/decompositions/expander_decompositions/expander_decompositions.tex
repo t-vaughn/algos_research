@@ -1,0 +1,1461 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[letterpaper,margin=1in]{geometry}
+
+\usepackage{xcolor}
+\definecolor{figink}{RGB}{30,65,92}
+\usepackage{tikz}
+\usepackage{needspace}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{lmodern}
+\usepackage{enumitem}
+\usepackage{mathtools}
+\usepackage{float}
+\usepackage{flafter}
+\usepackage{aliascnt}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+\usepackage[
+    colorlinks=true,
+    linkcolor=blue!62!black,
+    citecolor=green!48!black,
+    urlcolor=blue!70!black
+]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\newaliascnt{corollary}{theorem}
+\newtheorem{corollary}[corollary]{Corollary}
+\aliascntresetthe{corollary}
+\newaliascnt{observation}{theorem}
+\newtheorem{observation}[observation]{Observation}
+\aliascntresetthe{observation}
+\newaliascnt{proposition}{theorem}
+\newtheorem{proposition}[proposition]{Proposition}
+\aliascntresetthe{proposition}
+
+\crefname{theorem}{Theorem}{Theorems}
+\Crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\Crefname{lemma}{Lemma}{Lemmas}
+\crefname{corollary}{Corollary}{Corollaries}
+\Crefname{corollary}{Corollary}{Corollaries}
+\crefname{observation}{Observation}{Observations}
+\Crefname{observation}{Observation}{Observations}
+\crefname{proposition}{Proposition}{Propositions}
+\Crefname{proposition}{Proposition}{Propositions}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\Crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{figure}{Figure}{Figures}
+\Crefname{figure}{Figure}{Figures}
+\crefname{section}{Section}{Sections}
+\Crefname{section}{Section}{Sections}
+\crefname{appendix}{Appendix}{Appendices}
+\Crefname{appendix}{Appendix}{Appendices}
+
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    labelsep=period,
+    skip=5pt
+}
+
+\setlength{\emergencystretch}{2em}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{.88}
+\renewcommand{\bottomfraction}{.80}
+\renewcommand{\textfraction}{.10}
+\renewcommand{\floatpagefraction}{.70}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\newcommand{\one}{\mathbf 1}
+\newcommand{\EE}{\mathbb E}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\res}{\operatorname{res}}
+\newcommand{\proofstep}[1]{\par\smallskip\noindent\textit{#1}\enspace}
+\raggedbottom
+
+\title{Expander Decompositions}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Expander Decompositions},pdfauthor={Trevor Vaughn}}
+
+\begin{document}
+\maketitle
+An expander decomposition partitions the vertices into induced
+subgraphs in which every set has a large boundary relative to the
+lighter side of the cut. Write $c_G(S,T)$ for the capacity from
+$S$ to $T$ and $w(S)$ for the sum of vertex weights in $S$.
+
+\begin{theorem}\label{thm:main}
+Let $G$ be a simple directed or undirected graph with $n$ vertices,
+$m$ edges of positive capacities totaling $W$, and optional vertex
+measure $\mu\ge0$ of total mass at most $W$. For
+$0<\phi\le 1/\log n$, in
+\begin{equation}\label{eq:main-times}
+                   O(n+m\log n/\phi)\text{ time and }
+                   O(n+m\log n)\text{ space}
+\end{equation}
+we can find an ordered partition with the following guarantees
+with high probability. The total capacity of crossing edges, or
+of arcs going backwards in the order, is $O(\phi W\log^2 n)$.
+In each part $J$, for every $S\subseteq J$,
+\[
+ c_G(S,J\setminus S)\ \ge\
+ \Omega(\phi)\min\{w(S),w(J\setminus S)\}
+\]
+both for $w=\mu$ and for $w$ equal to the weighted degrees in
+$G[J]$. In a directed graph we count both incoming and outgoing
+arcs in the degrees and only arcs from $S$ to $J\setminus S$ on
+the left. Opposite arcs are allowed.
+\end{theorem}
+
+Taking the complementary side gives the incoming bound too.
+The time and space bounds hold on every execution. We count real
+arithmetic, rounding, logarithms and random draws (uniform or Gaussian)
+at unit cost. High probability means failure at most $(m+2)^{-a}$
+for any fixed $a>0$.
+In size bounds take logarithmic factors to be at least two.
+
+\section{Cut player}\label{sec:player}
+
+One way to certify expansion is to route walks in the graph. If walks of
+total weight $w$ leave a set $S$ and each edge of capacity $c_e$ carries at
+most $\Gamma c_e$ walk mass, the outgoing boundary of $S$ has capacity at
+least $w/\Gamma$. A cut--matching game~\cite{KRV09} builds such walks a step
+at a time. The cut player divides the weight to be paired into equal sides and
+asks for a matching across them. For each pair, the matcher routes one end
+to the other, where the walks mix. Failure to route a
+full matching might tell us only that a tiny set is isolated. We allow a
+small fraction of the weight to go unpaired so that a failed request gives a
+sparse cut with enough weight on both sides to recurse.
+
+Allowing misses creates a problem even when every request succeeds.
+The matcher can bypass the same isolated set in all $r$ rounds.
+Allow a fraction $\tau$ to go unpaired per round. Counting all
+misses as losses could cost $r\tau$ if the missed sets are disjoint.
+Instead, stop a walk with probability $1/(2r)$ each time it goes
+unpaired. A walk missed throughout now stops with probability
+$1-(1-1/(2r))^r\ge1-e^{-1/2}$, while at most a $\tau/2$ fraction
+stops overall. We can try to repair this
+small loss after the game (\Cref{sec:trimming}).
+
+Start walks of weight $d(v)>0$ at each $v\in V$, and put
+$M=d(V)$ and $\pi=d/M$. For every $S$ with $d(S)\le M/2$ we
+want a constant fraction of its walks to stop or end outside $S$.
+Suppose all walks survive and the arrival weights are also $d$.
+If almost all walks from $S$ return, then few enter from outside.
+Knowing whether the endpoint is in $S$ predicts whether the origin
+was there. In particular, averaging the labels $\one_S-\pi(S)\one$
+at the endpoints preserves almost all their squared norm. We will
+force a loss of at least a $4\lambda$ fraction for every centered
+label, counting stopped walks as zeros.
+
+\subsection{The walk and the cut}\label{sec:matching-step}
+
+Fix the routed matchings and sample a walk with origin $A\sim\pi$.
+Write $Y_j$ for its position after round $j$ and
+$d_j(v)=M\Pr[Y_j=v]$, with $Y_0=A$ and $d_0=d$. The matcher
+pairs equal amounts of weight on opposite sides of the cut. For
+each pair one end moves to the other, which stays put. At a vertex
+the walk chooses among the moves and stays proportionally to their
+weights, independently of its past. Thus the two ends of a pair
+contribute equally to the average at their common destination.
+
+Unpaired weight stays put. On such a step, independently with
+probability $\kappa=1/(2r)$, we stop the walk by erasing its label.
+For subsequent averages the walk continues with label zero.
+Thus erasure changes what the walk contributes to a prediction
+while leaving its weight available for future matchings.
+
+Let $T$ be the first erasure round, or $r+1$ if there is none.
+The same walk and erasure time work for any choice of origin
+labels $q$. We call the average label at an endpoint its
+\emph{prediction}. With the $L^2$ norms for $\pi$ and $d_j/M$,
+the prediction operator and its adjoint are
+\[
+  P_jq(v)=\EE[q(A)\one_{\{T>j\}}\mid Y_j=v],\qquad
+  P_j^*f(a)=\EE[f(Y_j)\one_{\{T>j\}}\mid A=a].
+\]
+The algorithm computes these averages exactly. Let $R_j(u,v)$
+be the weight moved from $u$ to $v$ in
+round $j$, with departures $o=R_j\one$ and arrivals $i=R_j^\top\one$.
+Each arrival is paired with a stay, so the unpaired and new weights are
+\[
+           g_j=d_{j-1}-o-i,\qquad d_j=d_{j-1}-o+i .
+\]
+To average labels, add the contributions from moves, paired stays
+and unpaired stays, then divide by the new weight. With $P_0=I$ and
+$D_j=\diag(d_j)$ this gives
+\begin{equation}\label{eq:physical}
+ B_j=R_j+\diag\big(i+(1-\kappa)g_j\big),\qquad
+ P_j=K_jP_{j-1},\qquad K_j=D_j^{-1}B_j^\top,\quad K_j^*=D_{j-1}^{-1}B_j .
+\end{equation}
+Each layer is a contraction by Jensen's inequality.
+
+\paragraph{Choosing the scores.}
+Write $P=P_{j-1}$ and let $\Pi$ subtract the mean under $\pi$.
+Starting with an endpoint score, average it back to the origins,
+center and predict the resulting label at the endpoints. This
+round trip applies $\mathcal S=P\Pi P^*$. Its eigenvalues $\beta_i$
+are the squared singular values of $P\Pi$, the fractions of squared
+norm retained in the corresponding origin directions. Repeating
+the round trip favors the labels that are still well predicted.
+
+Start with a standard Gaussian $G$ in $L^2(\nu)$, where
+$\nu=d_{j-1}/M$, so the $G(v)$ are independent with variance
+$1/\nu(v)$. After $r/2$ round trips the last label and its prediction are
+\begin{equation}\label{eq:origin-label}
+       q=\Pi P^*\mathcal S^{r/2-1}G,\qquad x=Pq=\mathcal S^{r/2}G .
+\end{equation}
+We will track the \emph{energy} $F$ of this prediction. Since $G$
+has identity covariance and $q$ is one pass earlier than $x$,
+\begin{equation}\label{eq:probe-moments}
+ F=F(P)=\EE_G\|x\|_\nu^2=\tr(\mathcal S^r)=\sum_i\beta_i^r,
+ \qquad \EE_G\|q\|_\pi^2=\tr(\mathcal S^{r-1})=\sum_i\beta_i^{r-1}.
+\end{equation}
+The sum records progress even when a matching destroys just one
+of several equally well predicted directions. As long as some
+$\beta_i>1-4\lambda$, we have $(1-4\lambda)^r<F\le |V|$.
+The high power also magnifies the effect of erasure. A walk takes
+a given step once. In $\tr(\mathcal S^r)$ the step occurs once in
+each direction in every factor.
+
+\paragraph{Cutting the circle.}
+How should we pair the scores? For the moment suppose all
+weight is paired. Before any walks move, give two small sets of
+equal weight labels $-1$ and $+1$, with zero elsewhere. If we
+match the bottom half of the sorted list to the top half, the
+matcher can pair the two sets with each other. The contrast
+vanishes. Yet a different label survives perfectly.
+If $U$ is the union of the two sets and has normalized weight
+$p$, then $\one_U-p\one$ agrees at the ends of every pair.
+Pairing both sets with zeros would destroy this agreement while
+giving exactly the same total gap. We get a gap of two on weight
+$p/2$ or a gap of one on weight $p$. Either way, the total gap
+$p$ is small compared with the root mean square label $\sqrt p$.
+
+Putting both extremes on the same side forces the two sets
+to mix with the rest. The natural rule is to cut at the median
+\emph{absolute} score. But if half the scores are $+1$ and half
+are $-1$, they all tie. The matcher might pair equal scores
+everywhere.
+
+Break the symmetry by doubling absolute scores of a sign that
+occupies at most half the weight. To see the advantage, suppose
+the scores have mean zero under the normalized weights and each
+sign contributes total magnitude $a$. The doubled sign fits in
+the upper half by itself, so the upper half now has sum at least
+$2a$ and the lower half at most $a$. Every matching across the
+halves spans total gap at least $a$ in these priorities, hence
+at least $a/2$ in the original scores. And every pair has an
+end whose absolute score is at most $6a$, since even the average
+priority in the upper half is at most $2\cdot 3a$. We quantify both effects with
+missing weight in \Cref{sec:player-progress}.
+
+The matcher may set weight aside before the cut. This and any
+missed weight together must satisfy $g_j(V)\le\tau M$.
+Negate both $q$ and $x$ if necessary so that at most half the
+requested weight has positive score. Give each requested unit priority
+\[
+                     z=\max\{-x,2x\}.
+\]
+Take the half of highest priority as $R$ and the other half as $L$.
+Use weight throughout, splitting a tie as needed. In particular,
+an even number of equal units can always be split without dividing a unit.
+
+To see the cut on the circle, sort by $x$ and join the ends of the
+list. At priority threshold $2t$ the middle interval $[-2t,t]$
+forms one semicircle and the two tails form the other, taking just
+enough weight at the endpoints. Order tied scores accordingly.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=stealth]
+  \begin{scope}[shift={(0,.1)}]
+    \draw[black!40,line width=3.6pt] (60:1.02) arc(60:240:1.02);
+    \draw[figink,line width=3.6pt] (60:1.02) arc(60:-120:1.02);
+    \draw[black!70] (60:1.17)--(240:1.17);
+    \node[above right,font=\small] at (60:1.04) {$-2t$};
+    \node[below left,font=\small] at (240:1.04) {$t$};
+    \node[text=figink] at (-30:.51) {$L$};
+    \node at (150:.51) {$R$};
+    \draw[->,thin] (40:1.22) arc(40:-75:1.22);
+  \end{scope}
+  \begin{scope}[shift={(6,-.73)}]
+    \draw[->,thin] (-4,0)--(3.15,0) node[right] {$x$};
+    \draw[->,thin] (0,0)--(0,2.34) node[above] {$z$};
+    \draw[dashed,black!65] (-3.75,1.2)--(2.6,1.2);
+    \draw[black!48,line width=1.3pt] (-3.75,1.875)--(-2.4,1.2) (1.2,1.2)--(2.12,2.12);
+    \draw[figink,line width=1.4pt] (-2.4,1.2)--(0,0)--(1.2,1.2);
+    \draw[densely dotted] (-2.4,1.2)--(-2.4,0) (1.2,1.2)--(1.2,0);
+    \node[below,font=\small] at (-2.4,0) {$-2t$};
+    \node[below,font=\small] at (1.2,0) {$t$};
+    \node[above right,font=\small,fill=white,inner sep=1pt] at (0,1.2) {$2t$};
+    \node[below,font=\small] at (0,0) {$0$};
+    \node[font=\small] at (-3.15,.48) {$R$};
+    \node[font=\small,text=figink] at (-1.52,.41) {$L$};
+    \node[font=\small] at (2.02,.48) {$R$};
+  \end{scope}
+\end{tikzpicture}
+\caption{A median of the priorities chooses the diameter. Arc length
+represents weight. The horizontal axis represents score.}
+\label{fig:circle}
+\end{figure}
+
+\begin{algorithm}[H]
+\caption{Cut player on weights $d$}\label{alg:cut-player}
+\begin{enumerate}[leftmargin=2.4em,itemsep=2pt,topsep=3pt]
+\item Start with $P_0=I$ and $d_0=d$. For $j=1,\ldots,r$ do the following.
+\begin{enumerate}[label=(\alph*),leftmargin=2em,itemsep=2pt,topsep=2pt]
+\item Compute $x=(P_{j-1}\Pi P_{j-1}^*)^{r/2}G$ with a fresh Gaussian $G$.
+\item Negate $x$ if more than half the requested weight has $x>0$.
+Bisect the request at the weighted median of $\max\{-x,2x\}$.
+Ask for a matching across the cut. Return a split if the matcher finds one.
+\item Append the routed layer \eqref{eq:physical} and update $d_j$.
+\end{enumerate}
+\item Keep a fraction $\min\{1,d(v)/d_r(v)\}$ of the surviving walks
+at each $v$ to cap arrivals at $d(v)$.
+\end{enumerate}
+\end{algorithm}
+
+\Needspace{8\baselineskip}
+We require $g_j\ge0$, $g_j(V)\le\tau M$, $d_j>0$ and
+$\|d_r-d\|_1\le\tau M$. Symmetric matchings keep $d_j=d$.
+The directed matcher corrects any discrepancy in the next request (\Cref{sec:matching}). Take
+$\lambda=2^{-14}$, $\gamma=\lambda/2$, $\tau=2^{-9}\lambda$ and, for $n_{\rm p}\ge |V|$ and
+$0<\epsilon_{\rm fail}<1$, take
+\begin{equation}\label{eq:round-choice}
+ r=\text{the least power of two at least }
+       \max\{2,C\log(2n_{\rm p}/\epsilon_{\rm fail})\}
+\end{equation}
+for a sufficiently large absolute constant $C$.
+
+We can bound the weight of walks between \emph{any two} small
+sets, even if each contains only a fraction of a vertex.
+Selecting fractions $f(a)$ of the starts and $g(v)$ of the ends
+counts a walk from $a$ to $v$ with factor $f(a)g(v)$. This lets
+us group starts and ends independently in \Cref{sec:pack}.
+
+\begin{lemma}[Cut player]\label{lem:player}
+Write $Q(a,v)$ for the retained weight from $a$ to $v$ and
+$Q(S,T)$ for its sum over $S\times T$. Both marginals are
+bounded by $d$, and $M-Q(V,V)\le\tau M$,
+at most $\tau M/2$ if $d_r=d$. Given the history before the
+game, the probability that it completes and violates the following
+guarantee is at most $\epsilon_{\rm fail}$. For any
+$f,g\in[0,1]^V$ of $d$-weight at most $w\le 2M/3$,
+\begin{equation}\label{eq:terminal}
+             f^\top Qg\le(1-\gamma)w .
+\end{equation}
+In particular, taking $f=g=\one_S$ gives
+\begin{equation}\label{eq:historical-cut}
+             d(S)-Q(S,S)\ge\gamma d(S)\qquad(d(S)\le M/2).
+\end{equation}
+If applying a layer or its adjoint costs $O(s)$ including vertex
+operations, the work outside the matching calls is $O(sr^3)$.
+\end{lemma}
+
+Erasure costs at most $\tau M/2$ and the last step costs at most
+$\sum_v(d_r(v)-d(v))_+=\|d_r-d\|_1/2$. A move carries at most
+its routed weight. Each of the $r/2$ round trips per round uses
+$O(r)$ layer applications, and sorting the vertices and locating
+the diameter by cumulative weight costs $O(|V|\log(2|V|))$ per round.
+
+It suffices to prove $\|P_r\Pi\|^2\le1-4\lambda$. Capping arrivals
+replaces $P_r$ by $\widehat P=\diag(d)^{-1}Q^\top$, multiplying
+each prediction by $\min\{1,d_r(v)/d(v)\}$. This can only decrease
+its norm when passing from $d_r/M$ to $\pi$.
+
+Increase $f,g$ to weight exactly $w$, which can only increase
+$f^\top Qg$. Put $p=w/M$. Both centered functions have squared
+norm at most $p(1-p)$ since $f^2\le f$ and $g^2\le g$. Expanding
+the inner product and using the marginal and total mass bounds gives
+\[
+ \frac{f^\top Qg}M-(1+\tau)p^2
+ \le \langle g-p\one,\widehat P(f-p\one)\rangle_\pi
+ \le (1-2\lambda)p(1-p).
+\]
+Thus $w-f^\top Qg\ge[2\lambda(1-p)-\tau p]w\ge\gamma w$
+for $p\le2/3$.
+
+\subsection{Why logarithmically many rounds suffice}\label{sec:player-progress}
+
+A matching can erase the sampled prediction $x$ while leaving
+most of the energy intact. We will show that if little energy is
+lost, the total gap across the pairs must be large in expectation.
+A large gap lets the origin and erasure time predict a fresh
+fair coin, which can happen only logarithmically many times.
+
+In this proof normalize weights by $M$, writing $w$ for the
+weight at \emph{each} end of a pair. Put
+\[
+        \Delta=\sum_{\rm pairs} w|x(u)-x(v)|,\qquad
+        b=\Delta/\|q\|_\pi
+\]
+with $b=0$ if $q=0$. Thus $0\le b\le1$ by
+$\Delta\le\|x\|_\nu\le\|q\|_\pi$. We use subscripts to distinguish rounds.
+
+\paragraph{Large gaps predict fair coins.}
+Fix a completed game and sample one walk. Record $\eta_j=+1$ or
+$-1$ according as the walk entered its pair in round $j$ from
+the higher or lower score, breaking ties. On unpaired steps use
+independent fair coins. Read the walk backwards, ignoring erasures.
+Given the future and the pair that brought us to the current vertex,
+its two ends are equally likely. Thus the $\eta_j$ are independent
+fair coins.
+
+Now restore the labels. The two ends of a pair contribute their
+difference in total labels to the correlation with $\eta_j$.
+The label entering round $j$ is still present exactly when $T\ge j$, so
+\[
+    \Delta_j=\EE[q_j(A)\one_{\{T\ge j\}}\eta_j],\qquad
+    b_j^2\le\EE\big[\EE[\eta_j\mid A,T]^2\big]
+\]
+by Cauchy--Schwarz. For a value of $(A,T)$ of probability $p$,
+let $z$ be the conditional mean of the vector $\eta$. By Jensen's
+inequality,
+\[
+ p e^{\|z\|^2}\le\EE e^{\langle z,\eta\rangle}
+        =\prod_j\cosh z_j\le e^{\|z\|^2/2}.
+\]
+Hence $\|z\|^2\le2\log(1/p)$. Averaging over the at most
+$n_{\rm p}(r+1)$ possible values of $(A,T)$ gives
+\begin{equation}\label{eq:coins}
+                \sum_j b_j^2\le2\log(n_{\rm p}(r+1)).
+\end{equation}
+
+\paragraph{What the diameter forces.}
+Fix the scores. Let $H$ be the largest absolute score in the lower
+half $L$ of the priorities. Every pair has an end there. We claim
+\begin{equation}\label{eq:diameter}
+                  H\le10\Delta+16\sqrt\tau\|q\|_\pi .
+\end{equation}
+Let $P_+,P_-$ be the weighted sums of the positive and negative
+parts of $x$ on the request. The labels $q$ have mean zero under $\pi$. Erasures
+in earlier rounds and weight set aside this round omit at most
+$\tau/2+\tau$ of the walk mass from the signed sum. Hence by
+Cauchy--Schwarz, $|P_+-P_-|\le\sqrt{2\tau}\|q\|_\pi$.
+
+Write $U,V$ for the sums of the priorities on $R,L$, respectively.
+Since all the positive scores would fit in $R$, we have
+\[
+  U\ge2P_+,\qquad V=2P_++P_--U\le P_-
+                 \le U/2+\sqrt{2\tau}\|q\|_\pi .
+\]
+On the other hand, $x\mapsto\max\{-x,2x\}$ is $2$-Lipschitz,
+and the missed weight contributes at most $2\sqrt\tau\|x\|_\nu$.
+Thus $U-V\le2\Delta+2\sqrt\tau\|q\|_\pi$.
+Every priority in $R$ is at least $H$, and $R$ has weight
+at least $(1-\tau)/2$. Combining these bounds gives
+\[
+  \frac{1-\tau}{2}H\le U
+       \le4\Delta+(4+2\sqrt2)\sqrt\tau\|q\|_\pi ,
+\]
+which implies \eqref{eq:diameter}.
+
+\paragraph{Copying from one semicircle.}
+The matcher sees $x$. To measure what its reply accomplishes,
+freeze the reply and draw fresh Gaussian scores $y$ from the
+same history, before the sign choice. The sign does not affect
+$|x|$ or $|y|$. Can we reconstruct $y$ from its values on $L$ alone?
+
+If averaging loses little energy, the two ends of most pairs
+should agree in mean square. The difficulty is that our bound
+$H$ controls $x$ on $L$, while we want to bound $y$ there.
+We will pay only for the amount by which $|y|$ exceeds $|x|$.
+
+On each pair copy the value at its end in $L$ to both ends.
+Write zero on unpaired weight. The expected squared error of
+this reconstruction is at most twice the energy lost. More
+precisely, putting $F'=F(K_jP)$, we will prove below that
+\begin{equation}\label{eq:loss}
+   \EE_y\left[\sum_{\rm pairs}w(y(u)-y(v))^2+
+                    \sum_{\rm unpaired}w y(v)^2\right]\le2(F-F').
+\end{equation}
+Indeed, averaging two values costs half their squared difference.
+On unpaired weight, the power $r$ in the energy makes a single
+erasure step count $r$ times, costing over half the energy there.
+
+The copy has squared norm at most twice that on $L$. There
+$|y|\le H+(|y|-|x|)_+$, and $L$ has weight at most $1/2$.
+The triangle inequality in mean square, first for the reconstruction
+and then for these two terms, gives
+\[
+ \sqrt F\le\sqrt{2(F-F')}+H+
+             \sqrt{2\EE_y\|(|y|-|x|)_+\|_\nu^2}.
+\]
+We charged the last term on \emph{all} vertices, so the dependence
+of $L$ on $x$ no longer matters. Average over $x$. By symmetry
+of the two draws and the mean absolute value of a Gaussian,
+\[
+  2\EE_{x,y}\|(|y|-|x|)_+\|_\nu^2
+   =\EE_{x,y}\||y|-|x|\|_\nu^2
+   =(2-4/\pi)F<(0.86)^2F .
+\]
+Thus if the reply loses little energy, $H$ must be large on
+average. By \eqref{eq:diameter} so must the gap.
+
+\paragraph{Counting rounds.}
+As long as $\|P\Pi\|^2>1-4\lambda$, we have $F^{1/r}>1-4\lambda$.
+By \eqref{eq:probe-moments} and H\"older,
+$\EE\|q\|_\pi^2\le n_{\rm p}^{1/r}F^{1-1/r}\le2F$.
+Take expectations conditional on the past. Write $\rho=1-F'/F$.
+Using \eqref{eq:diameter} and Cauchy--Schwarz on $\Delta=b\|q\|_\pi$
+in the copying bound gives
+\[
+ 0.14\le\sqrt{2\EE\rho}+10\sqrt{2\EE b^2}+16\sqrt{2\tau}
+      \le2\sqrt{\EE[\rho+100b^2]}+16\sqrt{2\tau}.
+\]
+Thus $Z=\rho+100b^2\in[0,101]$ has conditional mean at least $1/256$.
+Count the round even if the matcher returns a split, completing
+the request arbitrarily at half weight in each direction. Put
+$Z=1$ on subsequent rounds or once the norm bound holds. This
+avoids conditioning on completion.
+
+By convexity $\EE[e^{-Z/101}\mid\text{past}]\le1-1/(101\cdot512)$.
+Iterating and applying Markov's inequality gives
+$\Pr[\sum_j Z_j\le r/1024]\le e^{-r/(101\cdot1024)}
+\le\epsilon_{\rm fail}$. Yet on a completion with
+$\|P_r\Pi\|^2>1-4\lambda$ the bound failed throughout, since each
+layer contracts. By \eqref{eq:coins},
+\[
+ \sum_j Z_j\le \log(F(P_0)/F(P_r))+200\log(n_{\rm p}(r+1))
+ \le \log n_{\rm p}+r/4095+200\log(n_{\rm p}(r+1))<r/1024
+\]
+for our choice of $C$.
+
+\paragraph{Energy loss.}
+It remains to prove \eqref{eq:loss}. Fix the reply and consider
+the probability space of one step of the walk, recording the pair
+and the end used, or the unpaired vertex. Functions of the old
+and new vertices embed isometrically in this space by evaluating
+them at $Y_{j-1}$ and $Y_j$. Write $U,W$ for the two embeddings.
+Their adjoints are conditional averages.
+
+Let $D$ average the two ends of each pair and multiply unpaired
+values by $1-\kappa$. Since both ends go to the same destination,
+$K_j=W^*DU$. Thus with $S=U\mathcal S U^*$ the new round trip
+is $W^*DSDW$, a compression of $DSD$. Compression can only
+decrease the ordered eigenvalues. For the fresh Gaussian scores $y$, before any sign
+choice, $Uy$ has covariance $S^r$, so
+\[
+ F'\le\tr((DSD)^r)\le\tr(S^rD^{2r})
+           =\EE_y\|D^r Uy\|^2 .
+\]
+For the middle inequality put $Z=AB$ for positive semidefinite
+$A,B$. In an orthonormal basis $z_i$ making $Z$ upper triangular,
+Cauchy--Schwarz and Jensen give
+\[
+ \tr Z^{2k}\le\sum_i\|Zz_i\|^{2k}
+    \le\tr((Z^*Z)^k)=\tr((A^2B^2)^k).
+\]
+Start with $\tr((DSD)^r)=\tr((SD^2)^r)$ and double the powers
+until the outer exponent is one, using that $r$ is a power of two.
+
+On a pair $D^r$ still just averages, losing
+$w(y(u)-y(v))^2/2$ in squared norm. On unpaired weight it loses
+a fraction $1-(1-\kappa)^{2r}\ge1-e^{-1}>1/2$.
+Summing proves \eqref{eq:loss} and completes the proof of
+\Cref{lem:player}.
+
+\section{Expander decompositions}\label{sec:decompositions}
+
+Run the cut player on the current piece $C$, routing its requests in
+$G[C]$. A request that leaves too much weight unmatched gives a cut
+with substantial weight on both sides and small capacity in one
+direction. Place the side sending these arcs second in the order and recurse
+on both sides.
+
+Suppose instead that the game completes. A walk from a small set
+$S$ that ends outside has used an arc leaving $S$. The player also
+counts a stopped walk from $S$ toward the same guarantee, even if it
+never left. We try to route the missing starts in $G[C]$, allowing
+$S$ to absorb only half the shortfall promised by \Cref{lem:player}.
+The rest must leave on a walk or a repair path. Counting the shortfall
+at the ends gives the same test for incoming arcs, now routing missing
+arrivals on the reversed graph.
+
+A failed repair gives a set to trim. Its cheap boundary tells us
+whether to place it before or after the survivors. We must repeat the
+tests inside the surviving graph, since deleting an intermediate
+vertex can destroy walks between two surviving endpoints. Here
+the order helps a second time. Such a walk must have crossed
+backwards somewhere, so we can charge it to a cheap boundary.
+
+It suffices to prove the directed result. Replace an undirected edge
+by two opposite arcs of its capacity. Exactly one arc per crossing
+edge points backward in an ordered partition. Within an induced part,
+either directed boundary has the undirected cut capacity, while the
+incident degrees double. Keeping the prescribed measure and doubling
+the number of edges and their total capacity therefore gives all the
+bounds of \Cref{thm:main} for the undirected input.
+
+\subsection{Capacities and vertex weights}\label{sec:normalization}
+
+Set aside isolates as singletons, finishing if $m=0$. The remaining
+graph has at most $2m$ vertices. For the desired failure exponent $a$,
+use $n_{\rm p}=N=16(m+2)$ and $\epsilon_{\rm fail}=N^{-b}$
+in \eqref{eq:round-choice}, with $b\ge a+8$, targeting failure
+probability at most $(m+2)^{-a}$. Thus each game has a budget of
+$r=\Theta_b(\log N)$ rounds. If $\phi r^2\ge1$, returning singletons
+already charges at most $W\le\phi Wr^2$. Henceforth $1/\phi>r^2$.
+
+Use the average capacity $\bar c=W/m$ as the unit for weighted
+degrees. We will compare cut capacities to a vertex weight $d(S)$
+that still dominates degree when we pass to an induced subgraph. A
+walk uses $r$ layers of constant congestion each. Forcing $\Omega(d(S))$ walk mass across
+a cut therefore proves a capacity lower bound of $\Omega(d(S)/r)$
+in routing units. To obtain $\Omega(\phi\bar c\,d(S))$ in input
+units, take $u=r\phi\bar c$. We can spend $O(\phi Wr^2)$
+on rounding, or $O(r)$ routing units per arc. Rounding in
+batches of this size will let us group the walks. Fix
+$B=128/\tau$ and round once, before the recursion.
+\begin{equation}\label{eq:lattice}
+        k_e=Br\left\lfloor c_e/(Bru)\right\rfloor,\qquad
+        0\le \sum_e(c_e-u k_e)<mBru .
+\end{equation}
+Write $k_J^+(S),k_J^-(S)$ for the resulting outgoing and incoming
+capacities of $S$ in $G[J]$. We omit $J$ in the current graph and
+take complements there. Write $\deg_G^0,\deg_G^c,\deg_G^k$ for
+incident arc counts, input capacities and working capacities,
+respectively, counting both directions.
+
+Fix $d$ on the original graph. A phase uses $d$ both to measure
+expansion and to pay for scanning incident arcs, including arcs
+that vanish on rounding. Thus, before discarding zero working
+capacities, set
+\begin{equation}\label{eq:d}
+ d(v)=\frac1\tau\left(\deg_G^0(v)+
+           \left\lceil\frac{\deg_G^c(v)+\mu(v)}{\bar c}\right\rceil\right),
+\end{equation}
+using $\mu=0$ when no measure is prescribed. In particular,
+\begin{equation}\label{eq:domination}
+ \deg_G^0(v)\le\tau d(v),\qquad
+ r\phi\deg_G^k(v)\le\frac{\deg_G^c(v)+\mu(v)}{\bar c}\le\tau d(v).
+\end{equation}
+Summing the weighted-degree and measure terms before taking ceilings
+gives $(2W+\mu(V_+))/\bar c\le3m$ on the nonisolated vertices $V_+$.
+The ceilings add at most $2m$, and the arc counts add another $2m$,
+giving $M_0=d(V_+)\le7m/\tau$. Each $d(v)$ is even and at least
+$1/\tau$. A phase of weight $M$ therefore has $O(M)$ vertices and arcs and total working capacity at most $\tau M/(r\phi)$.
+
+\subsection{Concentrating the walks}\label{sec:pack}
+
+A vertex can belong to logarithmically many games, but every
+successful trim finalizes at least half the weight of its piece.
+On a piece of weight $M=d(C)$ we can therefore spend $O(M/\phi)$
+on the game and a further factor of $O(\log n)$ on trimming
+(\Cref{sec:algorithm}).
+
+The player applies its old layers $O(r^3)$ times in a game.
+Our budget can be as small as $\Theta(Mr^2)$. To save a factor of $r$, we will
+route the moves in blocks of $r$ and scan just their endpoints
+when scoring. There is a problem even before we choose the first
+cut. Most vertices might have less than one block of weight.
+
+We therefore play at a few vertices called terminals. Each
+terminal needs just as much weight coming in before the game as it
+can send out afterwards. The original starts and ends need not be
+at the same vertices.
+\[
+ d\ \xrightarrow{\ \text{collect}\ }\ \rho\
+ \xrightarrow{\ \text{play}\ }\ \rho\
+ \xrightarrow{\ \text{deliver}\ }\ d .
+\]
+We may leave a little weight unused at either end. A set of
+original vertices then determines two fractional sets of
+terminals, according to how much they collect from it and how
+much they deliver to it. This is exactly the situation of
+\eqref{eq:terminal}.
+
+Half the weight at a terminal will initially be asked to move,
+so we want $\rho$ in multiples of $2r$.
+
+\paragraph{The common search.}\label{sec:search}
+We will use the same height search to concentrate the walks,
+match them and later repair the missing ones. In the first two
+uses, a search starts at a specified vertex and seeks a residual
+path to any vertex with unused receiving capacity. Start all
+heights at zero. Keep such receivers at zero and maintain
+$j(v)\le j(w)+1$ on residual arcs $vw$.
+Follow arcs dropping one level. On reaching a receiver we can
+augment along the path, as new reverse arcs point uphill.
+At a dead end raise the current vertex by one and backtrack an
+arc if possible. Fail when the starting vertex reaches a ceiling
+$H$. Heights persist between searches.
+
+For $O(M)$ searches in one orientation this takes $O(MH)$
+time and $O(M)$ space. Keep a stack for the path and a list
+of downhill residual arcs at each vertex. A rise updates the
+lists at both ends of every incident arc. Each vertex rises
+at most $H$ times. Charge a stack entry to the rise that pops
+it or to the final path of length at most $H$. Residual changes
+take constant time per path arc.
+
+We also use a sweep of the positive upper level sets
+$X_i=\{v:j(v)\ge i\}$ from the top down. Only arcs from level
+$i$ to $i-1$ can leave $X_i$ in the residual graph. It suffices
+to store the top $\min\{H,|C|+1\}$ positive buckets, since an
+empty level gives residual boundary zero. Thus finding the first
+set meeting a nonnegative boundary allowance scans only the
+returned vertices and their incident arcs, apart from one empty bucket.
+
+\proofstep{Finding a level with little residual capacity.}
+Suppose the ceiling is occupied and the incident capacity at
+$v$ is at most $L d(v)$. If we want $\res^+(X_i)\le\epsilon d(X_i)$,
+it suffices to use
+\begin{equation}\label{eq:height}
+                H=1+\lceil (L/\epsilon)\log N\rceil .
+\end{equation}
+Indeed only tails on level $i$ can contribute, so
+$\res^+(X_i)\le L(d(X_i)-d(X_{i+1}))$.
+Each failed level gives
+$d(X_{i+1})<(1-\epsilon/L)d(X_i)$.
+Failure through $H-1$ contradicts
+$d(C)/d(X_H)\le7m<N$. This argument uses only the height
+inequality, so it still works when we later allow heights to fall.
+
+\paragraph{Finding the terminals.}
+If $M\le Br$, return the strongly connected components of the
+positive working arcs in topological order. No positive arc goes
+backwards, and every nontrivial cut of a component has at least
+$Br\ge M$ capacity in each direction. Otherwise set $\eta=\tau M/16$.
+
+\begin{lemma}\label{lem:pack}
+In $O(M/\phi)$ time we can either split $C$ in order with
+backward capacity at most $M$ and both sides of weight at least
+$\eta$, or collect from at most $d$ to exactly $\rho$ and deliver
+from $\rho$ to at most $d$, where
+\[
+              \rho(v)\in 2r\mathbb Z_{\ge0},\qquad
+              M-\rho(C)\le4\eta .
+\]
+Each flow is integral and respects $k$.
+\end{lemma}
+\begin{proof}
+Reverse collection. We now want to send the same amounts $w(v)$
+from the terminals in two graphs, $G[C]$ and its reversal, each
+with receiving capacities $d$. Taking $w=d$ would send everything
+by paths of length zero but could lose everything to rounding.
+Instead concentrate as much as possible at one vertex before
+moving to the next.
+
+Initially both flows are zero. Pick a vertex $v$ active in both
+graphs. Search from $v$ in both. If both searches succeed, augment
+both flows by one unit, increase $w(v)$ by one and repeat at $v$.
+Stop as soon as $w(C)\ge M-\eta$. On a failure augment neither
+flow. In one failing orientation freeze a set $A$ of active
+vertices containing $v$ whose receiving capacities are full.
+Fix all flow incident to $A$ and remove $A$ from searches in
+that orientation alone. Keep even the units of an incomplete block
+so that no receiving capacity reopens. Since the frozen sets
+only grow, one scan of $C$ suffices to choose the successive vertices.
+
+Choose $A$ with residual capacity to the remaining active
+vertices at most $d(A)$. Let $F$ be the set already frozen
+in this orientation. What can adding $A$ do to $k^+(F)$?
+The receivers in $F$ are full, so conservation gives
+\[
+       w(F)-d(F)=k^+(F)-\res^+(F),
+\]
+where the residual boundary includes fixed arcs. Adding $A$
+increases $\res^+(F)$ by at most $d(A)$. Subtracting the
+identity before the addition from the one after gives
+\begin{equation}\label{eq:frozen}
+             k^+(F\cup A)-k^+(F)\le w(A).
+\end{equation}
+Thus $k^+(F)\le w(F)\le M$ throughout. As soon as $d(F)\ge\eta$,
+split off $F$. More than $\eta$ receiving capacity is still unused
+outside it. Put $F$ last for the original orientation and first
+for the reversal. Until then the two frozen sets together weigh
+less than $2\eta$, so there is always a common active vertex.
+
+\proofstep{Why little is lost to rounding.}
+Round each $w(v)$ down to a multiple $\rho(v)$ of $2r$.
+Each failure ends a run at $v$. Charge its remainder to the set
+$A$ frozen in the failing orientation. If $w(A)\ge Br$ this
+costs less than $2r\le2w(A)/B$. Otherwise \eqref{eq:frozen}
+says the boundary cannot increase at all, since its capacity
+is a multiple of $Br$. So only the large sets can increase
+the capacity available for escaping $F$. The frozen sets in
+each orientation are disjoint and their supplies are fixed, so
+\[
+    k^+(F)\le\sum_{A:\,w(A)\ge Br} w(A),\qquad
+    \sum_{A:\,w(A)<Br}w(A)\le w(F)-k^+(F)\le d(F)<\eta .
+\]
+Indeed at least $w(F)-k^+(F)$ units must stay in $F$, and
+at most $d(F)$ can. Adding the unsent weight, both orientations'
+remainders and the final terminal's remainder gives
+$M-\rho(C)\le\eta+2(2M/B+\eta)+2r\le4\eta$.
+Discard the surplus paths in each flow and reverse collection.
+
+To find $A$ use \eqref{eq:height} with $\epsilon=1$ and
+$L=1/(r\phi)$ by \eqref{eq:domination}. At failure every positive
+upper level set in the active graph contains $v$ and has all
+receivers full. Each sweep removes the set it finds. There are
+at most $M$ augmentations and $|C|$ failures, so the work is
+$O(MH)=O(M/\phi)$.
+We describe how to read off the paths below.
+\end{proof}
+
+\subsection{Matching blocks across the diameter}\label{sec:matching}
+
+Play on the terminals of positive $\rho$, with total weight
+$\rho(C)\ge M-4\eta$. We will correct the discrepancy between
+arrivals and departures with the next request.
+
+\begin{lemma}\label{lem:matching}
+A round either splits $C$ as in \Cref{lem:pack} or supplies a
+layer of congestion at most two meeting the player's requirements.
+Routing takes $O(M/(r\phi))$ time per round. Applying the layer
+or its adjoint takes $O(M/r)$ time.
+\end{lemma}
+\begin{proof}
+A failed request must give a split balanced in $d$, although
+we play on $\rho$. Delivery from $X$ must end there or cross
+its outgoing boundary. Collection into $\bar X$ must start there
+or cross the very same boundary. Hence
+\begin{equation}\label{eq:translate}
+       \rho(X)\le d(X)+k^+(X),\qquad
+       \rho(\bar X)\le d(\bar X)+k^+(X).
+\end{equation}
+A failed request must cover $k^+(X)$ once to show a shortfall
+and again to pass from $\rho$ to $d$ in \eqref{eq:translate}.
+Capping each request at $\rho/2$ gives us this factor of two.
+
+Let $u,h$ be the weights of unused departures and stays
+from the previous round, initially zero. Each missed departure
+leaves an extra unit and each missed arrival leaves a deficit,
+so the population is $\rho+u-h$. To restore $\rho$ we need
+$a$ departures and $z$ stays with $a-z=u-h$. For example, if
+a terminal missed one departure block and no stays, it has an
+extra block. Reducing
+the next departure request would leave us with two extra blocks
+even if that request succeeded. Since both requests are capped at
+$\rho/2$, reduce the stays instead. In general take
+\[
+          a=\rho/2-h,\qquad z=\rho/2-u .
+\]
+These have equal totals and leave $2u$ weight aside.
+
+Place the departures followed by the stays at each terminal on
+the circle in score order. Cut on the grid of blocks of $r$.
+Each semicircle weighs exactly as much as all stays, so
+$a_L+z_L=z_L+z_R$. Route $a_L$ to $z_R$ and $a_R$ to $z_L$
+separately, each with capacities $k$. Accept if each misses
+at most $\eta$. If $u',h'$ go unused overall, the population
+becomes $\rho+u'-h'$. Both $u',h'$ are bounded by $\rho/2$
+and have equal totals at most $2\eta$, so the next requests
+are nonnegative. The unpaired weight $2u+u'+h'$ totals at most
+$8\eta\le\tau\rho(C)$, and $\|u'-h'\|_1\le4\eta$.
+
+For one request write $a',z'$ for its two sides. A set $X$
+forces a shortfall of at least
+\begin{equation}\label{eq:spoke-shortfall}
+ \ell(X)=a'(X)-z'(X)-k^+(X),\qquad
+ \ell(X)+k^+(X)\le\min\{a'(X),z'(\bar X)\}.
+\end{equation}
+For $\ell(X)>\eta/2$ the caps give
+$2k^+(X)+\eta<\min\{\rho(X),\rho(\bar X)\}$.
+Subtracting the boundary cost in \eqref{eq:translate} leaves
+both original sides heavier than $\eta$. Put $X$ last, paying
+$k^+(X)\le M$.
+
+Use the common search with $H=\lceil32/(r\phi)\rceil$, sending
+one block at a time and setting aside departures at the ceiling.
+All capacities and requests are multiples of $r$. For supply $p$,
+flow $f$ and balance $g=p-B_G f$, where $B_G f$ denotes net outflow,
+\begin{equation}\label{eq:residual-accounting}
+          p(X)-k^+(X)=g(X)-\res^+(X).
+\end{equation}
+Here $p=a'-z'$. If weight $t>\eta$ remains, all unused departures
+are at $H$ and all unused stays at zero, so $g(X_i)=t$ for every
+positive level. Each residual arc leaves at most one such set, giving
+\[
+      \frac1H\sum_{i=1}^H\res^+(X_i)\le
+      \frac1H\sum_e k_e\le\frac{\tau M}{Hr\phi}\le\eta/2 .
+\]
+Sweep to find a level with $\ell(X_i)>\eta/2$.
+This search costs $O(MH)$ per request. There are $O(M/r)$
+terminals and routed blocks, so applying a layer scans only
+$O(M/r)$ endpoints once the routes are recorded.
+\end{proof}
+
+\paragraph{Recording the routes.}
+The player needs the ends of each path. Later, deleting a vertex
+must disable every path through it. We can support both operations
+without storing the paths.
+
+Count flow in blocks of size $r$ for matching and one for collection
+and delivery. Cancel cycles in each flow. One elementary implementation
+runs depth-first search on the positive arcs. On closing a cycle,
+subtract one block around it and pop the stack back to the repeated
+vertex, leaving the popped vertices available for later searches.
+Finish a vertex only when all its positive arcs lead to finished
+vertices. A cursor can skip zero arcs and finished heads permanently.
+Charge stack pushes to the corresponding pops. Each pop on a cycle
+removes a block from an arc, so the work is linear in the graph size
+plus the sum of the arc block counts.
+
+Give each departing block its own identifier and start with one
+list per departure spoke. Include only arcs and spokes used by the
+flow. In topological order concatenate the incoming lists of departure identifiers at
+each vertex. Split the joined list into outgoing lists of the
+prescribed lengths. This takes one scan and defines the endpoint
+pairs. In particular we can now discard the surplus paths at a
+terminal. Use linked lists. A split scans the part taken from the front,
+and a join uses the two tails. Either changes at most one
+successor pointer. Save the head and length of each
+joined list just before splitting it, and keep the time of this
+snapshot. Number the edits in order and log each successor
+change at its identifier. Binary search then recovers each successive entry of a
+snapshot in $O(\log N)$ time.
+
+Each flow uses $O(M)$ records. Counting blocks on all arcs
+gives at most $\sum_e k_e$ per end flow and $\sum_e k_e/r$
+per matching request. Thus all snapshots together list
+$O(M+\sum_e k_e)=O(M/(r\phi))$ entries, including the spokes.
+By \eqref{eq:domination} and $r=\Theta(\log N)$, recording the
+flows and reading each snapshot once costs $O(M/\phi)$ in total.
+
+\paragraph{Transferring the guarantee.}
+For $S\subseteq C$, let $f(v)$ be the fraction of terminal $v$'s
+weight collected from $S$ and $g(v)$ the fraction delivered
+to $S$. Both have $\rho$-weight at most $d(S)$. Let $Q_C$
+count the walks from original starts through collection, the
+completed game and delivery. Choose each delivery path
+proportionally to its weight at the terminal. Since $M/2\le
+2\rho(C)/3$, for $d(S)\le M/2$ we have
+\[
+          Q_C(S,S)=f^\top Qg\le(1-\gamma)d(S)
+\]
+whenever \eqref{eq:terminal} holds on the terminals. Both marginals
+are bounded by $d$. The total loss is at most
+\[
+  \underbrace{4\eta}_{\text{unused starts}}+
+  \underbrace{\tau\rho(C)/2}_{\text{erasures}}+
+  \underbrace{2\eta}_{\text{arrival cap}}\le\tau M .
+\]
+The two end flows and the $r$ layers together have congestion at
+most $\Gamma=2r+2$.
+
+\subsection{Trimming a completed game}\label{sec:trimming}
+
+Call the game \emph{mixing} if $Q_C$ satisfies
+\eqref{eq:historical-cut} on the original vertices.
+Let $C$ be the original piece and $J$ the vertices
+still present. Write $Q_J$ for the endpoint weights of the retained
+walks whose entire routes lie in $J$. Restricting routes can
+only decrease $Q_J(S,S)$, so for every $S\subseteq J$ with
+$d(S)\le M/2$ a mixing game still gives $d(S)-Q_J(S,S)\ge\gamma d(S)$.
+This includes the lighter side of every cut of $J$.
+
+Following Fleischmann, G.~Z.~Li, and J.~Li~\cite[Section~7.1]{FLL25},
+we use separate repair flows for incoming and outgoing expansion.
+Count the shortfall $d(S)-Q_J(S,S)$ first at the starts in $S$ and
+then at the ends in $S$. Write $\sigma_J^+=d-Q_J\one$ for missing
+starts and $\sigma_J^-=d-Q_J^\top\one$ for missing arrivals on $J$.
+Then
+\[
+ \begin{aligned}
+ d(S)-Q_J(S,S)
+    &=\sigma_J^+(S)+Q_J(S,J\setminus S)\\
+    &=\sigma_J^-(S)+Q_J(J\setminus S,S).
+ \end{aligned}
+\]
+The off-diagonal term on the first line uses the outgoing boundary,
+and the one on the second uses the incoming boundary. Thus
+\begin{equation}\label{eq:defective-expansion}
+       \gamma d(S)\le \sigma_J^\pm(S)+\Gamma k_J^\pm(S).
+\end{equation}
+
+For the outgoing bound, use the missing starts as the supply of a repair
+flow in $G[J]$. Allow absorption $s=(\gamma/2)d$ and give the arcs
+capacities $U=\alpha\Gamma k$, with $\alpha=4/\gamma$. It suffices to
+route an upper estimate $\Delta^+\ge\sigma_J^+$ of the supply.
+If $0\le f\le U$ leaves balances $g=\Delta^+-B_G f\le s$, then
+\[
+  \Delta^+(S)=g(S)+(B_G f)(S)\le s(S)+U_J^+(S).
+\]
+Combining this with \eqref{eq:defective-expansion} gives
+\[
+  \gamma d(S)\le \tfrac\gamma2 d(S)+(1+\alpha)\Gamma k_J^+(S).
+\]
+Only half the guaranteed shortfall can be absorbed inside $S$.
+The rest must cross the boundary on a walk or a repair path. On the
+reversed graph, route an upper estimate $\Delta^-\ge\sigma_J^-$
+of the missing arrivals with the same absorption limits. Together the two repairs
+certify expansion $\Omega(1/r)$ inside $J$. These cut inequalities
+use only the upper bound $g\le s$ and permit negative balances.
+
+\proofstep{A cut instead of a repair.}
+Give each vertex a source spoke of capacity $\Delta(v)$ and
+a sink spoke of capacity $s(v)$. If we cannot route the supply,
+max-flow/min-cut gives a set $S$ with
+$\Delta(S)>U_J^+(S)+s(S)$. We can afford to lose a constant
+factor in the absorption term. In either orientation we seek
+a flow with $g\le s$ or a nonempty $S\subseteq J$ with
+\begin{equation}\label{eq:high-cut}
+           U_J^\pm(S)+(\gamma/8)d(S)\le\Delta^\pm(S).
+\end{equation}
+The boundary term tells us which arcs to charge. If the outgoing
+boundary of $S$ is cheap, place $S$ after the survivors, so these
+arcs point backward. If the incoming boundary is cheap, place $S$
+before the survivors. This leaves three blocks $I,J,O$ in that order.
+The term proportional to $d(S)$ will keep any one deletion from
+removing too much weight.
+
+After deleting $S$, we update the supplies and resume both repair
+flows on the new $J$.
+The walk counts need only be accurate enough that, in either
+orientation,
+\[
+ \sigma_J^\pm\le\Delta^\pm\le d,\qquad
+ \Delta^\pm(J)-\sigma_J^\pm(J)\le2\tau M .
+\]
+The trimming analysis uses only these supply bounds and the flow
+and cut guarantees above. \Cref{sec:du-ppr} shows how to maintain
+the supplies and repair flows and how to find a cut if excess remains.
+
+\begin{lemma}[Trimming to an induced expander]\label{lem:cleanup}
+On a mixing game, trimming partitions $C$ into ordered blocks $I,J,O$.
+The induced graph $G[J]$ has working expansion $\Omega(1/r)$ with
+respect to $d$, and the backward capacity between blocks is at most
+$\tau M/\Gamma$. The removed weight is at most $4\tau M/\gamma$.
+Trimming takes $O(M\log n/\phi)$ work on every execution.
+\end{lemma}
+\begin{algorithm}[H]
+\caption{Trimming after a completed game}\label{alg:trim}
+\begin{enumerate}[leftmargin=2.2em,itemsep=2pt,topsep=3pt]
+\item Set $I=O=\varnothing$, $J=C$, and $U=(4/\gamma)\Gamma k$.
+\item\label{step:trim-repeat} Update both supplies for the walks
+wholly in $J$ and restore the two repair states. If both have $g\le s$,
+return $I,J,O$ with $J$ final.
+\item In one orientation with excess, obtain a set $S$ satisfying
+\eqref{eq:high-cut}. Report failure if deleting it would bring the
+total removed weight above $M/2$.
+\item Add $S$ to $O$ for a cheap outgoing boundary or to $I$ for a
+cheap incoming boundary. Set $J\gets J\setminus S$ and repeat
+from step~\ref{step:trim-repeat}.
+\end{enumerate}
+\end{algorithm}
+\begin{proof}
+Write $p=d(I)+d(O)$, $e=M-Q_C(C,C)\le\tau M$, and let $b$
+be $\Gamma$ times the sum of the working boundaries charged so
+far. A deletion of $S$ adds at most $d(S)/\alpha$ to $b$ by
+\eqref{eq:high-cut} and $\Delta^\pm\le d$. Hence $b\le p/\alpha$.
+
+\proofstep{Walks in the order $I,J,O$.}
+Every arc going backwards between blocks was charged when
+its ends first separated. Discard all walks using such an arc.
+At least $M-e-b$ weight remains, moving only forward between
+blocks. Fix any block $X$. A remaining walk that does not stay
+entirely in $X$ must start before $X$ or end after $X$.
+The two marginals therefore bound the total weight of such
+walks by $M-d(X)$. Writing $Q_X$ for walks wholly inside $X$,
+\[
+        d(X)-Q_X(X,X)\le e+b\qquad(X=I,J,O).
+\]
+For $X=I,O$ this bounds how much we have deleted. For $X=J$
+it bounds the missing weight in each repair, even accounting
+for walks that left $J$ and came back.
+
+\proofstep{Why the size check passes.}
+While $p\le M/2$, mixing gives $d(X)-Q_X(X,X)\ge\gamma d(X)$
+for $X=I,O$. Thus $\gamma p\le2(e+b)\le2e+2p/\alpha$.
+With $\alpha=4/\gamma$ this gives $p\le4e/\gamma$ and $b\le e$.
+In either orientation the current supply totals at most
+$e+b+2\tau M\le4\tau M$.
+Thus the next deletion weighs at most $32\tau M/\gamma$ by
+\eqref{eq:high-cut}. Since $36\tau/\gamma<1/2$, induction shows
+that no deletion triggers failure. We use the supply error only
+to bound the next deletion, so it never accumulates.
+
+At termination the two repairs certify expansion in $G[J]$.
+The bounds on $p,b$ give the claimed losses. We bound the work
+next, including the case of a deletion sequence on a nonmixing game.
+\end{proof}
+
+\Needspace{9\baselineskip}
+\subsection{Updating the repairs under deletions}\label{sec:du-ppr}
+
+\proofstep{The two passes.}
+Draw the walk as a layered graph with one edge per recorded move.
+Start with the collection paths from vertices of weights $d(v)$
+to terminals of weights $\rho(v)$. Between successive rounds
+use the moves and stays of \eqref{eq:physical}, with terminal
+weights given by the current population. Append the arrival cap,
+an edge of weight $\min\{d_r(v),\rho(v)\}$ to a copy of weight
+$\rho(v)$, and the delivery paths to vertices of weights $d(v)$.
+At every copy of weight $m_v$, incoming
+and outgoing edge weights each sum to at most $m_v$.
+
+On deleting a vertex zero all its copies and disable every move
+in the corresponding route lists, including collection and delivery.
+Starting with one at surviving inputs, evaluate
+$t_v=\sum_u w_{uv}t_u/m_v$ for surviving copies, using the
+remaining edge weights $w_{uv}$ and the \emph{original} denominators.
+Then $m_vt_v$ counts arriving mass. The reverse pass counts
+surviving starts, since the weight of a path is the product of
+its edge weights divided by the product of its internal copy
+weights in either direction.
+
+Round each $t_v$ down to a multiple of $1/h$, where
+$h=\lceil\sum_v m_v/(\tau M)\rceil=O(r)$. Each floor loses at most
+$m_v/h$ mass, and later steps cannot amplify the loss. Subtract
+the output masses rounded down to integers from $d$ to obtain
+the supplies. Their total overestimate in either direction is at
+most $\tau M+|C|\le2\tau M$.
+
+Keep each numerator and propagate changes in topological order,
+or whenever a rounded value drops. Acyclicity gives the same
+result as a fresh pass. All values only decrease, so each edge
+transmits at most $h$ changes. The layered graph has $O(M)$ edges
+since each of the $r$ rounds has $O(M/r)$ moves and stays.
+The passes cost $O(Mr)$ in total, apart from the
+$O(M/\phi)$ for reading the saved lists. The supplies only
+increase on surviving vertices.
+
+\proofstep{Checking for excess and finding a cut.}
+Consider either orientation, with supply $\Delta$, flow $0\le f\le U$,
+and balance $g=\Delta-B_Gf$. If some vertex has excess,
+we seek a set $S$ with $\Delta(S)-U^+(S)\ge(\gamma/8)d(S)$. By
+\eqref{eq:residual-accounting}, the left side is $g(S)-\res^+(S)$.
+In the matching search it sufficed to keep the excess above the cut.
+Here the balance must also pay for the weight of the set we remove.
+Keep a reserve at every vertex of positive height~\cite{SG25}.
+
+Use levels $0\le j(v)\le H$ with $j(v)\le j(w)+1$ on residual arcs
+$vw$. Between updates require
+\begin{equation}\label{eq:flow-postconditions}
+ j(v)>0\ \Longrightarrow\ g(v)\ge s(v)/2,\qquad
+ j(v)<H\ \Longrightarrow\ g(v)\le s(v).
+\end{equation}
+Thus every positive-level vertex contributes at least half its
+absorption capacity to any upper level set containing it. Only level
+zero may have negative balance, and only the top level may have
+excess. We will use the gap between
+the thresholds to pay for changes of height.
+All capacities are integral and $s(v)$ is even.
+
+Keep a count of the vertices with excess at the ceiling in each
+orientation. Once \eqref{eq:flow-postconditions} holds, the two
+counts tell us in constant time whether to finalize $J$. If either
+is positive, sweep just one such orientation.
+
+Every positive upper level set $X_i$ has balance at least
+$s(X_i)/2=(\gamma/4)d(X_i)$. Use \eqref{eq:height} with
+$\epsilon=\gamma/8$. The incident capacity in $U=\alpha\Gamma k$
+is at most $Ld(v)$ for $L=\alpha\Gamma\tau/(r\phi)=O(1/\phi)$
+by \eqref{eq:domination}, so $H=O(\log N/\phi)$. When the ceiling
+holds excess we find a set $S$ with
+\[
+   \Delta(S)-U^+(S)=g(S)-\res^+(S)
+       \ge(\gamma/4)d(S)-(\gamma/8)d(S).
+\]
+This is exactly the certificate \eqref{eq:high-cut}.
+
+\proofstep{Restoring the levels.}
+Start with zero flows and heights. After deleting a set, keep the
+flow on the surviving arcs, adjust the balances for lost crossing
+arcs, and insert the supply increases. Losing a used arc raises the
+balance at a surviving tail and lowers it at a surviving head. Thus
+either inequality of \eqref{eq:flow-postconditions} can fail.
+
+In each repair state keep a queue for each of the two violations. From an excess
+$g>s$ below height $H$, follow downhill residual arcs as in
+\Cref{sec:pack}. Stop at the first vertex with $g<s$ and send it
+one unit along the path. At a dead end raise the current height and
+backtrack. Every vertex raised has $g\ge s$. For a shortage $g<s/2$
+above height zero, follow residual arcs backward to a donor with
+$g>s/2$, then send one unit from the donor to the shortage. This is
+the same search with residual arcs reversed and heights $H-j$.
+A dead end lowers the original height at a vertex with $g\le s/2$.
+In either search an augmentation makes reverse residual arcs only
+uphill in the search heights, preserving the height inequality.
+By integrality, the
+recipient of a push stays at or below $s$, and the donor of a pull
+stays at or above $s/2$. The active endpoint moves one unit toward
+the allowed interval.
+Set the start aside if it reaches its height limit, where the
+remaining excess or shortage is allowed.
+As heights and balances change, update the queues, the ceiling count,
+and the downhill arc lists for the two searches.
+
+\proofstep{Paying for paths and changes of height.}
+At height zero a vertex can have balance below $s/2$, and at
+height $H$ it can have balance above $s$. Interpolate between these
+thresholds to give each vertex a target balance
+\[
+                  t(v)=\frac{s(v)}2\left(1+\frac{j(v)}H\right).
+\]
+Raising a vertex with $g\ge s$ or lowering one with $g\le s/2$
+moves its target toward its balance. An augmentation moves the
+active balance toward its target, but the other endpoint might
+move away from its own. We therefore count movement toward the
+interval $[s/2,s]$ as well. In either repair use the potential
+\[
+          \Psi=\sum_{v\in J}\psi_v,\qquad
+          \psi_v=|g(v)-t(v)|
+          +\operatorname{dist}\bigl(g(v),[s(v)/2,s(v)]\bigr).
+\]
+Each height change decreases $\Psi$ by $s(v)/(2H)$. A unit
+augmentation decreases both distances at the active endpoint by
+one. At the other endpoint the distance to the interval cannot
+increase, since it receives only with $g<s$ or donates only with
+$g>s/2$. Its distance to the target increases by at most one.
+Thus each augmentation decreases $\Psi$ by at least one.
+
+It remains to bound the increases. With zero flow and supply the
+initial potential is $s(C)$. Each unit of supply adds at most two
+to $\Psi$. The supplies only increase during a vertex's lifetime
+and are capped by $d$, so all insertions together cost at most $2M$.
+
+Deleting $S$ removes flow across its boundary in both directions.
+By \eqref{eq:high-cut} one direction has capacity at most $d(S)$,
+so $\min\{f_{\rm out},f_{\rm in}\}\le d(S)$ in either repair.
+Much more flow may cross the other way, but conservation records
+the difference in the balances about to be deleted. Indeed,
+\[
+ f_{\rm out}+f_{\rm in}
+ =2\min\{f_{\rm out},f_{\rm in}\}+|\Delta(S)-g(S)|
+ \le 3d(S)+\sum_{v\in S}|g(v)|.
+\]
+The left side bounds the total absolute change in surviving
+balances due to the deletion. Each unit of change costs at most
+two, and each deleted vertex releases
+$\psi_v\ge 2|g(v)|-2s(v)$. Thus the net increase is at most
+$6d(S)+2s(S)$. The deleted sets are disjoint, giving $O(M)$
+total increase.
+
+A path costs $O(H)$ and changing a height costs $O(s(v))$ by
+\eqref{eq:domination}. Both costs are at most $O(H)$ times the
+corresponding potential drop. As in \Cref{sec:pack}, charge
+each stack entry to the height change that pops it or to the
+augmentation that uses its arc. The total work is $O(MH)$.
+
+With the top height buckets from \Cref{sec:pack}, a sweep
+from the ceiling scans only the vertices it returns, their incident
+arcs, and at most one empty level. Each accepted sweep
+deletes its whole set, and a sweep rejected by the $M/2$ size check ends
+the phase. These scans take $O(M)$ altogether. Including the two
+walk traversals, the work is $O(HM+M/\phi)=O(M\log n/\phi)$
+on every execution, as claimed in \Cref{lem:cleanup}.
+
+\Needspace{9\baselineskip}
+\subsection{Assembling the decomposition}\label{sec:algorithm}
+
+\begin{proof}[Proof of \Cref{thm:main}]
+Finalize singletons and handle $M\le Br$ as in \Cref{sec:pack}.
+Otherwise concentrate the walks and run the game. On a split
+from either \Cref{lem:pack} or \Cref{lem:matching}, recurse on
+both sides in the indicated order. On completion run \Cref{alg:trim},
+stopping on a reported failure. On success finalize $J$ and recurse
+on nonempty $I,O$ in their positions before and after $J$. The walk
+and repair graphs were restricted to the survivors only to certify
+$J$. For each recursive call, restrict the graph from the start of
+the phase to the vertices of that child. This keeps arcs whose
+endpoints we trimmed at different steps. Release the
+parent state before descending.
+
+\proofstep{Two sums of phase weights.}
+Each split leaves at least a $\tau/16$ fraction of the weight
+on each side. After a trim the recursive children $I,O$ together
+weigh at most $M/2$, by the size check. Thus the weight shrinks
+by a constant factor on every branch, on every execution. It starts
+at $M_0=O(m)$ and is integral, so there are $O(\log N)$ depths.
+Pieces at any one depth are disjoint, giving
+\begin{equation}\label{eq:phase-weight}
+                   \sum_{\text{phases }C}d(C)=O(M_0\log N).
+\end{equation}
+The second sum is over phases that enter trimming. Each successful
+trim finalizes a block $J$ of at least half the phase weight. These
+final blocks are disjoint. If a trim reports failure, its whole piece
+is disjoint from the earlier final blocks and the algorithm stops.
+Hence
+\[
+                   \sum_{C\text{ entering trimming}}d(C)\le2M_0 .
+\]
+The first sum pays for all games and for the arcs separated by the
+recursion. The second pays for maintaining walks and repairs under
+deletions.
+
+\proofstep{Expansion and crossing capacity.}
+There are $O(M_0\log N)$ games, by \eqref{eq:phase-weight}.
+Applying \Cref{lem:player} conditionally at each phase and summing
+the failure probabilities gives high probability that every completed
+game mixes. On that event \Cref{lem:cleanup} ensures that all trims
+succeed and each final nonsingleton has working expansion $\Omega(1/r)$
+with respect to $d$. Each input capacity is at least $u$ times its
+working capacity. Since $u/r=\phi\bar c$ and $\bar c\tau d$
+dominates both induced degrees and the prescribed measure by
+\eqref{eq:domination}, each final part meets both expansion guarantees.
+
+Charge a backward arc at the first phase separating its ends. It
+crosses the charged boundary of that split or trim, or has zero
+working capacity in the small-piece case, so the total
+working capacity of all backward arcs $E_{\rm back}$ is
+$O(\sum_C d(C))=O(m\log n)$. Restore input capacities only after
+this sum, so each arc contributes its rounding error once. Using
+$u=r\phi W/m$ and \eqref{eq:lattice} gives
+\[
+ c(E_{\rm back})\le u\,k(E_{\rm back})+\sum_e(c_e-uk_e)
+                    =O(r\phi W\log n)=O(\phi W\log^2 n).
+\]
+
+\proofstep{Work and space.}
+There are $O(M/r)$ terminals and moves per layer, so by
+\Cref{lem:player} the player costs $O((M/r)r^3)=O(M/\phi)$.
+This is also the cost of concentrating the walks, routing all
+$r$ requests and recording the paths. Thus all games together
+take $O(m\log n/\phi)$ time by \eqref{eq:phase-weight}.
+Trimming costs $O(M\log n/\phi)$ but is charged to just $O(m)$
+weight. Together with the initial scan this proves
+\eqref{eq:main-times} on every execution. The current phase stores
+$O(Mr)$ flow and vertex records and uses linear space for path stacks
+and sweep buckets. Releasing the parent leaves disjoint pending
+child graphs, so the total space is $O(n+m\log n)$.
+\end{proof}
+
+\section{Undirected decomposition independent of conductance}
+\label{sec:near-optimal-decomp}
+
+\begin{corollary}\label{thm:near-optimal-decomp}
+On undirected graphs the same expansion and crossing guarantees
+hold with high probability in $O(n+m\log^5 n\log\log n)$ time.
+\end{corollary}
+\begin{proof}
+In an undirected graph the same boundary carries flow in
+both directions. Send flow \emph{in} across the edges we cut
+and let each surviving vertex absorb a small amount. Whatever
+a set cannot absorb must cross its boundary \emph{inside} the
+surviving side. One fair cut enforces this for every set at
+once. We use the congestion approximator of~\cite{congestion_approximators}
+for the matchings and the fair-cut algorithm of~\cite{fair_cuts}
+for this final cut.
+
+Work directly on the undirected input. Use the same trivial cases,
+weights $d$, unit $u$ and rounding \eqref{eq:lattice} as in
+\Cref{sec:normalization}, but cap each $k_e$ at $M_0=d(V_+)$
+to keep the capacities polynomial even for arbitrarily small
+$\phi$. Write $J$ for the resulting graph on a piece $C$ of
+weight $M=d(C)$. Finalize singletons.
+
+\proofstep{What we need from the matcher.}
+Run \Cref{alg:cut-player} directly on $d$. For each bisection,
+put its two halves on source and sink spokes of a copy of $4J$.
+Use the matching routine of \emph{Congestion Approximators}~\cite[Section~1.2.1]{congestion_approximators}
+at this fixed scale. A failed request gives a cut of capacity
+below $(1-\tau/2)M/2$. Subtracting the spokes gives
+\[
+        4\delta_J(X)+\tau M/4<\min\{d(X),d(C\setminus X)\}
+\]
+for its ordinary source side $X$. Recurse immediately on both sides.
+
+Otherwise each round leaves at most $\tau M$ unpaired. Over all
+rounds the pairs separated by any $Y$ weigh at most
+$\Gamma\delta_J(Y)$, where $\Gamma=5r$. Use half of each pair
+in each direction, preserving $d$, and erase as usual on the
+unpaired weights $g_j$. Put
+\[
+ E=\frac1{2r}\sum_{j=1}^r g_j,\qquad
+ E(C)\le\tau M/2,\qquad \phi_0=\frac\gamma{4\Gamma}.
+\]
+Charge a walk from $Y$ at its first paired step ending outside,
+even if it later stops. A route that leaves $Y$ and returns in
+one step gives no exit. Walks stopping before their first exit
+stop in $Y$ and weigh at most $E(Y)$. Thus on a mixing completion,
+\eqref{eq:historical-cut} gives, for $d(Y)\le M/2$,
+\begin{equation}\label{eq:symmetric-exit}
+              \gamma d(Y)\le\Gamma\delta_J(Y)+E(Y).
+\end{equation}
+
+\Needspace{13\baselineskip}
+\proofstep{Extracting the core.}
+The right side of \eqref{eq:symmetric-exit} counts stops in $Y$
+and may count edges we discard. To make the surviving boundary
+pay for both, bring the stops in on source spokes. Take a
+$3/2$-fair cut on $\Gamma J$ itself, with source spokes
+$z=E+\tau d$ and sink spokes $(\gamma/4)d$. The padding $\tau d$
+bounds the positive spokes away from zero. Write $A,R$ for the
+ordinary sink and source sides. Since the witness sends at least
+two thirds of every crossing capacity out of the source side,
+\[
+ \tfrac23\bigl(\Gamma\delta_J(R)+(\gamma/4)d(R)\bigr)
+       \le z(C)\le 3\tau M/2 .
+\]
+Hence $d(R)+\delta_J(R)/\phi_0\le9\tau M/\gamma\le M/8$.
+Finalize $A$ and recurse on $R$ if nonempty.
+
+Indeed, for $Y\subseteq A$ with $d(Y)\le d(A)/2$, let $i,o$
+be its capacities in $J$ to $A\setminus Y,R$ respectively.
+Fairness holds edge by edge. Both the edges from $R$ to $Y$
+and the source spokes into $Y$ bring in at least two thirds
+of their capacity. This flow must leave through the inside
+boundary or the sink spokes, so
+\[
+ \Gamma o+E(Y)\le\tfrac32\bigl(\Gamma i+(\gamma/4)d(Y)\bigr).
+\]
+Substitution into \eqref{eq:symmetric-exit} gives
+$i\ge\phi_0 d(Y)$.
+
+In either case the boundary costs at most $M/8<M_0$, so no
+edge we cut was affected by the cap. The same accounting as in
+\Cref{sec:algorithm} now applies. A constant factor decrease on
+each branch gives $\sum_C d(C)=O(m\log N)$. Restoring capacities
+once by \eqref{eq:lattice} gives crossing capacity $O(\phi W\log^2 n)$.
+Inside a core, $u\phi_0=(\gamma/20)\phi\bar c$, so
+\eqref{eq:domination} gives both required expansion bounds.
+
+\Needspace{8\baselineskip}
+\proofstep{One tree per piece.}
+Use the construction of~\cite[Sections~3.2--3.3]{congestion_approximators} with the same $N$
+throughout. The positive working capacities and weights lie in
+$[1,M_0]$. Since $d$ is even, we can bisect on the integer grid.
+For $s_J=|V(J)|+|E(J)|$, contraction by $\Theta(\log N)$ and
+a base construction on $O(s_J/\log N)$ edges give a tree of
+quality $O(\log^3 N\log\log N)$. Each round records a list
+of $O(s_J)$ endpoint pairs and weights. A scan applies the
+layer in either direction. Preparation, matching and scoring
+together cost $O(s_J\log^4 N\log\log N)$, with
+$\sum_J s_J=O(m\log N)$.
+
+Each query starts with the original tree, scales it as in the
+graph and adds the two stars for that query. Each star costs
+a constant factor in quality by \cite[Lemma~10]{congestion_approximators}.
+Thus for the final cut on $\Gamma J$,
+the algorithm of \emph{Fair Cuts}~\cite[Theorem~1]{fair_cuts} costs
+$O(s_J\log^5 N\log\log N)$ with a polynomial enlargement of $N$.
+Here $\sum_J s_J=O(m)$ since these cuts finalize disjoint
+sets of weight at least $7d(C)/8$ and $s_J=O(d(C))$.
+Cap the work at the stated bound and use the companion failure
+allowance for the games and recursive builds.
+\end{proof}
+
+\section*{AI Methodology}
+
+The AI Methodology section of \emph{Cut--Matching with
+Attenuation}~\cite{cut_matching} describes how AI was used in the original
+work. OpenAI's GPT-6 Pro further simplified and improved the expander
+decomposition and wrote this version.
+
+\begingroup
+\raggedright
+\Needspace{8\baselineskip}
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

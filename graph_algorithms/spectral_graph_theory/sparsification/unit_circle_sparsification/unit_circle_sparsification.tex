@@ -1,0 +1,255 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,enumitem,aliascnt,caption,needspace}
+\usepackage{algorithm}
+\usepackage[indLines=true,noEnd=true,rightComments=true,italicComments=true]{algpseudocodex}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\supp}{supp}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\R}{\mathbb R}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+
+
+\title{A Simpler Deterministic Algorithm for Linear-Size Unit-Circle Sparsification}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={A Simpler Deterministic Algorithm for Linear-Size Unit-Circle Sparsification},pdfauthor={Trevor Vaughn}}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\begin{document}
+\maketitle
+
+Let $G$ be a weighted undirected graph on $n$ vertices with adjacency
+matrix $A$ and degree matrix $D$. For $0<\eps<1$ we want a unit-circle
+sparsifier with $O(n/\eps^2)$ edges in deterministic polynomial time,
+as in Lau, Wang, and Zhou~\cite{lwz}. By their Lemma~4.2, it suffices to
+preserve the degrees exactly and approximate both $L=D-A$ and $U=D+A$
+within $1\pm\eps$ in Loewner order.
+
+Why both? With degrees fixed, replacing $A$ by $A'$ changes the
+two quadratic forms by opposite amounts. We must satisfy the tighter
+of the two error bounds for each $x$, so we need
+\[
+ |x^\top(A'-A)x|\leq\eps\min\{x^\top Lx,x^\top Ux\}
+ =\eps\bigl(x^\top Dx-|x^\top Ax|\bigr).
+\]
+An edge $e=uv$ of weight $c_e$ contributes $c_e(x_u-x_v)^2$ to the
+first quadratic form and $c_e(x_u+x_v)^2$ to the second. Thus the
+first bound is tightest when neighboring values nearly agree, and
+the second when they are nearly opposite.
+
+Sparsifying the two forms separately as in~\cite{bss} could give two different
+weights for the same edge. Instead give each edge one matrix with
+two diagonal blocks. Normalize each block by its own sum, so that
+an additive error of $\eps$ in either block will suffice.
+
+\begin{theorem}[Matrix sparsification]\label{thm:main}
+Let $A_1,\ldots,A_m\succeq0$ have sum $S\preceq I$, and let $C$ be a matrix with $m$ columns and rank $r$. For every $0<\eps<1$, we can find in deterministic polynomial time a vector $w\in\R^m_{\geq0}$ satisfying
+\[
+ |\supp(w)|=O\left(r+\frac{\Tr S}{\eps^2}\right),\qquad
+ \norm{\sum_i w_i A_i-S}\leq\eps,\qquad Cw=C\mathbf 1,
+\]
+where $\norm{\cdot}$ denotes the operator norm.
+\end{theorem}
+
+To apply \cref{thm:main}, write $b_e=e_u-e_v$ and
+$\bar b_e=e_u+e_v$, where $e_u$ is the unit vector at $u$. Take
+\[
+ A_e=c_e\bigl(L^{\dagger/2}b_eb_e^\top L^{\dagger/2}\bigr)\oplus
+     c_e\bigl(U^{\dagger/2}\bar b_e\bar b_e^\top U^{\dagger/2}\bigr)
+\]
+and impose the $n$ equations $\sum_{e\ni v}c_ew_e=\sum_{e\ni v}c_e$.
+The sum is the orthogonal projector onto $\operatorname{im}L\oplus
+\operatorname{im}U$, with trace at most $2n$. Conjugating the two
+blocks by $L^{1/2}$ and $U^{1/2}$ recovers the two relative bounds.
+Thus weights $c_ew_e$ give the claimed sparsifier, which is also a
+degree-preserving spectral sparsifier.
+
+\section{Changing weights while preserving degrees}
+The matrix theorem, proof and applications also appear in
+Sections~2--3 of \emph{Simple Deterministic Polynomial-Time Algorithms
+for Linear-Size Spectral Sparsification}~\cite{linear_size_sparsification}.
+We adapt the inverse potential of~\cite[Lemma~3 of version~2]{sign}.
+
+When $p$ weights are positive, consider multiplying each by a factor
+$1+x_i$ with $|x_i|\leq1$. At vertex $v$ the change in degree is
+$\sum_{e\ni v}c_ew_ex_e$, a linear function of $x$. We can set all
+these changes to zero by restricting $x$ to a subspace. If many
+coordinates reach either end of the interval, one of $x$ and $-x$
+deletes many edges. We need to reach those endpoints while keeping
+both matrix blocks close to their starting values.
+
+\begin{lemma}[Partial coloring]\label{lem:color}
+Let $p\geq16$, $A_1,\ldots,A_p\succeq0$ have sum $S\preceq I$, and let $H\subseteq\R^p$ be a linear subspace of codimension at most $p/16$. In deterministic polynomial time we can find $x\in H\cap[-1,1]^p$ with at least $p/4$ entries of magnitude one and
+\[
+ \norm{\sum_i x_iA_i}=O\left(\sqrt{\frac{\Tr S}{p}}\right).
+\]
+\end{lemma}
+
+\begin{proof}
+Set $t=32\sqrt{\Tr S/p}$. If $t=0$ or $t\geq1$, the error bound holds for every $x\in[-1,1]^p$, since $-S\preceq\sum_i x_iA_i\preceq S$. In these cases we obtain the required coloring by moving in $H$ and fixing coordinates as they reach the boundary. Assume $0<t<1$.
+
+We need a quantity that increases even when a step reaches no new
+face of the cube. For a unit direction $y$ perpendicular to $x$,
+\[
+ \norm{x+\delta y}_2^2-\norm{x}_2^2=\delta^2.
+\]
+Thus we can add $(t\delta^2/p)S$ to both slacks at each step and
+spend at most $tS$ over the entire walk. The benefit of this
+allowance is quadratic in the step length. Once we choose the sign
+of the step to make the linear term favorable, only the quadratic
+error has to be paid for.
+
+Starting at $x=0$, maintain positive definite slacks
+\begin{equation}\label{eq:color-slacks}
+ X_\pm=tI+\frac{t\norm{x}_2^2}{p}S\pm\sum_i x_iA_i
+\end{equation}
+and keep the potential below its initial value:
+\[
+ \Phi=\sum_\pm\Tr(SX_\pm^{-1})\leq\frac{2\Tr S}{t}=\frac{pt}{512}.
+\]
+As $S\preceq I$ and $\norm{x}_2^2\leq p$, positivity of the slacks gives discrepancy at most $2t$. Weighting the inverse by $S$ makes its initial cost proportional to $\Tr S$.
+
+\paragraph{Bounding the change in potential.}
+Fix the current coloring $x$ and let $X=X_+\oplus X_-$. Define
+\begin{equation}\label{eq:color-normalization}
+ B_i=X^{-1/2}(A_i\oplus -A_i)X^{-1/2},\qquad
+ B=\sum_i|B_i|,\qquad D(y)=\sum_i y_iB_i,
+\end{equation}
+where $|B_i|$ is the matrix absolute value. Since $A_i\succeq0$ and $X$ is block diagonal,
+\[
+ B=X^{-1/2}(S\oplus S)X^{-1/2},\qquad \Tr B=\Phi.
+\]
+Consider a step $x^{\rm new}=x+\delta y$ with $\norm{y}_2=1$, $y\perp x$, and $0<\delta\leq1/p$. The squared norm of the coloring increases by $\delta^2$, so the new slack and its normalization are
+\begin{align*}
+ X^{\rm new}&=X+\eta(S\oplus S)+\delta\sum_i y_i(A_i\oplus -A_i),\qquad \eta=\frac{t\delta^2}{p},\\
+ X^{-1/2}X^{\rm new}X^{-1/2}&=I+\eta B+\delta D(y).
+\end{align*}
+Since $-B\preceq D(y)\preceq B$ and $\norm{B}\leq\Phi$, both $\eta\norm{B}$ and $\delta\norm{D(y)}$ are at most $\Phi/p<1/512$. In particular, $X^{\rm new}\succ0$, and by cyclicity of trace,
+\[
+ \Phi^{\rm new}=\Tr\bigl(B(I+\eta B+\delta D(y))^{-1}\bigr).
+\]
+By operator convexity of inversion,
+\begin{align*}
+ (I+\eta B+\delta D(y))^{-1}
+ &\preceq\tfrac12(I+2\eta B)^{-1}+\tfrac12(I+2\delta D(y))^{-1}\\
+ &\preceq I-\tfrac12\eta B-\delta D(y)+4\delta^2D(y)^2.
+\end{align*}
+For the second inequality, use $(1+2z)^{-1}\leq1-z$ for $0\leq z\leq1/2$ on the eigenvalues of $\eta B$, and $(1+z)^{-1}\leq1-z+2z^2$ for $|z|\leq1/2$ on those of $2\delta D(y)$. Taking the trace against $B\succeq0$ gives
+\[
+ \Phi^{\rm new}-\Phi\leq-\tfrac12\eta\Tr B^2-\delta\Tr(BD(y))+4\delta^2h(y),
+ \qquad h(y)=\Tr(BD(y)^2).
+\]
+Replacing $y$ by $-y$ if necessary makes the linear term nonpositive. Since $\eta=t\delta^2/p$, it therefore suffices to find a unit direction $y\in H$ perpendicular to $x$, vanishing on the saturated coordinates, with $h(y)\leq(t/16p)\Tr B^2$.
+
+\paragraph{Choosing a direction.}
+Even if $h(e_i)$ is small, $e_i$ may lie outside $H$ or fail to
+be perpendicular to $x$. We bound the sum of $h$ over many coordinate
+directions and transfer the bound to an orthonormal basis of feasible
+directions.
+
+In addition to the saturated coordinates, exclude from the current step the indices $i$ with $\Tr|B_i|>t/32$. There are at most $p/16$ such indices, since $\sum_i\Tr|B_i|=\Phi\leq pt/512$. Until $p/4$ coordinates are saturated, the subspace of directions in $H$ perpendicular to $x$ and supported on the remaining indices has dimension at least $p-p/16-p/4-p/16-1\geq p/2$.
+
+Let $J$ be the remaining indices. For $i\in J$, we have $B_i^2\preceq(t/32)|B_i|$, so
+\[
+ \sum_{i\in J}h(e_i)=\sum_{i\in J}\Tr(BB_i^2)\leq\frac{t}{32}\Tr B^2.
+\]
+Take an orthonormal basis $y_1,\ldots,y_q$ of the direction subspace and extend it to an orthonormal basis of the coordinate subspace supported on $J$. The sum of $h$ over a full orthonormal basis is independent of the choice of basis. Since $h$ is nonnegative,
+\[
+ \sum_{j=1}^q h(y_j)\leq\sum_{i\in J}h(e_i)\leq\frac{t}{32}\Tr B^2.
+\]
+As $q\geq p/2$, some basis vector $y=y_j$ satisfies $h(y)\leq(t/16p)\Tr B^2$, as required.
+
+Choose its sign as above and take the largest $\delta\leq1/p$ for which $x+\delta y$ remains in the cube. The potential does not increase. Each step either saturates another coordinate or increases $\norm{x}_2^2$ by $1/p^2$. Since saturated coordinates are fixed and $\norm{x}_2^2\leq p$, at most $p+p^3$ steps are needed to reach $p/4$ saturated coordinates. Each step uses only polynomial-time linear algebra.
+\end{proof}
+
+\begin{algorithm}[H]
+\caption{Trace-weighted partial coloring}
+\begin{algorithmic}[1]
+\Require Matrices $A_1,\ldots,A_p$ and subspace $H$ as in \cref{lem:color}
+\State $x\gets0$, $S\gets\sum_i A_i$, $t\gets32\sqrt{\Tr S/p}$
+\While{fewer than $p/4$ coordinates of $x$ have magnitude one}
+    \State $J\gets\{i:|x_i|<1\}$
+    \If{$0<t<1$}
+        \State Form $X_\pm$, $B_i$, $B$, and $D$ using
+               Equations~\eqref{eq:color-slacks} and \eqref{eq:color-normalization}
+        \State $J\gets\{i\in J:\Tr|B_i|\leq t/32\}$
+        \State Compute an orthonormal basis of
+               $\{y\in H:y\perp x,\ \supp(y)\subseteq J\}$
+        \State Choose a basis vector $y$ minimizing $\Tr(BD(y)^2)$
+        \If{$\Tr(BD(y))<0$}
+            \State $y\gets-y$
+        \EndIf
+        \State Take the largest $\delta\leq1/p$ with $x+\delta y\in[-1,1]^p$
+    \Else
+        \State Take a unit vector $y\in H$ supported on $J$
+        \State Take the largest $\delta$ with $x+\delta y\in[-1,1]^p$
+    \EndIf
+    \State $x\gets x+\delta y$
+\EndWhile
+\State \Return $x$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{proof}[Proof of \cref{thm:main}]
+The error bound in the lemma depends on the trace of the
+\emph{current} sum. We can keep it equal to its initial value at
+the cost of one extra linear equation.
+
+If $r=0$ and $\Tr S\leq\eps$, take $w=0$. Otherwise start with $w=\mathbf1$. While the support size $p$ exceeds $C_0(r+\Tr S/\eps^2)$ for a sufficiently large constant $C_0$, apply \cref{lem:color} to the active matrices $w_iA_i/2$ subject to
+\[
+ C\operatorname{diag}(w)x=0,\qquad \sum_i w_ix_i\Tr A_i=0,
+\]
+where $x$ is extended by zero on inactive indices. The subspace has codimension at most $r+1$, so the support threshold ensures the lemma's size and codimension requirements. Reverse $x$ if necessary so that at least $p/8$ entries equal $-1$, and set $w_i\gets(1+x_i)w_i$. This preserves $Cw$ and the trace of the weighted sum, and reduces the support by a factor at most $7/8$.
+
+As long as $\norm{\sum_i w_i A_i-S}\leq\eps$, the matrices $w_iA_i/2$ sum to at most $I$, and \cref{lem:color} bounds the change in the weighted sum by $O(\sqrt{\Tr S/p})$. By geometric shrinkage, the sum of these bounds through a phase of support $p$ is $O(\sqrt{\Tr S/p})\leq\eps$ by the choice of $C_0$. Inductively \cref{lem:color} applies in every phase, and the algorithm terminates with the claimed error and support in polynomial time.
+\end{proof}
+
+\section{Ultrasparsification}
+If $N,A_i\succeq0$ and $N+\sum_i A_i=I$, \cref{thm:main} with no constraints gives a reweighting of $O(\Tr(\sum_i A_i)/\eps^2)$ terms such that
+\[
+ (1-\eps)I\preceq N+\sum_i w_iA_i\preceq(1+\eps)I.
+\]
+This recovers the sparsity guarantee of~\cite[Theorem~6]{jrt} at constant error.
+
+For a connected spanning subgraph $H$ of $G$ with inherited weights, let $\sigma=\Tr(L_H^\dagger L_G)$. Normalize by $Q^{\dagger/2}$, where $Q=L_G+\kappa L_H$ for $\kappa\geq1$, and keep $\kappa L_H$ fixed. The normalized edge sum of $G$ has trace $\Tr(Q^\dagger L_G)\leq\sigma/\kappa$, so the matrix corollary gives a reweighted subgraph $F$ with $O(\sigma/\kappa)$ edges for which $\kappa L_H+L_F$ approximates $Q$ within a constant factor. Since $L_G\preceq Q\preceq(1+\kappa)L_G$, rescaling gives an $O(\kappa)$-approximation with $|E(H)|+O(\sigma/\kappa)$ edges. Using the low-stretch spanning tree or low-distortion subgraph construction of~\cite[Section~6]{jrt} after sparsifying to $O(n)$ edges gives, for $1\leq\ell\leq n$, an ultrasparsifier with at most $n-1+\lfloor n/\ell\rfloor$ edges and approximation factor
+\[
+ \min\left\{O(\ell\log n\log\log n),\;\ell^{1+o(1)}(\log n)^{o(1)}\right\}.
+\]
+
+\paragraph{Acknowledgments.} I thank Jason Li for suggesting that I write this note.
+
+\section*{AI Methodology}
+
+The author asked OpenAI's GPT-6 Pro to extend the argument of Lemma~3 in
+version~2 of the author's sign descent paper~\cite{sign}. The model
+adapted the inverse potential to unit-circle sparsification, proved the
+result, and wrote this paper.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

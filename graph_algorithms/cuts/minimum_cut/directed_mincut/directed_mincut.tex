@@ -1,0 +1,458 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage{titlesec}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,enumitem,aliascnt,caption,needspace}
+\usepackage{algorithm}
+\usepackage[indLines=true,noEnd=true,rightComments=true,italicComments=true]{algpseudocodex}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\title{Directed Minimum Cut in Almost-Linear Time}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Directed Minimum Cut in Almost-Linear Time},pdfauthor={Trevor Vaughn}}
+
+\titlespacing*{\section}{0pt}{12pt plus 2pt minus 2pt}{6pt plus 1pt}
+\titlespacing{\paragraph}{0pt}{7pt plus 2pt minus 1pt}{1em}
+\setlength{\intextsep}{7pt plus 2pt minus 1pt}
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{5pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{5pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{0pt plus 2pt}
+\setlength{\belowdisplayshortskip}{3pt plus 2pt minus 1pt}
+Let $G=(V,E,w)$ be a directed multigraph with $n\ge2$ vertices,
+$m$ arcs and positive integral weights at most $W$. The global minimum
+cut minimizes the weight of arcs entering a nonempty proper set $S$.
+We use the reduction of Fleischmann, Li, Saranurak, and Wang~\cite{FLSW}.
+Write $\delta^-(S)=E(V\setminus S,S)$ and take logarithmic factors
+to be at least one. If there are no arcs, return any singleton in
+constant time. Below assume $m\ge1$ and $0<\varepsilon<1$.
+
+\begin{theorem}[Directed minimum cut in almost-linear time]
+\label{thm:dmc_almost_linear}
+For positive integral weights at most $W$, directed minimum cut can
+be found with probability at least $1-\varepsilon$ using
+\[
+ O\bigl(\log(mW)\log(n\log(mW)/\varepsilon)\bigr)
+\]
+maximum-flow computations on graphs with $O((m+n)\log n)$ arcs,
+and $\widetilde O(m\log(mW)\log(n/\varepsilon))$ additional work.
+For polynomially bounded $W$ and inverse-polynomial $\varepsilon$,
+the running time is $m^{1+o(1)}$.
+\end{theorem}
+
+\section{Rooted minimum cut}
+We may discard loops. If $m<n-1$, some vertex among the first $m+1$
+has no incoming arc and gives a zero cut. Otherwise fix a root $r$ and put
+\[
+ \lambda=\min_{\varnothing\ne S\subseteq V\setminus\{r\}}
+                   w(\delta^-(S)).
+\]
+We first find this \emph{rooted} minimum cut. The global minimum cut is
+the smaller of the rooted minima in $G$ and its reversal: a minimum-cut
+side either avoids $r$, or its complement avoids $r$ in the reversed
+graph. If some vertex is unreachable from $r$, the unreachable set is a
+zero cut. Otherwise, fix an \emph{$r$-arborescence} $T$, a spanning tree
+directed away from $r$. In this rooted problem discard arcs entering
+$r$, since they enter no eligible side.
+
+\paragraph{A certifying tree update.}
+Every $r$-arborescence enters every nonempty set avoiding $r$, so it
+uses at least one edge of every rooted cut. Given a proposed lower
+bound $L>0$ on $\lambda$, normalize the capacities to
+$q(e)=w(e)/L$. If $L>\lambda$ and $S^*$ is a minimum rooted cut, then
+\(q(\delta^-(S^*))=\lambda/L<1\),
+whereas every $r$-arborescence $T$ satisfies
+$\mathbf1_T(\delta^-(S^*))\ge1$. In particular, no distribution on
+arborescences can have inclusion probabilities bounded by $q$.
+
+How close to these marginals do we have to get? Count tree arcs
+entering $S^*$ in excess of the mandatory first one. If we could
+move the marginals halfway toward $q$, the expected excess would
+at least halve, since $q$ puts less than one unit on the cut.
+As soon as the excess is zero, even that halfway move is impossible.
+This suggests the following test. Starting from any arborescence
+$T$, repeatedly perform one of two operations.
+\begin{equation}
+ \begin{aligned}
+ &\text{find a rooted cut }S\text{ with }w(\delta^-(S))<L,\\[-2pt]
+ &\text{or sample }T'\text{ with }
+ \mathbb E[\mathbf1_{T'}\mid T]\le
+                         \tfrac12(\mathbf1_T+q).
+ \end{aligned}
+ \label{eq:dmc_flow_or_mix_goal}
+\end{equation}
+The algorithm does not know $S^*$. It needs an update whose failure
+actually produces some cut below $L$.
+
+\paragraph{Why two trees are easier than one.}
+Suppose we could sample another arborescence with edge marginals at
+most $q$. We could average it with $T$, but obtaining that second
+tree would amount to constructing the fractional arborescence packing
+we wanted to avoid. The average only depends on the \emph{union}
+of the two trees. So choose $n-1$ arcs $F$ that may fail to form
+a tree on their own, and require that $T+F$ can be repartitioned
+into two $r$-arborescences. Here $+$ retains both copies of any
+common arc. Choosing one of these two trees uniformly gives
+\begin{equation}
+ \mathbb E[\mathbf1_{T'}\mid T]
+ =\frac{\mathbf1_T+\mathbb E[\mathbf1_F]}2.
+ \label{eq:dmc_tree_average}
+\end{equation}
+It therefore suffices to construct $F$ with
+$\mathbb E[\mathbf1_F]\le q$ and ensure that $T+F$ contains two
+disjoint arborescences. By Edmonds' disjoint branching theorem, the latter
+condition is equivalent to
+\begin{equation}
+ (\mathbf1_T+\mathbf1_F)(\delta^-(S))\ge2
+ \quad(\varnothing\ne S\subseteq V\setminus\{r\}).
+ \label{eq:dmc_two_arborescence_cut}
+\end{equation}
+
+The tree $T$ already enters every rooted cut at least once. Thus only
+cuts entered \emph{exactly once} by $T$ need another edge. Moreover,
+two arborescences together have indegree two at each nonroot vertex,
+so $F$ must choose exactly one incoming arc per vertex $v\ne r$.
+For a cut $S$ entered once by $T$, the underlying tree $T[S]$ is
+connected and has $|S|-1$ edges, while $|S|$ selected arcs of $F$
+have their heads in $S$.
+To ensure that not all of them are internal to $S$, assign each
+selected arc $e=(u,v)$ to a \emph{distinct} tree edge on the
+undirected $u$--$v$ path $P_T(e)$. If $e$ is internal to $S$, its
+entire path lies in $T[S]$, which has only $|S|-1$ edges. Therefore
+at least one selected arc enters $S$ from outside, as desired.
+
+This assignment has the interpretation of a tree exchange:
+adding $e$ to the underlying tree creates a fundamental cycle, and
+any $f\in P_T(e)$ could be exchanged for $e$. We do not perform all
+these exchanges. We use distinct possible exchanges as \emph{witnesses}
+that the $n-1$ selected arcs supply the missing connectivity.
+The assignment is a perfect matching between the selected incoming
+arcs and the edges of $T$, with allowed pair $(e,f)$ whenever
+$f\in P_T(e)$.
+
+\section{A capacitated exchange matching}
+To enforce the marginal bounds, fractionalize this matching. Give
+every vertex $v\ne r$ one unit of supply, and every tree edge
+$f\in T$ one unit of demand. The unit at $v$ can use an original
+arc $e=(u,v)$ up to capacity $q(e)$ and then reach any demand
+$f\in P_T(e)$. Equivalently, construct a flow network with
+three layers:
+\begin{equation}
+ s_v\xrightarrow{\ q(e)\ }y_e
+ \xrightarrow{\ \infty\ }t_f,
+ \qquad e=(u,v),\quad f\in P_T(e).
+ \label{eq:dmc_exchange_network}
+\end{equation}
+Here $s_v$ must send one unit for each $v\ne r$, and $t_f$ must
+receive one for each $f\in T$. The flow value is $n-1$ if all
+supplies and demands can be satisfied. Let $h(e)$ be the total
+flow using $s_v\to y_e$; then
+\begin{equation}
+ h(e)\le q(e),\qquad
+ \sum_{e\in\delta^-(\{v\})}h(e)=1\ (v\ne r),\qquad
+ \sum_e h(e)=n-1.
+ \label{eq:dmc_flow_marginals}
+\end{equation}
+
+The key property is that \emph{any} demand-satisfying flow provides
+the two-arborescence cut condition, even if the capacities $q(e)$
+are ignored.
+
+\begin{lemma}[A matching certifies two arborescences]
+\label{lem:dmc_double_connectivity}
+If the exchange network routes all $n-1$ units, then
+\begin{equation}
+ (\mathbf1_T+h)(\delta^-(S))\ge2
+ \qquad(\varnothing\ne S\subseteq V\setminus\{r\}).
+ \label{eq:dmc_two_connectivity}
+\end{equation}
+Consequently, every integral demand-satisfying flow selects
+$n-1$ arcs $F$ such that $T+F$ partitions into two
+$r$-arborescences.
+\end{lemma}
+\begin{proof}
+Only cuts entered once by $T$ require attention. Fix one, $S$.
+Every arc internal to $S$ can send flow only to tree edges of
+$T[S]$. Since these $|S|-1$ demands receive one unit each,
+$h(E(S,S))\le|S|-1$. Every vertex of $S$ supplies one unit, so
+$h(E(V,S))=|S|$. Subtracting yields
+\[
+ h(\delta^-(S))=h(E(V,S))-h(E(S,S))\ge1.
+\]
+For an integral flow, each vertex chooses one arc and every tree
+edge is matched exactly once. Applying
+Edmonds' disjoint branching theorem to $T+F$ gives two disjoint
+$r$-arborescences. They use all $2(n-1)$ arcs of $T+F$.
+\end{proof}
+
+\paragraph{What if the matching is infeasible?}
+This is where the tree-path restriction pays a second dividend:
+a failed auxiliary flow already identifies an original rooted cut
+below $L$. To see why, consider any set $J\subseteq E(T)$ of tree-edge
+demands. Let
+\[
+ E_J=\{e\in E:P_T(e)\cap J\ne\varnothing\},\qquad
+ b_v(J)=\min\left\{1,
+       \sum_{e\in E_J\cap\delta^-(\{v\})}q(e)\right\}.
+\]
+The vertex $v$ can supply at most $b_v(J)$ units to the demands in
+$J$. To see how to recover $J$ on failure, add a common source with
+unit arcs to the $s_v$ and a common sink with unit arcs from the $t_f$.
+Let $J$ index the $t_f$ on the sink side of a minimum cut.
+Every $y_e$ for $e\in E_J$ must be on that side too, by the infinite
+arcs. For fixed $J$ put all other $y_e$ on the source side. At each
+$s_v$ we can now pay either one on its supply arc or the total
+capacity from $s_v$ to those $y_e$ on the sink side. Thus the least
+cut cost for this $J$ is $n-1-|J|+\sum_{v\ne r} b_v(J)$.
+By max-flow/min-cut all demands can be met precisely when
+\begin{equation}
+ \sum_{v\ne r}b_v(J)\ge|J|
+ \qquad\text{for every }J\subseteq E(T).
+ \label{eq:dmc_hall}
+\end{equation}
+
+\begin{lemma}[Flow or cut]
+\label{lem:dmc_flow_or_cut}
+If the exchange flow is infeasible, a minimum-cut certificate in its
+network yields a rooted set $S$ with $w(\delta^-(S))<L$.
+In particular, for $L\le\lambda$ the flow is always feasible.
+\end{lemma}
+\begin{proof}
+An infeasible flow gives a set $J$ violating
+\cref{eq:dmc_hall}. Delete $J$ from the underlying tree $T$,
+obtaining components $C_0,C_1,\ldots,C_{|J|}$, with $r\in C_0$.
+Every arc entering a component $C_j$, $j\ge1$, has its tree path
+crossing $J$, so it belongs to $E_J$. For $v\in C_j$, let
+$a_v$ be the $q$-capacity of arcs entering $C_j$ at $v$.
+Then $b_v(J)\ge\min\{1,a_v\}$. Since truncating a sum at one
+cannot exceed the sum of its truncated terms,
+\[
+ \sum_{v\in C_j}b_v(J)
+ \ge\sum_{v\in C_j}\min\{1,a_v\}
+ \ge\min\left\{1,\sum_{v\in C_j}a_v\right\}
+ =\min\{1,q(\delta^-(C_j))\}.
+\]
+The components are disjoint, so their contributions involve
+disjoint vertices.
+If every nonroot component had incoming weight at least $L$, each
+would contribute at least one unit to the left side of
+\cref{eq:dmc_hall}, a contradiction. Thus some $C_j$ satisfies
+$q(\delta^-(C_j))<1$, or $w(\delta^-(C_j))<L$.
+For $L\le\lambda$, no such cut exists, so every Hall inequality
+holds and the flow is feasible.
+\end{proof}
+
+\paragraph{Rounding the matching.}
+If the flow is feasible, decompose it into paths $s_v\to y_e\to t_f$,
+with weights $\gamma(v,e,f)$. Aggregate these over the arc labels:
+$x_{vf}=\sum_e\gamma(v,e,f)$. Each nonroot vertex supplies one unit
+and each tree edge receives one, so $x$ is a fractional perfect
+matching. Sample an integral perfect matching preserving its pair
+marginals $\Pr[(v,f)\text{ matched}]=x_{vf}$, by randomized
+bipartite matching rounding. Round a copy of $x$. For each matched
+pair $(v,f)$, draw its arc label $e$ with probability
+$\gamma(v,e,f)/x_{vf}$ using the \emph{original} fractional value
+$x_{vf}$.
+Thus, for every original arc $e=(u,v)$,
+\[
+ \Pr[e\in F]=\sum_{f:x_{vf}>0}x_{vf}\frac{\gamma(v,e,f)}{x_{vf}}
+ =\sum_f\gamma(v,e,f)=h(e)\le q(e).
+\]
+Every selected arc enters a different nonroot vertex, so $F$ has
+exactly $n-1$ arcs and the rounded assignment remains a valid
+perfect matching.
+The rounded matching still satisfies the demand constraints, so
+\cref{lem:dmc_double_connectivity} applies, even though its
+individual selected arcs may exceed the original fractional
+capacities. Partition $T+F$ into two arborescences using
+Edmonds' disjoint branching theorem, and choose one uniformly. We do this in $O(n \log n)$ time by Tarjan's two-arborescence algorithm. Then
+\cref{eq:dmc_tree_average} gives exactly the desired update:
+\begin{equation}
+ \mathbb E[\mathbf1_{T'}\mid T]
+             \le\tfrac12(\mathbf1_T+q).
+ \label{eq:dmc_contraction}
+\end{equation}
+
+
+\paragraph{Keeping the network small.}
+An explicit network could have $\Theta(mn)$ arcs, since an
+original arc $e=(u,v)$ may be eligible for every tree edge on
+$P_T(e)$. We compress these relations using binary lifting. Root $T$
+and create a node for each dyadic ancestor path: the first $2^j$
+tree edges above a vertex $v$. A block of length one represents its
+tree edge directly; every larger block has arcs to its two halves,
+so its node can reach exactly the tree edges it represents.
+
+For each original arc $e=(u,v)$, find the lowest common ancestor
+of $u,v$ and partition $P_T(e)$ into $O(\log n)$ dyadic blocks.
+Connect the node representing $e$ to these blocks. It can now reach
+precisely the tree edges eligible for $e$, preserving the feasible
+flows. There are $O(n\log n)$ block nodes and
+$O((m+n)\log n)$ auxiliary arcs.
+
+On failure, read $J$ at the demand nodes as before. All blocks on
+a path to a demand in $J$ must lie on the sink side, so the same
+cut argument applies. Find the components of $T-J$ and scan the
+original arcs once to compute their incoming weights.
+On success, follow positive flow from the source to the sink and
+subtract the bottleneck repeatedly. Each path has length $O(\log n)$
+and exhausts an arc. Keeping a pointer to the next positive arc at
+each node therefore yields only $O((m+n)\log n)$ path records in
+$\widetilde O(m)$ time. The first and last layers give the labels
+$(v,e,f)$ directly.
+
+For completeness, the matching can be rounded in near-linear work
+in this support size. Scan the fractional pairs, retaining a forest.
+When a pair closes a cycle, add and subtract alternately around it.
+Let $\alpha,\beta>0$ be the distances to the first integral entry
+in the two directions. Move by $+\alpha$ with probability
+$\beta/(\alpha+\beta)$ and by $-\beta$ otherwise. Each entry keeps
+its conditional mean and all row and column sums stay fixed. Remove
+all newly integral pairs. The fractional pairs left at the end form
+a forest, which must be empty since a leaf would have a nonintegral
+sum. A dynamic tree supports these operations in logarithmic
+amortized time per insertion and deletion. Orient pairs from vertices
+to tree-edge demands, so the two signs on a path are just its two
+edge directions. Maintain the minimum slacks to zero and one in
+each direction under path additions, reporting tight edges for
+deletion. Each pair is inserted and removed at most once.
+Thus one exchange step uses one maximum flow and $\widetilde O(m)$
+additional work.
+
+\paragraph{Why a false lower bound is exposed quickly.}
+Fix $L>\lambda$ and a minimum rooted cut $S^*$, and let
+\[
+ X_t=\mathbf1_{T_t}(\delta^-(S^*)),\qquad
+ c=q(\delta^-(S^*))=\lambda/L<1.
+\]
+Every $X_t$ is a positive integer. When a flow-or-mix step succeeds,
+\cref{eq:dmc_contraction} implies
+\begin{equation}
+ \mathbb E[X_{t+1}-1\mid T_t]
+ \le\tfrac12(X_t+c)-1
+ \le\tfrac12(X_t-1).
+ \label{eq:dmc_excess_contraction}
+\end{equation}
+In fact, when $X_t=1$, the next flow
+\emph{must} fail: \cref{lem:dmc_double_connectivity} would give
+$h(\delta^-(S^*))\ge1$, but the capacities allow at most $c<1$.
+Thus every successful step occurs while $X_t-1\ge1$.
+
+Stop at the first failed flow. Put $Y_t=X_t-1$ if the first $t$
+steps succeeded and $Y_t=0$ otherwise. The preceding contraction,
+including the possibility of stopping, gives
+$\mathbb E Y_t\le(n-2)2^{-t}$. If the first $t+1$ flows all succeed,
+then $X_t\ge2$ and $Y_t\ge1$. By Markov's inequality,
+\begin{equation}
+ \Pr[\text{the first $t+1$ flows all succeed}]
+       \le(n-2)2^{-t}.
+ \label{eq:dmc_failure_tail}
+\end{equation}
+Hence $O(\log(n/\varepsilon))$ calls either find a cut below $L$ or
+certify $L\le\lambda$ with one-sided error at most $\varepsilon$.
+The bound does not depend on the gap $L-\lambda$.
+
+\section{Exact minimum cut}
+For integral weights, we can binary-search $L$. Maintain an integer
+$a\le\lambda$ and an explicit rooted cut $S$ of weight
+$C=w(\delta^-(S))\ge\lambda$. Initially take $a=0$ and
+$S=V\setminus\{r\}$, so $C\le mW$. At each iteration test
+$L=\lceil(a+C)/2\rceil$. If the flow-or-mix process finds a cut
+$S'$ below $L$, replace $S$ by $S'$ and $C$ by its weight;
+otherwise set $a=L$. Each correct test halves the search interval.
+When $a=C$, the stored cut is minimum.
+
+How many exchange steps should a test use? An initial interval of
+length at most $mW$ needs at most $h=\lceil\log_2(mW+1)\rceil$
+tests. Give each test failure probability $\varepsilon/h$. By
+\cref{eq:dmc_failure_tail} it suffices to allow $t+1$ steps, where
+$t=\lceil\log_2((n+1)h/\varepsilon)\rceil$. The resulting algorithm
+is given in \cref{alg:dmc_rooted}.
+
+\begin{proof}[Proof of \cref{thm:dmc_almost_linear}]
+A failed flow always gives a genuine cut below $L$ by
+\cref{lem:dmc_flow_or_cut}. A test can err only by raising $a$
+above $\lambda$. Conditional on the previous answers, we have
+fixed $L$ and the new test uses fresh randomness. Thus the bound
+$\varepsilon/h$ applies even though the earlier tests chose $L$.
+A union bound gives probability at least $1-\varepsilon$ that all
+lower-bound updates are correct.
+Then termination at $a=C$ proves optimality. The call count follows
+from the chosen $t$ and the network size from tree-path compression.
+To compute global min-cut, run the rooted algorithm in $G$ and its
+reversal with half the error probability, and return the lighter cut.
+Replace infinity by $n$ and multiply the auxiliary capacities and
+demands by $L$. They are now integers bounded by $nmW$. For
+polynomially bounded weights, almost-linear maximum flow gives
+the claimed time.
+\end{proof}
+
+\begin{algorithm}[H]
+\caption{Rooted directed minimum cut}
+\label{alg:dmc_rooted}
+\begin{algorithmic}[1]
+\Function{Test}{$G,r,L,t$}
+ \State Choose an $r$-arborescence $T$
+ \For{$j=0,\ldots,t$}
+   \State Compute the exchange flow for $(T,q=w/L)$
+   \If{the flow is infeasible}
+      \State \Return the rooted cut extracted from its certificate
+   \EndIf
+   \State Round the flow to $F$; split $T+F$ into two arborescences
+   \State Replace $T$ by one of them uniformly at random
+ \EndFor
+ \State \Return \textnormal{NoCutBelow}$(L)$
+\EndFunction
+\Statex
+\Function{RootedMinCut}{$G,r,\varepsilon$}
+ \If{some vertex is unreachable from $r$}
+    \State \Return the zero cut of the unreachable vertices
+ \EndIf
+ \State $S\gets V\setminus\{r\}$; $C\gets w(\delta^-(S))$; $a\gets0$
+ \State $h\gets\lceil\log_2(mW+1)\rceil$;
+        $t\gets\lceil\log_2((n+1)h/\varepsilon)\rceil$
+ \While{$a<C$}
+   \State $L\gets\lceil(a+C)/2\rceil$;
+          $R\gets\Call{Test}{G,r,L,t}$
+   \If{$R$ is a cut}
+     \State $S\gets R$; $C\gets w(\delta^-(S))$
+   \Else
+     \State $a\gets L$
+   \EndIf
+ \EndWhile
+ \State \Return $S$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro wrote this exposition of the
+reduction of Fleischmann, Li, Saranurak, and Wang~\cite{FLSW}.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

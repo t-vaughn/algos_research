@@ -1,0 +1,271 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,enumitem,aliascnt,caption,needspace}
+\usepackage{algorithm}
+\usepackage[indLines=true,noEnd=true,rightComments=true,italicComments=true]{algpseudocodex}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\newtheorem{theorem}{Theorem}
+\newaliascnt{lemma}{theorem}
+\newtheorem{lemma}[lemma]{Lemma}
+\aliascntresetthe{lemma}
+\crefname{theorem}{Theorem}{Theorems}
+\crefname{lemma}{Lemma}{Lemmas}
+\crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{section}{Section}{Sections}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\nnz}{\operatorname{nnz}}
+\newcommand{\boxset}{[-1,1]^n}
+
+\title{A Simpler Box--Simplex Solver}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={A Simpler Box–Simplex Solver},pdfauthor={Trevor Vaughn}}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\begin{document}
+\maketitle
+
+Consider the game
+\[
+ \min_{x\in\boxset}\max_{y\in\Delta_d}\Phi(x,y),\qquad
+ \Phi(x,y)=x^\top Ay+c^\top x-b^\top y,
+\]
+where $\Delta_d$ is the set of distributions on $d$ columns.
+Write $L=\|A\|_{1\to1}=\max_j\sum_i|A_{ij}|$.
+For distributions $p,q$ with $q>0$ write $\psi(p)=\sum_j p_j\log p_j$
+with $0\log 0=0$, and let $D_\psi$ denote relative entropy,
+\[
+ D_\psi(p,q)=\psi(p)-\psi(q)-\ip{\nabla\psi(q)}{p-q}
+            =\sum_{j:p_j>0}p_j\log\frac{p_j}{q_j}.
+\]
+
+\begin{theorem}\label{thm:game}
+Suppose $L\le1$. Given a positive distribution $\pi\in\Delta_d$ and an integer $T\ge1$, we can find
+$(\bar x,\bar y)\in\boxset\times\Delta_d$ and a positive distribution $\rho\in\Delta_d$
+in $O(T(\nnz(A)+n+d))$ time such that for every $u\in\boxset$ and $p\in\Delta_d$,
+\begin{equation}\label{eq:gap}
+ T\bigl(\Phi(\bar x,p)-\Phi(u,\bar y)\bigr)
+ \le \tfrac14+8\bigl(D_\psi(p,\pi)-D_\psi(p,\rho)\bigr).
+\end{equation}
+\end{theorem}
+
+For uniform $\pi$ we have $D_\psi(p,\pi)=\log d+\psi(p)\le\log d$ and $D_\psi(p,\rho)\ge0$.
+Thus~\eqref{eq:gap} gives the saddle gap bound $\max_p\Phi(\bar x,p)-\min_u\Phi(u,\bar y)\le(1/4+8\log d)/T$.
+For general $L>0$, apply the algorithm to $\Phi/L$ with $T=\lceil L(1/4+8\log d)/\varepsilon\rceil$.
+Scaling back gives an additive $\varepsilon$-approximate saddle point in time
+\[
+ O\left((\nnz(A)+n+d)\left(1+\frac{\|A\|_{1\to1}\log(2d)}{\varepsilon}\right)\right).
+\]
+This deterministic bound matches that of Jambulapati and Tian~\cite{JT23}.
+If $L=0$, the game separates into two linear optimization problems.
+
+The extra distribution $\rho$ lets us continue a run. If we use $\rho$
+as the starting distribution for the next run, the two terms involving
+$D_\psi(p,\rho)$ cancel when we add the guarantees for the same $u,p$.
+Using the average $\bar y$ as the next starting distribution would give
+no such cancellation.
+
+\section{Choosing the iterates}
+Let $(\bar x,\bar y)$ be the average of $T$ pairs $(x_t,y_t)$. For a regularizer $r\ge0$, put
+\[
+ J_t(u,p)=r(u,p)+\sum_{s=1}^t\bigl(\Phi(u,y_s)-\Phi(x_s,p)\bigr).
+\]
+Since $\Phi$ is affine in each argument, $J_T(u,p)=r(u,p)-T\bigl(\Phi(\bar x,p)-\Phi(u,\bar y)\bigr)$.
+Our first goal is the weaker bound with $r(u,p)$ on the right.
+It suffices to keep $\min J_t\ge0$. We will recover the final entropy
+term by maximizing over $p$ once, after the last step.
+
+The last two payoffs cancel at $(x_t,y_t)$. If $(x_t,y_t)$ minimized $J_t$, we would have
+\begin{equation}\label{eq:ideal}
+ \min J_t=J_t(x_t,y_t)=J_{t-1}(x_t,y_t)\ge\min J_{t-1}.
+\end{equation}
+Since $J_0=r\ge0$, this would suffice. The difficulty is that $J_t$ depends on the pair we are trying to compute.
+
+Start with $y_0=\pi$. To choose $x_t$, substitute $q=y_{t-1}$ for $y_t$ in both the new payoff
+and the regularizer. Once we have $x_t$, the only unknown term of $J_t(x_t,p)$ is $\Phi(x_t,y_t)$,
+which is constant in $p$. Thus we can minimize over the simplex exactly. Our two updates are
+\begin{equation}\label{eq:step}
+ x_t\in\arg\min_{u\in\boxset}\bigl(J_{t-1}(u,q)+\Phi(u,q)\bigr),\qquad
+ y_t=\arg\min_{p\in\Delta_d} J_t(x_t,p).
+\end{equation}
+
+\paragraph{Choosing the regularizer.}
+Write $x=x_t$, $y=y_t$ and $h=u-x$. Moving from $x$ to $u$ changes the new payoff by
+$\ip{Ay+c}{h}$, whereas the box step used $\ip{Aq+c}{h}$. We want the regularizer to cover the error
+$\ip{A(y-q)}{h}=\sum_{i,j}A_{ij}(y_j-q_j)h_i$.
+
+The bound in~\eqref{eq:gap} suggests using relative entropy on the simplex. Since $(s\log s)''=1/s$,
+the quadratic term of $D_\psi(y,q)$ around $q>0$ is $\tfrac12\sum_j(y_j-q_j)^2/q_j$.
+Splitting each product to match these weights tells us which quadratic to use on the box.
+Write $B_{ij}=|A_{ij}|$. By QM--GM and $\sum_i B_{ij}\le1$, we obtain
+\begin{equation}\label{eq:split}
+ |\ip{A(y-q)}{h}|
+ \le\sum_{i,j}B_{ij}\left(\frac{(y_j-q_j)^2}{q_j}+\frac{q_jh_i^2}{4}\right)
+ \le\sum_j\frac{(y_j-q_j)^2}{q_j}+\frac14\sum_i(Bq)_ih_i^2.
+\end{equation}
+Since the box step uses $p=q$, including $\tfrac14\sum_i(Bp)_iu_i^2$ in $r$ gives precisely the last
+term when we expand the box objective at its minimizer $x$. The linear term in $h$ is nonnegative.
+This leads to a variant of Sherman's regularizer~\cite{She17}. With squares taken coordinatewise, let
+\begin{equation}\label{eq:reg}
+ a(u)=\tfrac14 B^\top u^2,\qquad
+ r(u,p)=\tfrac14\sum_i(Bp)_iu_i^2+8D_\psi(p,\pi)=\ip{p}{a(u)}+8D_\psi(p,\pi).
+\end{equation}
+Here $0\le a_j(u)\le\tfrac14\sum_i B_{ij}\le\tfrac14$ on the box. When $y_j$ is much larger than $q_j$,
+entropy need not control $(y_j-q_j)^2/q_j$. We will see that the change in the quadratic supplies the missing weight.
+
+\paragraph{Computing the updates.}
+With $X_t=\sum_{s=1}^t x_s$ and $Y_t=\sum_{s=1}^t y_s$, we have
+\[
+ J_t(u,p)=r(u,p)+\ip{AY_t+tc}{u}-\ip{A^\top X_t-tb}{p}-b^\top Y_t-c^\top X_t.
+\]
+Thus, up to additive constants, the two objectives in~\eqref{eq:step} are
+\begin{align*}
+ F_t(u)&=\ip{A(Y_{t-1}+q)+tc}{u}+\ip{q}{a(u)}
+       =\sum_i\bigl((A(Y_{t-1}+q)+tc)_i u_i+\tfrac14(Bq)_i u_i^2\bigr),\\
+ J_t(x_t,p)&=8D_\psi(p,\pi)-\ip{A^\top X_t-tb-a(x_t)}{p}.
+\end{align*}
+The first separates by coordinate. For the second, adding a linear term to the entropy only changes
+its center. For any $g$, put $z_j=\pi_j e^{g_j/8}/Z$ with $Z=\sum_k\pi_k e^{g_k/8}$. Then
+\begin{equation}\label{eq:tilt}
+ 8D_\psi(p,z)=8\sum_{j:p_j>0}p_j\left(\log\frac{p_j}{\pi_j}-\frac{g_j}8+\log Z\right)
+ =8D_\psi(p,\pi)-\ip{g}{p}+8\log Z.
+\end{equation}
+Thus $8D_\psi(p,\pi)-\ip{g}{p}$ exceeds its minimum by $8D_\psi(p,z)$.
+Minimizing in each $u_i$ and applying~\eqref{eq:tilt} to the simplex gives
+\begin{equation}\label{eq:updates}
+ x_t=\clip_{[-1,1]}\left(-\frac{2(A(Y_{t-1}+q)+tc)}{Bq}\right),\qquad
+ y_{t,j}\propto\pi_j\exp\left(\frac{(A^\top X_t-tb)_j-a_j(x_t)}8\right).
+\end{equation}
+Division and clipping are coordinatewise. Normalize $y_t$ to sum to one. Since~\eqref{eq:updates} preserves positivity, $(Bq)_i=0$
+only for a zero row of $A$, in which case take $x_{t,i}=-\operatorname{sign}(c_i)$ with $\operatorname{sign}(0)=0$.
+
+Return $(\bar x,\bar y)=(X_T/T,Y_T/T)$. To choose $\rho$, move $8D_\psi(p,\pi)$ to the left
+of~\eqref{eq:gap} and maximize that side over $p$. Only the column payoffs and entropy depend on $p$, so by~\eqref{eq:tilt},
+\begin{equation}\label{eq:terminal}
+ \rho=\arg\max_{p\in\Delta_d}\bigl(\ip{A^\top X_T-Tb}{p}-8D_\psi(p,\pi)\bigr),\qquad
+ \rho_j\propto\pi_j\exp\left(\frac{(A^\top X_T-Tb)_j}{8}\right).
+\end{equation}
+The average $\bar y$ uses $y_T$ from~\eqref{eq:updates}. Each step takes two passes over the nonzeros of $A$,
+one for the products with $A,B$ and one for those with $A^\top,B^\top$, plus $O(n+d)$ work.
+
+\section{Paying for the prediction error}\label{sec:analysis}
+
+\begin{proof}[Proof of \cref{thm:game}]
+Write $x=x_t$, $y=y_t$ and $q=y_{t-1}$. The new payoffs cancel at $(x,y)$ as in~\eqref{eq:ideal}, so by~\eqref{eq:tilt},
+\begin{equation}\label{eq:gain}
+ J_t(x,p)=J_t(x,y)+8D_\psi(p,y)=J_{t-1}(x,y)+8D_\psi(p,y).
+\end{equation}
+How much can we lose by moving from $x$ to $u$? The box step used $q$ in place of $y$ in the payoff
+and in place of $p$ in the quadratic. At $p=y$ the gain in~\eqref{eq:gain} vanishes, but the prediction error
+$y-q$ remains. Thus an induction that remembers only $\min J_{t-1}\ge0$ loses
+exactly the information we need. For $t>1$ the preceding step gave us $8D_\psi(y,q)$ at $x_{t-1}$. We need some of this
+gain to survive the move to $x_t$.
+
+We will therefore bound the loss in terms of $D_\psi(y,q)$ and $D_\psi(p,y)$. Write
+\[
+ d_j=|y_j-q_j|,\qquad e_j=|p_j-y_j|,\qquad m_j=\max\{q_j,y_j,p_j\}.
+\]
+In~\eqref{eq:split} we divided by $q_j$, which can be too small. With $m_j$ in its place, entropy controls
+both changes. Indeed, $(s\log s)''=1/s\ge1/m_j$ on $(0,m_j]$, so Taylor's theorem gives
+$s\log(s/r)-s+r\ge(s-r)^2/(2m_j)$ for $s,r$ in this interval. The case $s=0$ follows by continuity.
+Taking $(s,r)=(y_j,q_j)$ and $(p_j,y_j)$ and summing gives
+\begin{equation}\label{eq:entropy}
+ \sum_j\frac{d_j^2}{m_j}\le2D_\psi(y,q),\qquad
+ \sum_j\frac{e_j^2}{m_j}\le2D_\psi(p,y).
+\end{equation}
+
+\paragraph{The loss in the box.}
+Put $h=u-x$. Since $x$ minimizes $F_t$ and $u_i^2-x_i^2=2x_ih_i+h_i^2$,
+\[
+ F_t(u)-F_t(x)=\ip{\nabla F_t(x)}{h}+\ip{q}{a(h)}\ge\ip{q}{a(h)}.
+\]
+Correcting for the two uses of $q$ gives
+\begin{align*}
+ J_t(x,p)-J_t(u,p)
+ &=-\ip{A(Y_{t-1}+y)+tc}{h}-\ip{p}{a(u)-a(x)}\\
+ &=F_t(x)-F_t(u)-\ip{A(y-q)}{h}-\ip{p-q}{a(u)-a(x)}\\
+ &\le -\ip{q}{a(h)}-\ip{A(y-q)}{h}-\ip{p-q}{a(u)-a(x)}.
+\end{align*}
+
+Put $v_i=|h_i|/2$. Since $|p_j-q_j|\le d_j+e_j$, entry $(i,j)$ contributes at most
+\[
+ B_{ij}\left(-q_jv_i^2+2d_jv_i+\tfrac14(d_j+e_j)|u_i^2-x_i^2|\right).
+\]
+To get the denominators in~\eqref{eq:entropy} when we apply QM--GM, we want weight $m_j$ on $v_i^2$.
+We are short by at most $d_j+e_j$, since $q_j+d_j\ge y_j$ and $y_j+e_j\ge p_j$.
+
+This is where we use the box constraint. The points $u_i$ and $x_i$ are $2v_i$ apart in $[-1,1]$,
+so their midpoint lies in $[-1+v_i,1-v_i]$. Thus
+\[
+ \tfrac14|u_i^2-x_i^2|=v_i\left|\frac{u_i+x_i}{2}\right|\le v_i-v_i^2.
+\]
+Multiplying $-v_i^2$ by $d_j+e_j$ supplies the missing weight. The expression in parentheses is at most
+\begin{align*}
+ -q_jv_i^2+2d_jv_i+(d_j+e_j)(v_i-v_i^2)
+ &=(3d_j+e_j)v_i-(q_j+d_j+e_j)v_i^2\\
+ &\le (3d_j+e_j)v_i-m_jv_i^2.
+\end{align*}
+Split the quadratic in proportion to the linear coefficients $3$ and $1$. By QM--GM as in~\eqref{eq:split},
+\[
+ (3d_j+e_j)v_i-m_jv_i^2
+ =3\left(d_jv_i-\frac{m_jv_i^2}{4}\right)
+ +\left(e_jv_i-\frac{m_jv_i^2}{4}\right)
+ \le\frac{3d_j^2+e_j^2}{m_j}.
+\]
+Summing over entries and using $\sum_iB_{ij}\le1$ and~\eqref{eq:entropy} gives
+\begin{equation}\label{eq:loss}
+ J_t(x,p)-J_t(u,p)
+ \le\sum_j\left(\sum_i B_{ij}\right)\frac{3d_j^2+e_j^2}{m_j}
+ \le 6D_\psi(y,q)+2D_\psi(p,y).
+\end{equation}
+
+\paragraph{Carrying the entropy forward.}
+Only $2D_\psi(p,y)$ of the gain in~\eqref{eq:gain} is used in~\eqref{eq:loss}. The remaining
+$6D_\psi(p,y)$ covers the next prediction error when $p=y_{t+1}$. Combining the two bounds gives
+\begin{align*}
+ J_t(u,p)&\ge J_{t-1}(x,y)+8D_\psi(p,y)-6D_\psi(y,q)-2D_\psi(p,y),\\
+ J_t(u,p)-6D_\psi(p,y_t)&\ge J_{t-1}(x_t,y_t)-6D_\psi(y_t,y_{t-1}).
+\end{align*}
+The right side is the same expression one step earlier, evaluated at $(x_t,y_t)$. Initially
+\[
+ J_0(u,p)-6D_\psi(p,y_0)=\ip{p}{a(u)}+2D_\psi(p,\pi)\ge0.
+\]
+Thus $J_t(u,p)\ge 6D_\psi(p,y_t)$ for every $u,p$ by induction.
+
+\paragraph{The saddle gap.}
+For every $u,p$, we have $J_T(u,p)\ge0$ and $a_j(u)\le1/4$, so
+\[
+ T\bigl(\Phi(\bar x,p)-\Phi(u,\bar y)\bigr)-8D_\psi(p,\pi)
+ =\ip{p}{a(u)}-J_T(u,p)\le\tfrac14.
+\]
+The box quadratic is now bounded uniformly in $p$. The column scores on the left are
+$A^\top X_T-Tb$, without the correction $a(x_T)$ in the update for $y_T$. Thus the left side
+is maximized at $\rho$ from~\eqref{eq:terminal}. By~\eqref{eq:tilt}, its value at $p$ is exactly $8D_\psi(p,\rho)$
+below this maximum, giving~\eqref{eq:gap}.
+\end{proof}
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro simplified Jambulapati and
+Tian's box--simplex solver~\cite{JT23} and wrote the analysis and
+exposition.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

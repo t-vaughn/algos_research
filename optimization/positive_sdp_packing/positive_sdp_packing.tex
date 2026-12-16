@@ -1,0 +1,257 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\setlength{\emergencystretch}{1.5em}
+\allowdisplaybreaks
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\pr}{\mathbb P}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\nnz}{\operatorname{nnz}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\op}{\mathrm{op}}
+
+\title{A Simpler Algorithm for Positive SDP Packing}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={A Simpler Algorithm for Positive SDP Packing},pdfauthor={Trevor Vaughn}}
+
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+
+Given nonzero positive semidefinite matrices $A_1,\ldots,A_n\in\R^{m\times m}$, write
+$P(w)=\sum_i w_i A_i$. We consider the primal and dual problems
+\[
+ \tau=\max_{w\ge0}\{\one^\top w:P(w)\preceq I\}
+     =\min_{Y\succeq0}\{\tr Y:\ip{A_i}{Y}\ge1\text{ for all }i\}.
+\]
+Here $\ip AB=\tr(AB)$. Let $S=\sum_i\nnz(A_i)$ and let $U$ count the positions nonzero
+in at least one $A_i$. Delete unused rows and columns, so $m\le U\le S$.
+
+\begin{theorem}
+For $0<\varepsilon\le1/2$, we can find feasible primal and dual solutions within a factor
+$1+\varepsilon$ of each other with constant probability. Put
+\[
+ H=\log(2n\sqrt m),\qquad
+ d=\sqrt{\frac{\log(2m)\log(2mH/\varepsilon)}{\varepsilon}}.
+\]
+The algorithm takes $O(H\log(2m)/\varepsilon^2)$ rounds and
+$O(S+Ud/\varepsilon)$ arithmetic operations per round. Thus the total work is
+$\widetilde O(S/\varepsilon^{7/2})$.
+\end{theorem}
+
+\section{Choosing the weight update}
+Suppose we had a candidate dual matrix $B\succeq0$. A constraint
+with $b_i=\ip{A_i}B<1$ tells us where to increase the primal weight
+$w_i$. To see how much to increase it, look at what we want after
+$T$ rounds. The sum $Z$ of the dual matrices should satisfy
+$\ip{A_i}Z\ge (1-O(\varepsilon))T$ for every $i$. A multiplicative update turns
+each of these requirements into a bound on a single weight. Indeed,
+if we add $(1-b_i)/p$ to $\log w_i$ each round, then
+\[
+ T-\ip{A_i}Z=p\log(w_{T,i}/w_{0,i}).
+\]
+A large deficit would force $w_{T,i}A_i$ to have a large eigenvalue.
+
+How should we choose $B$ to prevent this? Write $M=\sum_iw_i$.
+We would like $\tr B$ close to $M$, and we want to penalize weights
+that increase the largest eigenvalues of $P=P(w)$. Consider the
+ideal choice $B=MP^{p-1}$. With $x_i=w_i/M$ we get
+\[
+ \sum_i x_i b_i=\ip{P}{P^{p-1}}=\tr P^p.
+\]
+If this weighted average stays near one, we can control the largest
+eigenvalue, since
+\[
+ \norm P_{\op}\leq(\tr P^p)^{1/p}\leq m^{1/p}\norm P_{\op}.
+\]
+For a relative error of order $h$ we want $m^{1/p}\leq e^h$,
+so $p$ of order $\log(2m)/h$ suffices. The same $p$ in the
+update makes its $p$th power $e^{1-b_i}$. We will use the inequality
+$b_i e^{1-b_i}\leq1$ to control the next trace power, allowing some
+error because we only estimate $b_i$.
+
+\paragraph{Parameters.}
+Set $h=\varepsilon/C$ for a sufficiently large constant $C$, and take $p$ to be the least odd
+integer at least $\log(2m)/h+2$. Start with $w_i=1/(2n\norm{A_i}_F)$. This gives
+$P(w)\preceq I/2$ and $w_i\norm{A_i}_{\op}\ge e^{-H}$
+since $\norm{A_i}_{\op}\le\norm{A_i}_F\le\sqrt m\,\norm{A_i}_{\op}$.
+Any such start works with its own $H\ge\log 2$.
+Growing $w_i$ by a factor of $e^H$ would already bring
+$w_iA_i$ to norm at least one. To make the
+corresponding deficit $pH$ at most $hT$, run $T=\lceil pH/h\rceil$
+rounds. Use $k=\lceil1/h\rceil$ probes per round.
+Let $q$ be the degree-$O(d)$ polynomial approximating $\lambda^{(p-1)/2}$
+constructed in Section~\ref{sec:implementation}.
+
+\paragraph{One round.}
+For a standard Gaussian $g$, the vector $P^{(p-1)/2}g$ has second
+moment matrix $P^{p-1}$. This is why we took $p$ odd. We can estimate
+all the scores with the same vectors and use $q$ to avoid $O(p)$
+matrix products per vector.
+
+In each round put $P=P(w)$, $M=\sum_i w_i$ and $x_i=w_i/M$.
+Draw $k$ fresh independent standard Gaussian vectors $g_j$ and compute
+\begin{equation}
+ v_j=q(P)g_j,\qquad B=\frac M k\sum_{j=1}^k v_jv_j^\top,\qquad b_i=\ip{A_i}B .
+ \label{eq:sample}
+\end{equation}
+Update each weight by
+\begin{equation}
+             w_i\gets w_i\exp\!\left(\frac{1-b_i}{p}\right).
+             \label{eq:update}
+\end{equation}
+
+\paragraph{Returning a feasible pair.}
+Using the weights before each update, accumulate
+$z=\sum_{t=0}^{T-1}w_t$ and $Z=\sum_{t=0}^{T-1}B_t$. We can scale $Z$ to feasibility by checking
+its least covered constraint. Scaling $z$ by $\norm{P(z)}_{\op}$ would
+require an eigenvalue computation. Instead, take just enough primal
+mass to achieve the desired ratio and prove that it fits. Return
+\[
+ Y=\frac Z{\min_i\ip{A_i}Z},\qquad
+ y=\frac{\tr Y}{1+\varepsilon}\,\frac z{\one^\top z}.
+\]
+If $\min_i\ip{A_i}Z=0$, report failure. Otherwise $Y$ is feasible and
+$\tr Y=(1+\varepsilon)\one^\top y$.
+
+\section{Primal and dual recovery}
+Let $Q=\tr P^p$ and write primes for the next iterate. Scaling $w$ to feasibility gives
+$M\le\tau\norm P_{\op}\le\tau Q^{1/p}$, and $b_i\ge0$ gives $M'\le e^{1/p} M$.
+For the proof, consider a comparison process in which $q$ agrees with the polynomial on $[0,R]$, where
+$R=T^{3/p}$, and equals the exact power elsewhere. We will ensure
+\begin{equation}
+       |q(\lambda)^2-\lambda^{p-1}|\le 1/(mT^2)
+       \qquad (0\le\lambda\le R).
+       \label{eq:q}
+\end{equation}
+The algorithm always uses the polynomial. For the comparison process put
+$N=\one^\top z$ and $D=\tr Z$. We will prove
+\begin{equation}
+ \E\sum_{t=0}^T Q_t=O(T),\qquad
+ \E[D-N]\le O(hT\tau).
+ \label{eq:time}
+\end{equation}
+Unless indicated otherwise, sums run over $0\le t<T$.
+By Markov's inequality, the probability that any $Q_t$ exceeds
+$R^p=T^3$ is $O(1/T^2)$. Otherwise the algorithm and comparison
+process agree throughout.
+
+To control both feasibility errors at once, set
+\[
+  r=2pH+\frac1p\Big(Q_T+\sum_t Q_t\Big).
+\]
+Then $\E r=O(hT)$ by~\eqref{eq:time}. Telescoping~\eqref{eq:update} gives
+\[
+ \ip{A_i}Z=T-p\log\frac{w_{T,i}}{w_{0,i}}
+ \ge T-pH-\log Q_T\ge T-r,
+\]
+using $w_{T,i}\norm{A_i}_{\op}\le Q_T^{1/p}$ and $\log Q_T\le\log p+Q_T/p$. Also
+$\norm{P(z)}_{\op}\le\sum_t Q_t^{1/p}\le T+r$
+by $u^{1/p}\le1+u/p$. Hence $D\ge\tau(T-r)$ and $N\le\tau(T+r)$.
+Thus $D-\tau(T-r)$ and $\tau(T+r)-N$ are nonnegative with expected sum $O(hT\tau)$ by~\eqref{eq:time}. Markov's inequality gives, with
+constant probability, $r=O(hT)$, $D\le(1+O(h))\tau T$ and
+$N\ge(1-O(h))\tau T$, all within the polynomial range. Thus $Y$ is feasible and
+$\tr Y\cdot\norm{P(z)}_{\op}/N\le1+O(h)\le1+\varepsilon$, as required for $y$.
+
+\section{Bounding the expected costs}
+Condition on the current weights. Let $a_i=\E b_i=M\ip{A_i}{q(P)^2}$. By~\eqref{eq:q}, only eigenvalues at most $R$ contribute to
+the approximation error. In particular,
+\[
+ \sum_i x_i\big|a_i-M\ip{A_i}{P^{p-1}}\big|
+ \le\tr\big(P\,|q(P)^2-P^{p-1}|\big)\le R/T^2\le 1/T.
+\]
+Together with $\tr P^{p-1}\le m^{1/p}Q^{1-1/p}\le e^h(Q+1/p)$ this gives
+\begin{equation}
+ \E\tr B\le M\big((1+O(h))Q+O(h)\big).
+ \label{eq:trace}
+\end{equation}
+To see how the scores control $Q'$, first imagine scalar $A_i$.
+Then $P'/P$ is an average of the update factors with weights
+$w_iA_i/P$. By convexity, raising the average to the $p$th power
+gives at most the average of the $p$th powers. For matrices we need
+this comparison only after taking the trace.
+
+Let $F$ have block columns $(w_iA_i)^{1/2}$ and let $L$ be block diagonal
+with blocks $e^{(1-b_i)/p}I$. Then $P=FF^\top$ and $P'=FLF^\top$.
+The Lieb--Thirring trace inequality~\cite{Araki} gives
+$\tr((FLF^\top)^p)\le\tr(L^p(F^\top F)^p)$. Expanding the diagonal
+blocks and using the approximation bound above gives
+\begin{equation}
+ Q'\le\sum_i w_i\ip{A_i}{P^{p-1}}e^{1-b_i}
+     \le\sum_i x_i a_i e^{1-b_i}+3/T .
+ \label{eq:power}
+\end{equation}
+If $b_i$ were exactly $a_i$, we could finish with $a_i e^{1-a_i}\leq1$.
+Unbiasedness alone does not suffice here, since the exponential is
+convex. We need an upper bound on $\E e^{-b_i}$.
+Diagonalizing the Gaussian quadratic form with mean $a=a_i$ gives
+\begin{equation}
+ \E e^{-b_i}=\prod_j(1+2\lambda_j/k)^{-k/2}
+ \le (1+2a/k)^{-k/2},
+ \label{eq:laplace}
+\end{equation}
+where the $\lambda_j$ are the eigenvalues of $M q(P) A_i q(P)$ and sum to $a$.
+
+For $k>2$, the maximum of $a(1+2a/k)^{-k/2}$ occurs at $a=k/(k-2)$.
+Consequently
+\[
+    a_i\E e^{1-b_i}\le e(1-2/k)^{k/2-1}\le 1+O(h).
+\]
+By~\eqref{eq:power}, $\E Q'\le1+O(h)$ in every round. This proves the first bound in~\eqref{eq:time},
+since $Q_0\le m2^{-p}\le 1$. Moreover
+$\E[M'Q']\le e^{1/p}M\E Q'\le(1+O(h))M$.
+Summing and including $M_0Q_0\le\tau$ gives
+$\E\sum_t M_t Q_t\le (1+O(h))\E N+\tau$.
+Now~\eqref{eq:trace} gives the second bound in~\eqref{eq:time} since
+$\E N\le\tau\E\sum_t(1+Q_t/p)=O(T\tau)$ and $1/T=O(h)$.
+
+\section{Implementation}\label{sec:implementation}
+\paragraph{Approximating the power.}
+Let $j=(p-1)/2$ and let $X$ be the sum of $j$ independent uniform signs.
+Writing $T_i(\cos\theta)=\cos(i\theta)$ for the Chebyshev polynomial, we have
+$u^j=\E T_{|X|}(u)$ for $|u|\le1$ by taking real parts of
+$\E e^{\mathrm i\theta X}=(\cos\theta)^j$. Use the polynomial
+\[
+      q(\lambda)=R^j\E\big[T_{|X|}(\lambda/R)\one_{\{|X|\le D_0\}}\big],
+      \qquad D_0=\left\lceil\sqrt{2j\log(4m T^5)}\right\rceil .
+\]
+The omitted probability is at most $1/(2mT^5)$ by the usual sign tail bound.
+Since $R^{2j}\le T^3$ and both the truncated and full expectations have magnitude at
+most one, this gives~\eqref{eq:q}. We have $D_0=O(d)$ as
+$\log(mT)=O(\log(2mH/\varepsilon))$. Compute the binomial coefficients once in
+$O(p)$ work and evaluate by the three-term Chebyshev recurrence.
+
+\paragraph{Work.}
+Index the union of the input supports once, for instance by radix sorting pairs of indices.
+Assemble $P$ in $O(S)$ work and apply $q(P)$ to $k$ probes in $O(kUd)$ work.
+Evaluate~\eqref{eq:sample} only at the $U$ positions needed by the input and reuse
+those entries for all the scores. This costs $O(kU+S)$ work. Keep the sampled vectors
+with their coefficients to represent the dual and sum their squared lengths with the same
+coefficients to obtain its trace. All scalar updates and output normalizations fit in these
+bounds. If a matrix vanishes, its primal coordinate is unbounded and we stop at initialization.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 Pro developed and analyzed
+this algorithm and wrote this paper.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}
