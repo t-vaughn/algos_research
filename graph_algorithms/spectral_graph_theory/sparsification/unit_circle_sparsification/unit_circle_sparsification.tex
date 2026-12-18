@@ -55,9 +55,11 @@ of the two error bounds for each $x$, so we need
  =\eps\bigl(x^\top Dx-|x^\top Ax|\bigr).
 \]
 An edge $e=uv$ of weight $c_e$ contributes $c_e(x_u-x_v)^2$ to the
-first quadratic form and $c_e(x_u+x_v)^2$ to the second. Thus the
-first bound is tightest when neighboring values nearly agree, and
-the second when they are nearly opposite.
+first quadratic form and $c_e(x_u+x_v)^2$ to the second. On a bipartite component, for instance, let $x$ equal $1$ on one
+side and $-1$ on the other. Every edge contributes $4c_e$ to
+the first form and zero to the second. Near this choice of $x$,
+a small relative error in the first form could still be large
+compared with the entire second form.
 
 Sparsifying the two forms separately as in~\cite{bss} could give two different
 weights for the same edge. Instead give each edge one matrix with
@@ -80,9 +82,12 @@ $\bar b_e=e_u+e_v$, where $e_u$ is the unit vector at $u$. Take
      c_e\bigl(U^{\dagger/2}\bar b_e\bar b_e^\top U^{\dagger/2}\bigr)
 \]
 and impose the $n$ equations $\sum_{e\ni v}c_ew_e=\sum_{e\ni v}c_e$.
-The sum is the orthogonal projector onto $\operatorname{im}L\oplus
-\operatorname{im}U$, with trace at most $2n$. Conjugating the two
-blocks by $L^{1/2}$ and $U^{1/2}$ recovers the two relative bounds.
+The sum of the edge matrices is the orthogonal projector onto $\operatorname{im}L\oplus
+\operatorname{im}U$, with trace at most $2n$. In particular this works when $U$ is singular, as it is for the
+bipartite component above. Every edge contribution vanishes on
+the kernel of its block sum. Conjugating by $L^{1/2}$ and
+$U^{1/2}$ therefore recovers both relative bounds, including
+on those kernels.
 Thus weights $c_ew_e$ give the claimed sparsifier, which is also a
 degree-preserving spectral sparsifier.
 
@@ -110,16 +115,23 @@ Let $p\geq16$, $A_1,\ldots,A_p\succeq0$ have sum $S\preceq I$, and let $H\subset
 \begin{proof}
 Set $t=32\sqrt{\Tr S/p}$. If $t=0$ or $t\geq1$, the error bound holds for every $x\in[-1,1]^p$, since $-S\preceq\sum_i x_iA_i\preceq S$. In these cases we obtain the required coloring by moving in $H$ and fixing coordinates as they reach the boundary. Assume $0<t<1$.
 
-We need a quantity that increases even when a step reaches no new
-face of the cube. For a unit direction $y$ perpendicular to $x$,
+Think of a four-cycle with equal weights. Increasing two opposite
+edges and decreasing the other two by the same amount preserves all
+four degrees. In any graph with more edges than vertices, the
+degree equations have a nonzero solution for the changes in the
+weights. What if the error bound allows only a
+tiny step in that direction, too short to delete even one edge?
+
+We will count such steps by the squared length of the coloring. For
+a unit direction $y$ perpendicular to $x$,
 \[
  \norm{x+\delta y}_2^2-\norm{x}_2^2=\delta^2.
 \]
-Thus we can add $(t\delta^2/p)S$ to both slacks at each step and
-spend at most $tS$ over the entire walk. The benefit of this
-allowance is quadratic in the step length. Once we choose the sign
-of the step to make the linear term favorable, only the quadratic
-error has to be paid for.
+The sum of the squared step lengths is therefore at most $p$.
+If our total allowance for widening both matrix bounds is $tS$,
+we can give each step $(t\delta^2/p)S$. The choice between $y$ and
+$-y$ will take care of the linear change in the potential. We need
+this allowance to cover what remains.
 
 Starting at $x=0$, maintain positive definite slacks
 \begin{equation}\label{eq:color-slacks}
@@ -150,7 +162,10 @@ Since $-B\preceq D(y)\preceq B$ and $\norm{B}\leq\Phi$, both $\eta\norm{B}$ and 
 \[
  \Phi^{\rm new}=\Tr\bigl(B(I+\eta B+\delta D(y))^{-1}\bigr).
 \]
-By operator convexity of inversion,
+The change $\eta B$ widens both slacks. To keep its benefit
+separate from the cost of the move $\delta D(y)$, write the matrix
+inside the inverse as the average of two matrices, each with just
+one of these changes doubled. Operator convexity of inversion gives
 \begin{align*}
  (I+\eta B+\delta D(y))^{-1}
  &\preceq\tfrac12(I+2\eta B)^{-1}+\tfrac12(I+2\delta D(y))^{-1}\\
@@ -169,7 +184,12 @@ be perpendicular to $x$. We bound the sum of $h$ over many coordinate
 directions and transfer the bound to an orthonormal basis of feasible
 directions.
 
-In addition to the saturated coordinates, exclude from the current step the indices $i$ with $\Tr|B_i|>t/32$. There are at most $p/16$ such indices, since $\sum_i\Tr|B_i|=\Phi\leq pt/512$. Until $p/4$ coordinates are saturated, the subspace of directions in $H$ perpendicular to $x$ and supported on the remaining indices has dimension at least $p-p/16-p/4-p/16-1\geq p/2$.
+A space of dimension $p/2$ gives us $p/2$ candidate directions.
+If their total cost is at most $(t/32)\Tr B^2$, one meets our
+target. To get this total in the coordinate basis, it would suffice
+to have $B_i^2\preceq(t/32)|B_i|$ before summing over $i$.
+So, in addition to the saturated coordinates, exclude from the
+current step the indices $i$ with $\Tr|B_i|>t/32$. There are at most $p/16$ such indices, since $\sum_i\Tr|B_i|=\Phi\leq pt/512$. Until $p/4$ coordinates are saturated, the subspace of directions in $H$ perpendicular to $x$ and supported on the remaining indices has dimension at least $p-p/16-p/4-p/16-1\geq p/2$.
 
 Let $J$ be the remaining indices. For $i\in J$, we have $B_i^2\preceq(t/32)|B_i|$, so
 \[
@@ -213,9 +233,10 @@ Choose its sign as above and take the largest $\delta\leq1/p$ for which $x+\delt
 \end{algorithm}
 
 \begin{proof}[Proof of \cref{thm:main}]
-The error bound in the lemma depends on the trace of the
-\emph{current} sum. We can keep it equal to its initial value at
-the cost of one extra linear equation.
+The lemma charges for the trace of the \emph{current} sum. Even
+an operator error of $\eps$ could raise the trace by $\eps$ times
+the dimension, which could dwarf $\Tr S$. We can keep the trace
+exactly at its initial value with one extra linear equation.
 
 If $r=0$ and $\Tr S\leq\eps$, take $w=0$. Otherwise start with $w=\mathbf1$. While the support size $p$ exceeds $C_0(r+\Tr S/\eps^2)$ for a sufficiently large constant $C_0$, apply \cref{lem:color} to the active matrices $w_iA_i/2$ subject to
 \[

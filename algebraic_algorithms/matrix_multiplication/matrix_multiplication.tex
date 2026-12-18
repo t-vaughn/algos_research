@@ -62,7 +62,10 @@ polynomials? Count coefficients. We have fifteen inputs on the
 right and twenty outputs. The six products use twelve inputs and
 eighteen outputs. We have room for one more product if it takes
 \emph{three} coefficients and returns \emph{two}. This is just
-what the transpose of multiplication by $x$ does.
+what the transpose of multiplication by $x$ does. The count
+suggests that five products might buy us seven applications of
+linear maps, all sharing $x$. To realize the saving we need to
+recover each answer separately.
 
 Let $\PP_{a,b}(x)$ multiply a polynomial of length $b$ by $x(z)$
 of length $a$. Length $b$ means degree below $b$. The product has length $s=a+b-1$.
@@ -87,10 +90,13 @@ The transpose of $\PP_{a,b}(x)$ takes $s$ coefficients and returns
 $b$. The shifted sum leaves degrees $s$ through $c-1$ unused, so
 the smallest $c$ with room for this answer is $s+b$. Take this
 value of $c$. To put a new input into the sum, take a polynomial $D=\sum_i d_i z^i$
-of length $s$, with $d_i=0$ for $i\ge s$. We can still recover
-the original products if we can set a parameter $t$ to zero at
-the end. Add $t d_i$ to the last
-coefficient of the $i$th right input. Now
+of length $s$, with $d_i=0$ for $i\ge s$. The middle coefficients of $xD$ are the ones we want. To
+place them in the gap we must shift $xD$ by $b$, since its
+coefficient of degree $a-1$ then lands at degree $s$. Its ends
+will overlap the old products. Give the new input a formal
+parameter $t$ so that setting $t=0$ restores the old answers.
+Specifically, add $t d_i$ to the last coefficient of the $i$th
+right input. Now
 \begin{equation}\label{eq:shift}
  W_i(t)=x(B_i-zB_{i+1}+t d_i z^b),\qquad
  \sum_{i=0}^{c-1}z^iW_i(t)=Z_0+t z^b xD-z^c Z_c .
@@ -132,7 +138,9 @@ of the variables of $D$ give $xB$ in reverse order. Those of $B$
 give just this middle part of $xD$ in reverse order.
 
 What happened to the first $c+1$ products? Recovering them as
-before gives $Z_i+t E_i$ for some errors $E_i$, by linearity.
+before gives $Z_i+t E_i$ for some errors $E_i$. Indeed, reading
+the first $s$ coefficients, subtracting $W_i(t)$ and dropping
+a coefficient are all linear, and at $t=0$ they decode exactly.
 We could evaluate at $t=1$ and $t=-1$ and average. But we would
 pay for $2c$ products to get $c+2$. We need to make the cost
 of interpolation much smaller.
@@ -190,16 +198,19 @@ multiplication we get
 \]
 Indeed the coefficient of $Z_{ki}$ is $(XY)_{ik}$.
 Each index occurs in two groups. The index $k$ lists the columns
-of $Y$ and of the product, leaving $X$ shared. If we can lengthen
-a list by a factor of $G$, we would like to do so once for each
-of the three pairs. We would gain a factor of $G$ in the matrix
-side at a cost of $R^3$ products.
+of $Y$ and of the product, leaving $X$ shared. Suppose we could use $R$ scalar products to turn a list of
+length $h$ into one of length $Gh$. This would lengthen one
+index of the matrix product. Doing it once for each of the
+three pairs would multiply the matrix side by $G$ at a cost
+of $R^3$ products. The exponent would then be
+$\log_G(R^3)$, exactly the bound in \cref{lem:gain}.
 
 To put the three indices together, multiply trilinear forms by
 pairing indices in each group and multiplying coefficients.
 For example, a pair of terms $x_i y_j z_k$ and $u_a v_b w_c$
-gives $X_{ia}Y_{jb}Z_{kc}$. The new variables are arbitrary
-arrays. This is the tensor product, written by juxtaposition.
+gives $X_{ia}Y_{jb}Z_{kc}$. The new variables are arbitrary arrays. In particular $X_{ia}$
+is a fresh variable, free of any constraint that it factor as
+$x_i u_a$. This is the tensor product, written by juxtaposition.
 Linear substitutions act along the corresponding axes, so
 identities multiply. In particular $\M_a\M_b=\M_{ab}$.
 
@@ -216,9 +227,11 @@ output get the new index. One list on each pair gives exactly
 \paragraph{Setting $t=0$.}
 Return to \eqref{eq:shift}. For $k$ factors, averaging over
 both signs in each factor would take $2^k$ evaluations.
-Instead, \emph{use the same $t$ in every factor}. The answers
-have degree at most $k$, so $k+1$ evaluations suffice. The
-cost per factor is now $(k+1)^{1/k}$, which tends to one.
+Instead, \emph{use the same $t$ in every factor}. In the product of the decoded answers the constant term is
+exactly the tensor product of their constant terms. Every term
+containing even one error has positive degree. The degree is
+at most $k$, so $k+1$ evaluations suffice to recover the constant
+term. The cost per factor is now $(k+1)^{1/k}$, which tends to one.
 
 Write $A\red B$ if for every $k$ we can compute $B^k$ exactly
 by linear substitutions in $k^{O(1)}$ independent copies of
@@ -243,11 +256,12 @@ extra products at every shortening. Instead, group words by the
 number of transposes, so that we lose only a polynomial factor
 over many shortenings in parallel.
 
-Take the $r$th power of the step, with $r$ fixed while we perform
-the interpolations in \cref{sec:lists}. The list indices pair just as the other indices do. A list
-of length $c^r$ for $A^r$ gives $d^r$ operations, one for each
-word of length $r$ on the $d$ output labels. Keep a largest class of words with the same
-number of transposes. There are at most $r+1$ classes, so we keep
+Take the $r$th tensor power of the step, with $r$ fixed while
+we perform the interpolations in \cref{sec:lists}. Pairing list
+indices turns the $r$ input lists into a single list of length
+$c^r$ for $A^r$. On the output side we have $d^r$ operations,
+one for each word of length $r$ on the $d$ output labels.
+Keep a largest class of words with the same number of transposes. There are at most $r+1$ classes, so we keep
 $p\ge d^r/(r+1)$ operations $U_0,\ldots,U_{p-1}$.
 
 There is one problem with putting the factors in order.
@@ -282,9 +296,11 @@ We get
  i=1 & U_1(X_1,Y_{10}) & U_1(X_1+t\Delta,Y_{11}).
 \end{array}
 \]
-Now setting $t=0$ gives all four answers. The two points in
-each row come together, but the right inputs can still be
-chosen independently.
+At $t=0$ the two arguments of $X$ in each row come together,
+yet the right inputs remain independent. We take the constant
+term \emph{after} reading the two values in each row. Setting
+$t=0$ in the input interpolation would ask one line to take
+two different values at the same point.
 
 \paragraph{The general case.}
 We want $U_i(X_i,Y_{ij})$ for all $0\le i,j<p$.
@@ -344,7 +360,9 @@ We obtain
 \]
 Let a batch consist of $P$ independent copies, with $P$ divisible
 by every step's $p^6$. Take $P/p^6$ independent copies of the
-reduction. It now takes $64$ batches to produce one. For example, if there are two steps, initially supply the
+reduction. The same $P$ works for the entire chain. We
+now spend $64$ input batches per output batch because
+$(2p)^6/p^6=64$. For example, if there are two steps, initially supply the
 factor $\M_{c_1^{2r}}\M_{c_2^{2r}}$. The first step replaces
 $\M_{c_1^{2r}}$ by $\M_{p_1^2}$ and leaves $\M_{c_2^{2r}}$
 alone. The second replaces $\M_{c_2^{2r}}$ by $\M_{p_2^2}$.
@@ -372,19 +390,24 @@ $N=k^{O(1)}Q^k$ batches of side $a^k$ give one of side $b^k$
 exactly. In our construction, each step in each order uses
 $rk+1$ evaluations for \eqref{eq:shift} and $(p-1)k+1$ to
 separate the inputs.
-A batch now contains $P^k$ independent products. Treating each
-product separately at the next level would introduce a factor of
-$P^k$ per level. Instead each of the $N$ batches already has
-exactly the number of products needed for another application
-of the same reduction.
+The $k$th tensor power also pairs the independent-copy indices,
+so each batch on either side contains $P^k$ independent products.
+Suppose we asked for just one output product and threw the other
+$P^k-1$ away. At the next level we would have to pay for each
+of the $NP^k$ input products separately. By keeping whole batches,
+we can handle these products in just $N$ recursive calls.
 
-Put $f=\lfloor(b/a)^k\rfloor$ and keep side $a^k f$. Replacing
-scalars by blocks, preserving the order of multiplication,
-reduces a batch of side $a^k f x$ to $N$ batches of side $a^k x$.
+Put $f=\lfloor(b/a)^k\rfloor$ and keep side $a^k f\le b^k$
+by padding with zeros. The reductions are bilinear identities.
+Each multiplication places a linear form in the left input
+before a linear form in the right input, so the identities still
+hold for matrix blocks. With blocks of side $x$, a batch of side
+$a^k f x$ reduces to $N$ batches of side $a^k x$.
 After $k$ levels, a batch of side $B=a^k f^k$ costs $N^k$ batches
 of side $a^k$. Keep one answer and multiply directly at the leaves.
-This gives a bilinear identity using at most $F=N^k P^k a^{3k}$
-products. With $r$ fixed, $\log F=k^2\log Q+O(k\log k)$ and
+There are $P^k$ products per leaf batch, each costing $a^{3k}$
+scalar multiplications. Thus we have a bilinear identity using
+at most $F=N^k P^k a^{3k}$ products. With $r$ fixed, $\log F=k^2\log Q+O(k\log k)$ and
 $\log B=k^2\log(b/a)+O(k)$. Thus
 \[
     \log_B F\ \xrightarrow{k\to\infty}\ \frac{\log Q}{\log(b/a)}
@@ -397,10 +420,18 @@ For $s=1,2,\ldots$, enumerate $\ell,r,k$ by increasing sum
 until $f\ge2$ and $F\le B^{9/4+1/s}$. Write out all rational
 coefficients. Run this generator for $\lfloor\log_2 n\rfloor$
 steps and use the last completed identity ($B,F\le\log_2 n$),
-or multiply directly if none. As $n$ grows, $s$ tends to infinity.
-Pad to the least power $B^j\ge n$ and recurse. The linear maps
-cost $O(Fx^2)$ at side $x$. Since $F\ge B^2$ by output dimension,
-the total is $O(jB^2 F^j)=O(n^{9/4+o(1)})$, proving \cref{thm:main}.
+or multiply directly if none. Each fixed search eventually
+finishes by the limits above, so the last completed $s$ tends
+to infinity with $n$.
+
+Pad to the least power $B^j\ge n$ and recurse. At side $x$,
+forming and decoding $F$ products costs $O(FB^2)$ additions
+and scalar multiplications on blocks of side $x/B$, or $O(Fx^2)$
+arithmetic operations. At depth $i<j$ this costs
+$O(F^{i+1}B^{2(j-i)})$. Since $F\ge B^2$ by output dimension,
+each level costs at most $O(B^2F^j)$. Now $B^j<Bn$ and
+$B\le\log_2 n$, so the total is $O(jB^2 F^j)=O(n^{9/4+o(1)})$,
+proving \cref{thm:main}.
 
 \section*{AI Methodology}
 

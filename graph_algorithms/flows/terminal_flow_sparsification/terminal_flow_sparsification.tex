@@ -1,0 +1,982 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor,enumitem,needspace,float,caption}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\tr}{^{\mathsf T}}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\ee}{\mathbf e}
+\newcommand{\wt}{\widetilde O}
+\newcommand{\E}{\mathbb E}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\im}{im}
+\DeclareMathOperator{\dist}{dist}
+\setlength{\emergencystretch}{1.4em}
+\setlist{leftmargin=*,topsep=4pt,itemsep=2pt}
+\widowpenalty=10000
+\clubpenalty=10000
+\raggedbottom
+\displaywidowpenalty=10000
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\title{Flow Sparsification and Oblivious Routing on Terminals}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Flow Sparsification and Oblivious Routing on Terminals},pdfauthor={Trevor Vaughn}}
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{0pt plus 2pt}
+\setlength{\belowdisplayshortskip}{4pt plus 2pt minus 1pt}
+
+Let $G=(V,E)$ be a connected loopless undirected multigraph with $n$ vertices, $m$ edges of positive capacity
+$u_e$, and a set $T$ of $k\ge2$ terminals. A terminal demand specifies a net outflow at each
+terminal, summing to zero. All other vertices have net outflow zero. The congestion of flows
+$f^1,\ldots,f^s$ is
+\[
+               \max_{e\in E}\,\frac{1}{u_e}\sum_{i=1}^s |f^i_e|.
+\]
+Write $\OPT_G(\mathcal D)$ for the least congestion needed to route a list $\mathcal D$ of terminal
+demands, one flow per demand. Call a list \emph{feasible} if this minimum is at most one.
+A \emph{flow sparsifier} of quality $q$ is a graph $H$ containing $T$ and satisfying
+\[
+          \OPT_H(\mathcal D)\le\OPT_G(\mathcal D)\le q\,\OPT_H(\mathcal D)
+                     \qquad\text{for every }\mathcal D .
+\]
+
+Set $N=n+m+2$ and assume that the ratio of largest to smallest capacity is $N^{O(1)}$.
+We count exact real arithmetic, elementary
+functions, word operations and random scalar draws. Tildes hide powers of $\log N$. The algorithms
+are randomized and succeed with probability at least $1-N^{-a}$ for any fixed $a>0$.
+
+\Needspace{7\baselineskip}
+\begin{theorem}[Flow sparsification]\label{th:main}
+In $\wt(m)$ time we can construct a flow sparsifier of quality $O(\log^2 k)$ on exactly the $k$
+terminals. It takes $\wt(k)$ space, supports capacity queries in $\wt(1)$ time and Laplacian
+products in $\wt(k)$ time, and can be listed in $\wt(k^2)$ time.
+
+For any integer $1\le t\le\lceil\log_2 k\rceil$, we can instead output a graph on the terminals with
+$\wt(k^{1+1/t})$ edges and quality $O(t\log^2 k)$ in $\wt(m+k^{1+1/t})$ time. If auxiliary vertices
+are allowed, $\wt(m)$ time suffices to list a graph with $\wt(k)$ edges and quality $O(\log^2 k)$.
+\end{theorem}
+
+An \emph{oblivious router} chooses how to send a unit between each terminal pair before seeing any
+requests. We give a linear rule for routing even demands with several sources and sinks. We express
+its output in units of edge capacity, so a coordinate of $1/2$ means that the flow uses half that
+edge.
+
+\Needspace{7\baselineskip}
+\begin{theorem}[Oblivious routing]\label{th:router}
+In $\wt(m)$ time we can construct a linear map $R$ routing each terminal demand in $G$.
+Simultaneously for every list $\mathcal D=(d^1,\ldots,d^s)$,
+\[
+            \max_e\sum_{i=1}^s |(Rd^i)_e|
+            \le \big(2\ln k + O(1/\ln N)\big)\OPT_G(\mathcal D).
+\]
+One application of $R$ or $R\tr$ takes $\wt(m)$ time.
+\end{theorem}
+
+For example, taking $t=3$ for $k\ge5$ gives an explicit terminal graph of quality $O(\log^2 k)$ in
+$\wt(m+k^{4/3})$ time. Any fixed exponent $1+\epsilon$ works at a constant cost depending on
+$\epsilon$. Goranci et al.~\cite[Theorem 1.1 and Corollary 1.2]{ghmrs} obtain quality $O(\log^{5/2}
+k)$ in $\wt(m^{3/2})$ time and an $O(\log^{7/2} k)$-competitive router in $\wt(m^{3/2}+k^4)$ time.
+With more preprocessing, the classical bounds are $O(\log k/\log\log k)$ for sparsification and
+$O(\log k)$ for routing~\cite{englert}.
+
+\Needspace{8\baselineskip}
+\section{Routing the edges of the sparsifier}
+
+Suppose we replace a region of a network by $H$. A commodity may enter and leave the region many
+times. Still, its restriction to the region has net outflow only on the interface, so we can replace
+all these flows at once if we include the interface and any demand vertices as terminals. We can
+even replace several edge-disjoint regions at once. We pay only the largest of their qualities.
+
+We use the tree method of R\"acke~\cite{racke} and its terminal version~\cite{englert}. We will
+build $H$ using the router. The proof of Theorem~\ref{th:router} starts in Section~\ref{sec:router}
+and can be read independently. Here we need one more property of the construction. Orient the edges
+arbitrarily, write $B$ for the vertex-by-edge incidence matrix, positive at the tail, and put
+$A=B\diag(u)$. A normalized flow $x$ carries demand $Ax$.
+
+\paragraph{The router on edge vectors.}
+The construction gives a matrix $P$ applicable in either direction in $\wt(m)$ time. It satisfies
+\[
+     Px=R(Ax)\quad\text{if } Ax \text{ is supported on }T,\qquad
+     \max_e\sum_f|P_{ef}|\le\alpha=2\ln k+O(1/\ln N).
+\]
+It also gives $APx$ supported on $T$ for \emph{every} $x$. We can therefore turn \emph{any} original
+edge into a terminal demand.
+
+\paragraph{A slow construction.}
+Consider column $j$ of $P$. Decompose the physical flow $\diag(u)P\ee_j$ into paths between
+terminals, discarding cycles. Add an edge between the ends of each path with capacity equal to the
+path flow. Do this for every column. The paths themselves route all the resulting edges back in $G$
+at congestion at most $\alpha$, by the row bound.
+
+In the other direction, take any list of normalized flows $x^i$ of congestion one with terminal
+demands. For commodity $i$, use a fraction $|x_j^i|$ of every edge from column $j$, reversing its
+direction when $x_j^i<0$. The fractions sum to at most one. The demand we route is $APx^i=Ax^i$.
+
+Thus a router of quality $\alpha$ already gives us a sparsifier of quality $\alpha$.
+The expense is applying the router to all $m$ columns, which can take quadratic time.
+We will replace these $m$ path decompositions by a metric partition. This is where we
+spend the second factor of $O(\log k)$ in the quality.
+
+\subsection{What to charge for a terminal edge}
+
+A circulation $x$ has $Px=R(0)=0$. Thus each row of $P$ lies in the row space of $A$, so for each edge
+$e$ there is a vector $g_e$ with
+\[
+ A\tr g_e=P\tr\ee_e,\qquad
+ \sum_{ij\in E} u_{ij}|g_e(i)-g_e(j)|\le\alpha .
+\]
+For a terminal demand $b$, take any $x$ with $Ax=b$. Then $(Rb)_e=(Px)_e=g_e\tr b$. For a terminal
+graph $F$ write $F_{ab}$ for the capacity of $ab$, counting missing edges as zero. Its load on $e$
+is
+\[
+                 L_e(F)=\sum_{a<b} F_{ab}|g_e(a)-g_e(b)|.
+\]
+If $\max_e L_e(F)\le q$ then every list feasible in $F$ routes in $G$ at congestion $q$, by
+replacing every edge of $F$ with its fixed flow.
+
+
+We want $F$ to route every list feasible in $G$. We will get this for free by building a tree of
+vertex sets. Give the edge above a set $U$ capacity $u(\delta_G U)$, the sum of capacities leaving
+$U$. For every commodity, the flow across that edge is forced to be the imbalance on the terminals
+in $U$. Any routing in $G$ already carries this imbalance across the cut. Thus the list fits in the
+tree. Section~\ref{sec:remove} will replace the tree by a graph on its leaves.
+
+How should we choose the sets? If one edge of $G$ is expensive to use, we want to group terminals
+whose traffic barely uses that edge. We can take all edges into account at once by pricing them.
+
+Given a probability vector $p$ of edge prices, let $d(a,b)$ be the price of routing
+one unit from terminal $a$ to terminal $b$.
+\[
+ d(a,b)=\sum_e p_e|g_e(a)-g_e(b)|.
+\]
+Then $p\tr L(F)=\sum_{a<b}F_{ab}d(a,b)$. The same formula on all vertices gives an edge length
+vector $\ell^0$ satisfying
+\[
+ \ell^0=\diag(u)^{-1}|P|\tr p,\qquad
+ \sum_f u_f\ell^0_f\le\alpha,\qquad d(a,b)\le\dist_{\ell^0}(a,b).
+\]
+Here matrix absolute values are entrywise. Section~\ref{sec:average} explains how we obtain lengths
+$\ell\ge\ell^0$ of polynomial ratio with $\sum u_f\ell_f=O(\alpha)$, without forming $P$.
+
+\subsection{Keeping a cheap edge from being overloaded}
+
+The average price alone is a poor guide to the worst load. Imagine two dense networks joined by a
+small bridge. If the bridge is cheap enough we might group terminals on opposite sides of it.
+Sending the resulting edges back across the bridge could cost so much congestion that even one such
+tree spoils the average of a polylogarithmic number of trees.
+
+We keep a fixed tree of cuts as a safeguard. As our partition becomes finer, count the capacity it
+separates inside each side of interest. Just before that amount would exceed a multiple of the
+side's boundary, split the partition along the boundary itself. Section~\ref{sec:partition} explains
+why the timing of the split matters.
+
+Use Theorem~3 of \emph{Congestion Approximators}~\cite{congestion_approximators} with \emph{all}
+vertices as leaves. See also~\cite[Corollary 2]{hmr} and~\cite[Theorem 3]{vaughn}. For polynomial
+capacity spread it gives, in $\wt(m)$ time, a reference tree of depth $D=O(\log N)$. The edge above
+a nonroot node has capacity $w(A_0)=u(\delta_G A_0)$ for its descendant set $A_0$. Every binary
+coloring of $V$ extends to the tree with cost at most $Q=O(\log^2 N\log\log N)$ times the graph cut,
+where we pay for the edges with differently colored ends. Only the number of rounds
+and the work will depend on $D$ and $Q$.
+
+That theorem takes a simple graph. Subdivide each edge once, giving both new edges its
+capacity. The resulting graph is simple with $2m$ edges, so the spread and failure
+bounds still use the right size parameter. Every coloring of $V$ extends at the same
+cost by giving each new vertex the color of either neighbor. In the returned tree
+retain only the original leaves and their paths to the root. Reset each edge capacity
+to the original graph boundary of its remaining leaves. This can only decrease it,
+since each original edge crossing that boundary contributes at least its capacity
+across the corresponding cut of the subdivided graph. Suppress unary nodes.
+
+For the current prices we seek a terminal graph $F$ routing every list feasible in $G$ and satisfying
+\begin{align}
+ p\tr L(F)&\le O(\log k)\sum_f u_f\ell_f,\label{eq:price}\\
+ F(A_0\cap T,\ T\setminus A_0)&\le O(D)w(A_0)
+                 &&\text{for each reference set }A_0.\label{eq:ref}
+\end{align}
+Here $F(X,Y)$ denotes the total capacity between disjoint sets. The first inequality bounds the
+average price by $O(\log^2 k)$. The second bounds \emph{every} load, as follows. Extend any coloring
+of $V$ to the reference tree at cost at most $Q$ times its graph cut. Each separated pair in $F$
+crosses some tree edge whose endpoints have different colors. Summing \eqref{eq:ref} over these
+edges shows that
+\[
+               F(X\cap T,T\setminus X)\le O(DQ)u(\delta_G X)
+                      \qquad(X\subseteq V).
+\]
+Now let $X=\{v:g_e(v)>a\}$ and integrate in $a$. An edge $ij$ crosses for an interval of length
+$|g_e(i)-g_e(j)|$. We get
+\[
+          L_e(F)\le O(DQ)\sum_{ij\in E}u_{ij}|g_e(i)-g_e(j)|
+                         \le O(DQ)\alpha .
+\] This uniform bound is polylogarithmic even for the cheapest edge.
+
+\section{A hierarchy for the current prices}\label{sec:partition}
+
+\subsection{Partition by terminal distances}
+
+We use the metric partitions of Fakcharoenphol, Rao and Talwar~\cite{frt} in the terminal setting of
+Englert et al.~\cite{englert}. Only terminals will compete to be centers. This is where the number
+of terminals enters the bound instead of the number of vertices.
+
+Measure distances by shortest paths of lengths $\ell$. Start with $s_0=\sum_f\ell_f$ and set
+$s_j=2^{-j}s_0$. Choose one random ordering of the terminals and a uniform $\beta\in[1,2)$. At level
+$j$ give each vertex the label of the earliest terminal within distance $\beta s_j$, using a common
+dummy symbol if none exists. Group vertices by their entire sequence of labels through level $j$.
+These partitions $\mathcal P_j$ are nested and $\mathcal P_0$ has a single part. Terminals in one
+part have distance at most $\Delta_j=4s_j$ since a terminal can always choose itself.
+
+Stop at the first $J$ with $2s_J<\min_f\ell_f$. At this last ordinary level every part has at most
+one terminal, so reset $\Delta_J=0$. Append a level $J+1$ of singleton vertices with
+$\Delta_{J+1}=0$. There are $O(\log N)$ levels. Write $C_j$ for the total capacity of edges crossing
+$\mathcal P_j$, counted once.
+
+\Needspace{6\baselineskip}
+\begin{lemma}\label{lem:metric}
+The partitions satisfy
+\[
+             \E\sum_{j=1}^{J+1}\Delta_{j-1} C_j
+                   \le O(\log k)\sum_f u_f\ell_f .
+\]
+They can be computed in expected $\wt(m)$ work.
+\end{lemma}
+\begin{proof}
+For an edge $xy$ sort the terminals by $a_i=\min\{\dist(x,i),\dist(y,i)\}$, breaking ties
+arbitrarily. If the current labels differ, the first terminal in the ordering covering either
+endpoint covers only one. For terminal $i$ to do so, the radius must belong to
+$[a_i,a_i+\ell_{xy})$, and $i$ must come first among at least the first $i$ terminals in the sorted
+order. Hence $s_j$ times this probability is bounded by
+\[
+                  \frac{|[s_j,2s_j)\cap[a_i,a_i+\ell_{xy})|}{i}.
+\]
+The intervals $[s_j,2s_j)$ are disjoint. Summing over $j$ and $i$ costs at most
+$\ell_{xy}\sum_{i=1}^k 1/i$. Once the labels differ, the prefixes differ at all finer levels, adding
+only a geometric tail since $\Delta_{j-1}\le8s_j$. The singleton step is free. Multiply by
+capacities and sum.
+
+At each scale process terminals in their random order, running a radius-limited Dijkstra search from
+each. Expand a vertex only when its distance strictly improves the best distance so far. An earlier
+source doing at least as well at a pruned vertex also does at least as well along any continuation.
+Record the first source reaching a vertex as its label. Each vertex is expanded at most as many
+times as there are decreasing records among the randomly ordered source distances. The expectation
+is at most $\sum_{i\le k}1/i$, even with ties. This bounds the total number of edge scans. Prefix
+identifiers follow by sorting.
+\end{proof}
+
+We can compute the left-hand sum for a trial. Cap the work of a trial at a sufficiently large
+constant times its expected bound and take the cheapest completed trial among $O(\log N)$
+independent trials. By Markov's inequality a single trial has constant probability of finishing and
+achieving the displayed bound up to a constant factor. Thus both bounds hold with high probability.
+
+\subsection{Insert the reference cuts}
+
+For a reference set $A_0$ let $b_j(A_0)$ be the capacity of endpoints inside $A_0$ of edges crossing
+$\mathcal P_j$. An edge inside $A_0$ whose endpoints now lie in different parts contributes twice.
+Count an edge to the exterior once if it crosses the partition. These quantities are nondecreasing.
+Put $W=4D$. If there is a first index $j$ with
+\[
+                      b_j(A_0)>Ww(A_0),
+\]
+insert the cut $A_0$ just before the transition from $\mathcal P_{j-1}$ to $\mathcal P_j$. When
+several sets are due at once, insert ancestors first, using one sublevel per reference depth. Keep
+every previous split. Then intersect the current partition with $\mathcal P_j$. All insertion
+sublevels keep the preceding diameter bound $\Delta_{j-1}$.
+
+For example, suppose the threshold for $A_0$ is 40 and the endpoint counts jump from 12 to 100. We
+split the \emph{old} parts, while at most 12 units have been separated inside $A_0$ by the metric
+partition. We pay for this split out of the 100 units at the \emph{new} level. All tests use the
+original metric partitions, so one insertion cannot trigger another.
+
+Create a tree $\mathcal T$ from the refined partitions with a node for every part and an edge of
+capacity $u(\delta_G U)$ above each child part $U$. Discard branches without terminals and remove
+zero-capacity root stems. The surviving leaves correspond to the terminals. Every feasible terminal
+list in $G$ routes in $\mathcal T$ at unit congestion by the imbalance argument above.
+
+\Needspace{6\baselineskip}
+\begin{lemma}\label{lem:split}
+For each reference set $A_0$ there is a cut of $\mathcal T$ separating its terminals from the others
+of cost at most $(W+1+2D)w(A_0)$. Also, if $C'_j$ is the crossing capacity immediately after
+intersecting with $\mathcal P_j$, then $C'_j\le(1+2D/W)C_j$.
+\end{lemma}
+\begin{proof}
+Look just after inserting $A_0$ and before inserting any simultaneous descendants. Color the current
+parts inside $A_0$ and all their descendants black, and everything else white. The cost is at most
+the sum of the boundaries of those parts. An edge leaving $A_0$ contributes at most once. Edges
+inside $A_0$ can already have been separated by the previous metric level or by earlier cuts
+strictly inside $A_0$. Ancestors and disjoint sets cannot separate their endpoints. For $j$ the
+insertion index, this gives the bound
+\[
+       w(A_0)+b_{j-1}(A_0)+2\sum_{B_0} w(B_0),
+\]
+where the sum runs over strict descendants inserted at earlier indices. Each such $B_0$ has $W
+w(B_0)< b_{j-1}(B_0)$, and any endpoint belongs to at most $D$ descendants. Thus the sum is at most
+$D b_{j-1}(A_0)/W\le D w(A_0)$. The middle term is at most $Ww(A_0)$. If $A_0$ is never inserted,
+just color its terminal leaves black. The singleton test bounds this cost by $Ww(A_0)$.
+
+For the second claim, each new crossing edge lies on a boundary already inserted. By monotonicity
+the sum of the capacities of all those boundaries is at most
+\[
+            \frac1W\sum_{A_0} b_j(A_0)\le\frac{2D}{W} C_j,
+\]
+where we may sum over the entire reference hierarchy on the right. The two estimates use opposite
+sides of the transition. The old level bounds the cut we have to display, and the new level pays for
+inserting it.
+\end{proof}
+
+Store the at most $D$ reference ancestors of each vertex. Crossing endpoint counts take $O(mD)$ work
+per metric level. Intersections at a given reference depth require just the current part and the
+identifier of the newly inserted set containing a vertex, or a null identifier. Sorting and scanning
+the edges at each sublevel therefore takes $\wt(m)$ work overall.
+
+\section{Removing the internal vertices}\label{sec:remove}
+
+We need a graph on the terminal leaves that retains the flow guarantee of the tree and whose cost is
+bounded by the metric transitions. Charging the full capacity at every insertion sublevel could lose
+a factor depending on $N$. The following construction charges only the increase in capacity from a
+parent edge to its children. Compare the tree reduction in~\cite[Lemma 18]{hmr}.
+
+Work upward from the leaves. Let $w_v$ denote the capacity above $v$, capped at the sum $S_v$ of its
+already capped child capacities when $v$ is internal. Put $w_{\rm root}=0$. Capping preserves
+feasibility for every terminal list, since the absolute imbalances above $v$ sum to at most the
+corresponding sum over its children. The retained nonroot capacities are positive. Write $\mu_v$ for
+the point mass at a leaf, and at an internal node put
+\[
+             \mu_v=\sum_{i\text{ child of }v}\frac{w_i}{S_v}\mu_i .
+\]
+For each internal $v$ and each unordered pair of distinct descendant terminals add capacity
+\begin{equation}\label{eq:clique}
+               F^v_{ab}=8(S_v-w_v)\mu_v(a)\mu_v(b).
+\end{equation}
+Let $F$ be the sum of these cliques.
+
+\Needspace{6\baselineskip}
+\begin{lemma}\label{lem:tree}
+Every terminal list feasible on $\mathcal T$ is feasible on $F$. All the edges of $F$ at capacity
+route on $\mathcal T$ at congestion at most eight.
+\end{lemma}
+\begin{proof}
+We can turn a tree into a terminal graph simply by identifying each internal node with a terminal.
+Any feasible flow survives the identification. For instance, identifying the center of a unit star
+with one of its leaves puts almost all the load on that leaf when we route the resulting edges back
+in the star. Choosing the leaf uniformly spreads this load. We will average over identifications on
+the whole tree. For a fixed list, all the resulting routings have the same terminal
+demands. Their average therefore has those demands too, and its loads are bounded by
+the average edge capacities.
+
+At $v$ we want to keep its parent's label when $w_v$ is close to $S_v$. In the extreme case
+$w_v=S_v$, the clique at $v$ has no capacity at all for fresh pairs. Given the parent label $a$,
+keep it unless a coin of probability
+\[
+                   r_v=\frac{2(S_v-w_v)}{2S_v-w_v}
+\]
+succeeds, in which case draw a fresh label from $\mu_v$. At the root the coin always succeeds. Each
+leaf keeps its own label. It suffices to dominate the expected capacities of the resulting graph.
+
+Fix arbitrary nonnegative symmetric pair costs $c$ with zero diagonal. Conditional on parent label
+$a$, the expected cost in the subtree at $v$, including its incoming edge, is at most
+\[
+  2w_v\,\E_{b\sim\mu_v}c(a,b)
+   +\sum_{z\text{ internal in the subtree}}4(S_z-w_z)\,
+                                      \E_{b,b'\sim\mu_z}c(b,b').
+\]
+The draws in the last expectation are independent. At a leaf the claim is immediate. If $v$ keeps
+$a$, the first terms for its children sum to $2S_v\E_{b\sim\mu_v}c(a,b)$. If it resamples, the
+incoming edge costs $w_v\E_{b\sim\mu_v}c(a,b)$, while those child terms become
+$2S_v\E_{b,b'\sim\mu_v}c(b,b')$. This explains the coin. We choose $r_v$ to make
+\[
+       (1-r_v)2S_v+r_v w_v=2w_v.
+\]
+The remaining coefficient is $2r_v S_v\le4(S_v-w_v)$. At the root the first term vanishes and the
+remaining sum is exactly the cost of $F$. Test one pair at a time to obtain the claimed domination.
+Average the feasible flows under the random identifications.
+
+For the reverse direction use tree paths. At the edge above $v$, let $A_v$ be its descendant leaves.
+Only cliques of strict ancestors $z$ contribute, at most $8(S_z-w_z)\mu_z(A_v)$ each. For the child
+$i$ of $z$ containing $v$, $S_z\mu_z(A_v)=w_i\mu_i(A_v)$. The sum telescopes to at most $8w_v$.
+\end{proof}
+
+Lemma~\ref{lem:split} and the reverse direction give \eqref{eq:ref}. For the price, use
+$d(a,b)\le\Delta_v$ at each node, where $\Delta_v$ is its assigned diameter bound. A singleton leaf
+has bound zero. Summing unordered pairs and then collecting each edge weight gives
+\begin{align*}
+ p\tr L(F)
+ &\le 4\sum_{v\text{ internal}} (S_v-w_v)\Delta_v\\
+ &=4\sum_{v\ne{\rm root}}w_v(\Delta_{\mathrm{parent}(v)}-\Delta_v)\\
+ &\le 8\sum_{j=1}^{J+1}C'_j(\Delta_{j-1}-\Delta_j).
+\end{align*}
+Indeed at a metric transition the sum of incoming capacities is at most twice the crossing capacity.
+The insertion sublevels have the same diameter bound as their parents, so each contributes zero.
+Pruning branches can only reduce the boundary sums, and a removed zero stem has no effect on the
+identity. Lemmas~\ref{lem:metric} and~\ref{lem:split} now give \eqref{eq:price}.
+
+\section{Averaging without listing the cliques}\label{sec:average}
+
+\begin{algorithm}[H]
+\caption{Constructing the sparsifier}
+\begin{enumerate}
+\item Construct $P$ and the reference tree. Give every edge weight one.
+\item In each round, normalize the current weights to prices $p$.
+\begin{enumerate}[label=(\alph*)]
+\item Estimate the lengths $\ell^0$ from above and add $1/(m u_f)$ on edge $f$.
+\item Build the metric partitions, insert the reference cuts and form the tree.
+\item Compute $w_v,S_v,\mu_v$ from the leaves up. Store the cliques in~\eqref{eq:clique} by these factors.
+\item Estimate the loads $L_e(F)$ from above by $z_e$ and multiply each weight by $1+z_e/U_0$.
+\end{enumerate}
+\item Return the average of the stored graphs. The bound $U_0$ and round count are given below.
+\end{enumerate}
+\end{algorithm}
+
+To update prices we seem to need every terminal pair's load on every edge. We only need the
+\emph{sum} over pairs for each edge. There is a similar sum over edges in our formula for the
+lengths. Both can be estimated with matrix-vector products.
+
+\paragraph{Estimating absolute row sums.} To estimate absolute row sums of a matrix given by a
+linear circuit, apply the circuit to $O(\log N)$ independent vectors of standard Cauchy entries.
+Each output coordinate is Cauchy with scale the corresponding absolute row sum. A rescaled median of
+absolute values gives simultaneous upper estimates within a factor of two with high probability.
+More generally we can get upper estimates within $1+\eta$ for $0<\eta\le1$ in $O(\eta^{-2}\log N)$
+products. The absolute value of a standard Cauchy variable has median one and density bounded below
+near one. Binomial concentration places all sample medians within relative error $\eta/4$. Divide by
+$1-\eta/4$. A zero row is exact.
+
+\paragraph{Lengths.}
+Apply this to $P\tr\diag(p)$, divide by the capacities and add $1/(m u_f)$ to each length. The
+resulting $\ell$ dominates $\ell^0$ and costs at most $2\alpha+1$ in total. Since $\ell_f$ lies
+between $1/(mu_f)$ and $(2\alpha+1)/u_f$, its ratio is polynomial.
+
+\paragraph{Loads.}
+There may be quadratically many terminal pairs but only $\wt(k)$ incidences of a terminal in an
+ancestor's clique. Consider a single clique $v$. On edge $e$ we want the average absolute difference
+of two independent samples of $g_e$ from $\mu_v$. Replacing the second sample by its mean will let
+us share one vector across all first samples.
+
+For each internal node $v$ and descendant terminal $a$, form the demand
+\[
+              4(S_v-w_v)\mu_v(a)(\ee_a-\mu_v).
+\]
+Let $M$ have these columns. A product $Mx$ takes $\wt(k)$ work. For each $v$ accumulate the
+point-mass terms and subtract a multiple of $\mu_v$ just once. For any real random variable $X$ and
+independent copy $X'$,
+\[
+          \E|X-\E X|\le\E|X-X'|\le2\E|X-\E X|.
+\]
+Apply this to $X=g_e(a)$ for $a\sim\mu_v$. The absolute row sums of $RM$ lie between $L_e(F)/2$ and
+$L_e(F)$. Doubling the upper sketches gives estimates
+\[
+                         L_e(F)\le z_e\le 4L_e(F).
+\]
+
+\paragraph{Averaging.}
+Start all edge weights at one. Normalize them to $p$, construct the priced graph $F$, estimate $z$
+and multiply each weight by $1+z_e/U_0$. Here $U_0$ is a common polylogarithmic upper bound for
+$z_e$, for example $32(W+1+2D)Q\alpha$ by the proof of \eqref{eq:ref}. In $r=\lceil
+U_0\ln(2m)\rceil$ rounds the logarithm of the total weight increases by at most $\sum_i(p^{(i)})\tr
+z^{(i)}/U_0$. Since $\ln(1+x)\ge x/2$ for $0\le x\le 1$, each individual log weight increases by at
+least $\sum_i z_e^{(i)}/(2U_0)$. Thus
+\[
+ \max_e L_e\left(\frac1r\sum_i F^{(i)}\right)
+ \le \frac{2U_0\ln m}{r}+\frac2r\sum_i(p^{(i)})\tr z^{(i)}
+ =O(\log^2 k).
+\]
+Every graph in the average routes all feasible lists of $G$. Split each request evenly among the
+rounds. The reverse follows from the displayed load bound. All sketches and metric trials use fresh
+randomness conditional on the past. The number of calls is polylogarithmic, so inverse-polynomial
+failure budgets suffice.
+
+\paragraph{Representation.}
+Discard the original graph and the router if only the sparsifier is wanted. Store the $\wt(k)$
+clique memberships and factors in the average. One Laplacian product costs linear work in this
+representation, by subtracting the $\mu_v$-mean in each clique. A pair belongs only to the cliques
+of its common ancestors in each tree, of which there are polylogarithmically many. Sorted membership
+lists therefore permit $\wt(1)$ capacity queries. Listing all pairs costs $\wt(k^2)$ work. The small
+numbers in the products defining $\mu_v$ are one reason for specifying exact arithmetic.
+
+\paragraph{An explicit graph with auxiliary vertices.}
+Replace each clique $c\mu_i\mu_j$ by a star with a new center and spoke capacities $c\mu_i$. The
+clique fits since its degree at $i$ is at most $c\mu_i$. Conversely, decompose the traffic through
+the center into leaf pairs. Send each pair through an intermediate leaf chosen according to $\mu$,
+splitting the flow proportionally. Edge $ij$ carries at most $c\mu_i\mu_j$ from trips with endpoint
+$i$ and as much again from trips with endpoint $j$. This costs a factor of two and only one spoke
+per stored incidence.
+
+\section{An explicit graph on just the terminals}
+
+We now dispense with the centers. For a uniform clique on $2^b$ leaves we can use the leaves
+themselves as intermediate vertices. Index them by bit strings and send traffic from one string to
+another by changing the bits in order. Uniformly distributed traffic stays uniform after each
+change. Changing several bits at once trades more neighbors for fewer steps. The only wrinkle is
+that our cliques may have very unequal weights.
+
+Consider a product clique with capacities $\mu_i\mu_j$ on $s$ terminals. We construct in $O(ts^{1+1/t})$ work a graph on them routing the entire clique at unit congestion, with weighted degrees at most $(6+4t)\mu_i$. The degree guarantee is enough. For any real values $x_i$, let $a$ be their $\mu$-mean. If $J$ denotes the replacement graph, then
+\begin{align*}
+ \sum_{i<j}J_{ij}|x_i-x_j|
+ &\le (6+4t)\sum_i\mu_i |x_i-a|\\
+ &\le 2(6+4t)\sum_{i<j}\mu_i\mu_j |x_i-x_j|.
+\end{align*}
+Taking $x_i=g_e(i)$ shows that the replacement increases each reverse load by at most $O(t)$, even
+when performed \emph{after} all the prices have been chosen.
+
+Let $h$ be the smallest power of two at least $s$. Give each of $h$ slots a binary address and a
+representative terminal. Use terminal $i$ for at most $\lfloor2h\mu_i\rfloor$ slots. We can fill the
+slots greedily, comparing the next integer count with $2h\mu_i$. This is possible since the
+allowances sum to at least $2h-s\ge h$. To connect terminals to slots, intersect consecutive
+intervals of lengths $\mu_i$ partitioning $[0,1)$ with $h$ equal subintervals. The overlap masses
+$x_{ia}$ have row sums $\mu_i$, column sums $1/h$ and $O(s)$ nonzeros. Add an edge of capacity
+$2x_{ia}$ between $i$ and the representative of slot $a$ for each positive overlap.
+
+Split the address bits into $t$ consecutive blocks of nearly equal sizes, allowing empty blocks. If
+block $j$ has $b_j$ possible values, then $b_j\le 2 h^{1/t}$. For each slot and each replacement
+value of block $j$, connect the representatives of the old and new slots with capacity $1/(h b_j)$.
+Count all ordered contributions, omit loops and combine parallel edges by two counting sorts
+on terminal indices.
+
+For a request $i$ to $i'$, split it by choosing start and end slots independently with probabilities
+$x_{ia}/\mu_i$ and $x_{i'a'}/\mu_{i'}$. Use the connectors and replace the blocks from left to
+right. Even if we send $\mu_i\mu_{i'}$ for \emph{all ordered} pairs including equal endpoints, the
+two addresses are independent and uniform. Each intermediate address is uniform and the next target
+block is independent of it. The load of an ordered transition is exactly $1/(h b_j)$, and the two
+connector uses together cost at most $2x_{ia}$. The weighted degree at $i$ is at most $2\mu_i$ for
+its own connectors plus $(2+2t)/h$ per represented slot. This proves both guarantees.
+
+Restore each clique's common multiplier in \eqref{eq:clique} and its averaging factor. The total of
+$s$ across cliques is $\wt(k)$ and each $s\le k$. Summing the work and degree bounds proves
+Theorem~\ref{th:main}.
+
+\subsection{Why sparse replacement can cost more}
+
+Taking $t$ of order $\log k/\log\log(3+k)$ gives $\wt(k)$ edges at quality $O(\log^3
+k/\log\log(3+k))$. For a single clique the extra factor is necessary up to constants under a degree
+bound. Consider the uniform product clique on $k$ vertices, scaled to give each unordered pair
+capacity $1/k$. This is also traffic that fits in the unit star. Suppose a graph $J$ on these
+vertices routes this traffic at unit congestion, has $s$ edges, and has maximum \emph{weighted}
+degree at most $Q_0$. Then
+\[
+              Q_0=\Omega\left(\frac{\log k}
+                        {\log(2+(s/k)\log k)}\right).
+\]
+In particular, if $s=k\log^{O(1)}k$, the loss is at least $\Omega(\log k/\log\log k)$ compared with
+the unit star. This lower bound concerns the conversion alone. It does not give an additional factor
+on top of the quality of Theorem~\ref{th:main}.
+
+To prove it, assume $Q_0\le\log k$, since otherwise we are done. Delete the vertices of
+\emph{unweighted} degree above $b=\max\{2,64(s/k)\log k\}$. There are at most $2s/b$ of them. In a
+path decomposition, the total traffic of paths meeting even one such vertex is at most $2sQ_0/b\le
+k/32$ by summing incident capacities. For $r=\lfloor\log k/(2\log b)\rfloor$, a ball of radius $r$
+in the remaining graph contains at most $2b^r\le 2\sqrt{k}$ vertices. Thus only $O(\sqrt{k})$ units
+of pair traffic can follow paths of at most $r$ edges avoiding the deleted vertices. Of the original
+$(k-1)/2$ units, $\Omega(k)$ must traverse at least $r+1$ edges. The total edge capacity is at most
+$kQ_0/2$, proving the bound.
+
+\section{Oblivious routing on the original graph}\label{sec:router}
+
+We now prove Theorem~\ref{th:router}. We need no tree of cuts for this part. Recall that
+$Ax=B\diag(u)x$ is the demand carried by the normalized flow $x$. Write $\OPT=\OPT_G(\mathcal D)$
+for the optimum congestion of a list of demands. We use fresh notation for the auxiliary matrices in
+this proof.
+
+\paragraph{Why should the bound depend on $k$?}
+Imagine routing one unit between the ends of an arbitrary edge. Now short all the terminals together
+and route the same unit again. Subtract the second flow from the first. Every relay sees identical
+net demand in the two experiments, so the difference is a flow between terminals. If the original
+request was already between terminals the second experiment sends nothing. Thus subtracting the
+second routing leaves every terminal request unchanged. The point of subtracting it will be to
+measure the variation of a function on just $k$ vertices.
+
+The all-vertex electrical routing framework is due to Goranci et al.~\cite{routing}. We use the
+entropy proof of localization~\cite{entropy}, diffusion on the terminal Schur complement as
+in~\cite{ghmrs}, and the clipping and capacity doubling strategy of the graphLLM
+manuscript~\cite{graphllm}, which gives a $(2+o(1))\ln n$ bound for all vertices. We prove the
+estimates we use. We need to bound the absolute values \emph{after} subtracting the electrical flows
+and repair overloads without leaving net demand at a relay.
+
+\subsection{What to average}
+
+Let $X=\{x: (Ax)_{V\setminus T}=0\}$. We seek an edge-to-edge matrix $P$ satisfying
+\begin{equation}\label{eq:admissible}
+ \im P\subseteq X,\qquad APx=Ax\quad(x\in X),\qquad P\ker A=0 .
+\end{equation}
+The map must always return a terminal flow, preserve demands on $X$, and ignore circulations. The
+last condition means we can compute $Rd$ by finding \emph{any} flow for $d$, say on a spanning tree,
+and applying $P$. The result is the same as applying $P$ to an optimal flow selected with knowledge
+of all the other requests. Thus if $\rho(P)=|P|\one$ is the vector of absolute row sums, then
+\[
+ \sum_i |(Rd^i)_e|\le \sum_j |P_{ej}|\sum_i |x_j^i|
+ \le \rho(P)_e\,\OPT
+\]
+for an optimal list $x^i$. Here and below absolute values on matrices are entrywise.
+
+Suppose an adversary announces a positive probability vector $q$ on edges, charging $q_e$ for one
+unit of load on $e$. Use conductances
+\[
+ c_e=u_e^2/q_e.
+\]
+Indeed the physical flow on $e$ is $u_ex_e$, so its contribution to the energy is
+$(u_ex_e)^2/c_e=q_ex_e^2$. This lets us work with ordinary Euclidean lengths by scaling
+coordinate $e$ by $\sqrt{q_e}$. Write $D=\diag(\sqrt c)B\tr$ and $L=D\tr D$. Let
+$J$ extend terminal values harmonically, so $Jh$ agrees with $h$ on $T$ and $LJh$ vanishes
+elsewhere. Put
+\[
+ F=DJ,\qquad S=F\tr F,\qquad H=FS^\dagger F\tr .
+\]
+The rows of $J$ are probability vectors by the maximum principle. Since $LJh$ vanishes off $T$, the
+terminal currents are $Sh=J\tr LJh$. For boundary data $\ee_a$, each other terminal is at the
+minimum potential zero, so its net outflow is nonpositive. Thus $S$ is a Laplacian, the Schur
+complement onto $T$. It is connected since only constant boundary values have zero energy.
+
+\Needspace{6\baselineskip}
+\begin{lemma}\label{lem:price}
+For $W=\diag(\sqrt q)$ the matrix $P_q=W^{-1}HW$ satisfies \eqref{eq:admissible} and
+\[
+             \sum_e q_e\rho(P_q)_e^2 \le (2\ln k)^2 .
+\]
+\end{lemma}
+\begin{proof}
+In coordinates $Wx$, the full electrical routing of $Ax$ is orthogonal projection onto $\im D$.
+After identifying the terminals, it is projection onto the gradients of potentials constant on $T$.
+These are gradients of potentials vanishing on $T$, after subtracting a constant. Their orthogonal
+complement in $\im D$ is precisely $\im F$, by the interior equations $LJh=0$ off $T$. The
+difference of the projections is therefore $H$. The two routings agree on interior demands, the
+contracted routing vanishes for $x\in X$, and both kill circulations. This proves
+\eqref{eq:admissible}.
+
+By Lemma~\ref{lem:local} below, the weighted sum is $\norm{|H|\sqrt q}_2^2\le (2\ln k)^2$.
+\end{proof}
+
+\subsection{Diffusing only on the terminals}
+
+To see where a logarithm could come from, start a unit of heat at a single vertex and let it diffuse
+to equilibrium. The decrease of relative entropy measures the accumulated variation of the heat.
+Averaging over the starting vertex will cost at most the logarithm of the number of possible starts.
+
+Bounding the two projections separately would charge for every vertex. Instead we recover their
+difference from a diffusion with only $k$ states. Its gradients will still be measured on all $m$
+edges.
+
+\Needspace{6\baselineskip}
+\begin{lemma}\label{lem:local}
+For any positive conductances, $\norm{|H|}_{2\to2}\le 2\ln k$.
+\end{lemma}
+\begin{proof}
+Since $|H|$ is symmetric and nonnegative it suffices by continuity to bound $w\tr|H|w$ for $w>0$
+with $\norm w_2=1$. Give each endpoint of an edge $e$ half its mass $w_e^2$, producing a vertex
+distribution $\nu$. Move that distribution onto the terminals by setting $\mu=J\tr\nu$. The reason
+for this choice is that
+\[
+              \nu\tr Jh=\mu\tr h.
+\]
+In particular, a density of mass one on the terminals has mass one when extended to the entire graph.
+
+Set $M=\diag(\mu)$. For each $a\in T$, start a unit of heat at $a$ and let its density evolve by
+\[
+        M(h^a)'=-Sh^a,\qquad h^a(0)=\mathbf e_a/\mu_a.
+\]
+For positive time the density is positive, has mass one and tends to $\one$. We have the identity
+\begin{equation}\label{eq:heat}
+ H=2\sum_{a\in T}\mu_a\int_0^\infty
+             (Fh^a(t))(Fh^a(t))\tr\,dt .
+\end{equation}
+Indeed the columns $\sqrt{\mu_a}Fh^a(t)$ form $C\exp(-tC\tr C)$ for $C=FM^{-1/2}$. A positive
+singular value $\sigma$ thus contributes $2\int_0^\infty\sigma^2\exp(-2t\sigma^2)\,dt=1$ to the
+projection.
+
+Fix one pulse $h$ and put $z=Jh$. Taking absolute values in \eqref{eq:heat} leaves us to bound
+$(w\tr|Fh|)^2$. Cauchy--Schwarz gives
+\begin{align*}
+ (w\tr|Fh|)^2
+ &\le \underbrace{\left(\sum_{e=ij}w_e^2\frac{z_i+z_j}{2}\right)}_{=\nu\tr z=1}
+             \sum_{e=ij} c_e\frac{2(z_i-z_j)^2}{z_i+z_j}\\
+ &\le \sum_{e=ij}c_e(z_i-z_j)(\ln z_i-\ln z_j)\\
+ &= (Lz)\tr\ln z=(Sh)\tr\ln h
+ =-\frac{d}{dt}\sum_a\mu_a h_a\ln h_a .
+\end{align*}
+The inequality follows by integrating $1/x$ and using convexity. The important equality uses only
+that $Lz$ vanishes at every relay. We never need $\ln z$ to be harmonic. The pulse starting at $a$
+loses exactly $\ln(1/\mu_a)$ in entropy relative to equilibrium. Consequently
+\[
+ w\tr|H|w\le 2\sum_a\mu_a\ln(1/\mu_a)\le 2\ln k .
+\]
+\end{proof}
+
+\subsection{Repairing an overloaded flow}\label{sec:repair}
+
+A small average price would suffice for an existence proof by minimax. For a fast algorithm we must
+also bound the largest load in each round. Our second-moment bound alone gives only $2\ln
+k/\sqrt{q_e}$ for row $e$. We will shorten the heavy rows, then restore both demand conditions in
+\eqref{eq:admissible}.
+
+Assume we have ordinary all-vertex routers on $G$ and $G/T$, each with maximum absolute row sum at
+most $K=O(\log N)$ when applied to the demands of an input flow. Denote the resulting edge-to-edge
+matrices by $Q$ and $Q_c$. Thus $AQ=A$ and $Q$ kills $\ker A$. The analogous identities hold for
+$Q_c$ with the contracted incidence matrix. Retain zero columns for loops and send no flow on them.
+Write
+\[
+                     Z=I-Q_c .
+\]
+This subtracts precisely the net demands visible after contraction. Hence $Z$ maps into $X$ and
+fixes $X$. Its maximum row sum is at most $J_0=1+K$.
+
+\paragraph{Two repairs.}
+Let $P$ be a response satisfying \eqref{eq:admissible} and let $S_0$ be obtained from $P$ by scaling
+down some rows. For $x\in X$, the residual $(I-S_0)x$ has to be routed on the full graph. For
+arbitrary $x$ we ask for this repair only on the part $Zx$ already in $X$. Finally remove any
+remaining relay demands. This gives
+\begin{equation}\label{eq:repair}
+            C=Z\big[S_0+Q(I-S_0)Z\big].
+\end{equation}
+For $x\in X$, the vector inside the brackets applied to $x$ has demand $Ax$, so the outer $Z$ leaves
+it alone. On a circulation $x$, we have $Zx=x$, $S_0x=0$ and $Qx=0$. Thus $C$ satisfies all of
+\eqref{eq:admissible}.
+
+Put $Y=P-S_0$. Without clipping, $ZP=P$ and $Q(I-P)Z=0$. Subtracting this unmodified expression from
+\eqref{eq:repair} gives
+\[
+ C-P=-ZY+ZQYZ,\qquad
+ \rho(C)\le\rho(P)+M_0\rho(Y),\qquad M_0=|Z|+J_0|ZQ|.
+\]
+In particular, every increase in load can be charged to a row we shortened. Bounding the two terms
+of \eqref{eq:repair} separately would lose this property.
+
+\paragraph{Who pays for the repair?}
+Suppose we chose the electrical response at the current prices $p$. The second moment would bound
+the cost of the original rows. But the price of shortening row $e$ is now $(M_0\tr p)_e$, since the
+repair can send its load to other edges. We know these additional prices before we compute the
+electrical flow. We include a small share of them in $q$ and use the second moment only on the rows
+we shorten.
+
+
+Set $\delta=1/(100\ln^2 N)$ and $\Lambda=2\ln k+\delta$. Section~\ref{sec:compute} implements the
+response with $\sum q_e\rho(P)_e^2\le\Lambda^2$. We can compute $b$ with
+\[
+ M_0\tr p\le b\le 2M_0\tr p,\qquad
+ \one\tr b\le B_0:=2J_0(1+J_0 K)
+\]
+by estimating the absolute row sums of $Z\tr\diag(p)$ and $(ZQ)\tr\diag(p)$. This requires applying
+signed linear maps only. Use the response for the prices
+\[
+ q=\frac{p+\delta b/B_0+\delta\one/m}{1+\delta\one\tr b/B_0+\delta}.
+\]
+The last term prevents very small prices. Each of the first two terms will pay for its own part of the bound.
+
+Choose $\tau=10B_0\Lambda/\delta^2$. This will make the cost of all repairs at most $\delta\Lambda$.
+Estimate every row sum of $P$ from above within a factor two and shrink each row by the factor
+$\min(1,\tau/\widehat\rho_e)$, with factor one at zero. This gives $S_0$ with
+$\rho(S_0)\le\tau\one$. A row loses load only if it originally had more than $\tau/2$, so
+\[
+ \rho(Y)_e\le 2\rho(P)_e^2/\tau .
+\]
+By Cauchy--Schwarz and the choice of $q$,
+\begin{align*}
+ p\tr\rho(C)&\le p\tr\rho(P)+b\tr\rho(Y)\\
+ &\le \sqrt{1+2\delta}\,\Lambda+
+        \frac{2(1+2\delta)B_0\Lambda^2}{\tau\delta}
+ \le(1+2\delta)\Lambda .
+\end{align*}
+At the same time \eqref{eq:repair} bounds every row of $C$ by
+\[
+                  W_0=J_0\big[\tau+K(1+\tau)J_0\big],
+\]
+which is polylogarithmic in $N$.
+
+\subsection{Computing the router}\label{sec:compute}
+
+\paragraph{Averaging.}
+Start all edge weights at one. At each round normalize them to get $p$, compute $C$ as above and
+obtain estimates
+$\rho(C)\le v\le(1+\delta)\rho(C)$. Set $W_1=2W_0$ and multiply each weight by $1+\delta v_e/W_1$. Stop after
+$r=\lceil W_1\ln(2m)/\delta^2\rceil$ rounds. The logarithm of the total weight increases by at most
+$\delta p\tr v/W_1$ per round. For an individual edge put $x=\delta v_e/W_1\le\delta$.
+Its log weight increases by $\ln(1+x)\ge x-x^2/2\ge(1-\delta)x$. Therefore the average $\bar C$
+has maximum absolute row sum at most
+\[
+ \max_e\frac1r\sum_{i=1}^r v_e^{(i)}
+ \le \frac{(1+\delta)(1+2\delta)\Lambda+W_1\ln(m)/(r\delta)}{1-\delta}
+ \le 2\ln k+O(1/\ln N).
+\]
+All the identities in \eqref{eq:admissible} survive averaging.
+
+\paragraph{Obtaining the two starting routers.}
+First run the argument when \emph{every} vertex is a terminal. Then $Z=I$ and the only prerequisite
+is one all-vertex router $Q$, possibly with a larger constant in its logarithmic bound.
+
+Take a maximum capacity spanning tree and divide all other capacities by $2^{\lceil\log_2 m\rceil}$.
+Routing along the tree now has maximum absolute row sum at most two. Indeed, every off-tree edge
+crossing a fundamental cut originally had capacity at most that of the tree edge. Double the
+off-tree capacities in stages until they are restored. After doubling, the old router, used on the
+same physical demands, has at most twice its previous bound. Algebraically the change in normalized
+coordinates is diagonal conjugation by the capacity ratios. Apply the averaging argument at each
+stage to bring the bound back down. For example $K=32\ln N$ suffices throughout by the preceding
+explicit bound. Do this separately on $G$ and on $G/T$, ignoring loops and taking the zero router
+for a one-vertex graph. Then run the terminal construction once.
+
+A naive implementation would replicate all earlier stages for each summand of the next average.
+Instead use the fact that $Q,Z$ are fixed throughout one stage, so
+\[
+              \bar C= Z\big[\bar S_0+Q(I-\bar S_0)Z\big].
+\]
+For the all-vertex stages this calls the previous router exactly once. Each stage adds only the
+circuits for its own clipped responses and linear-time vector operations. The last, terminal stage
+uses the contracted router twice. This proves the near-linear circuit size as soon as each response
+has near-linear size. Preprocessing calls earlier circuits only polylogarithmically often.
+
+\paragraph{Estimating row sums.}
+Use the Cauchy estimates of Section~\ref{sec:average} with relative precision $\delta$ or constant
+precision as required. To transpose a linear circuit, reverse its operations, adding contributions
+at shared wires. In particular we never form $|ZQ|$. To estimate $|ZQ|\tr p$, multiply a random
+vector first by $\diag(p)$, then by $Z\tr$ and finally by $Q\tr$. Take fresh samples conditional on
+the circuit already built.
+
+\paragraph{Making the two electrical solves exact in demand.}
+We detail the accuracy needed because adding even a small unmatched demand at an internal vertex
+would invalidate \eqref{eq:admissible}. In coordinates $Wx$, use an approximate linear solve for
+$L^\dagger D\tr$ followed by $D$. If its error in energy norm is at most $\zeta$ times the norm of
+the exact solution, simultaneously on all inputs, the resulting edge operator differs from the
+electrical projection by at most $\zeta$ in spectral norm. This follows since the exact projection
+is a contraction.
+
+Route the remaining physical demand exactly along a maximum-conductance spanning tree. In the $W$
+coordinates a tree row has entries of magnitude $\sqrt{c_j/c_e}$ for edges $j$ crossing the
+fundamental cut of $e$, zero otherwise. Each is at most one, so the tree operator has norm at most
+$m$. The residual is the divergence of the electrical error up to sign. The corrected operator thus
+differs from the exact one by at most $(1+m)\zeta$. It depends only on input divergence. Apply this
+procedure to both graphs before subtracting. The difference still satisfies \eqref{eq:admissible}
+exactly. The perturbation $E$ of $H$ obeys
+\[
+ \norm{|E|\sqrt q}_2\le\norm E_{\rm F}
+ \le 2\sqrt m(1+m)\zeta.
+\]
+Take $\zeta=\delta/(4\sqrt m(1+m))$ to obtain the claimed second moment.
+
+\paragraph{Solver model and probability.}
+We use Theorem~1 of \emph{A Simple Linear-Time Laplacian Solver}~\cite{laplacian_solver}. On
+polynomially bounded positive integer weights it gives expected squared relative energy error at
+most $\xi$ in expected $O(n+m\log(1/\xi))$ time. For fixed random choices the solver is linear in
+the right-hand side. Its sampled lists, recursion and tree operations can be fixed before seeing
+that right-hand side. We explain how to get one circuit that works for all demands, then how to
+round the weights.
+
+Sum the squared errors on demands $Lv_i$ for an energy-orthonormal basis of potentials modulo
+constants. The expected squared Frobenius error in those coordinates is at most $n\xi$. Markov's
+inequality gives simultaneous operator error $\zeta/3$ except with probability at most
+$9n\xi/\zeta^2$. Choose $\xi$ accordingly. If circuit construction has only expected time
+guarantees, reject an attempt at twice the expected work bound and retry independently. Conditioning
+on success increases the failure probability by at most two. Cap retries at $O(\log N)$ and declare
+failure if none fits.
+
+The price floor ensures polynomial conductance ratio. To use the integer-weight solver, globally
+rescale and round up so that $L\preceq L'\preceq(1+\zeta/3)L$ in the original units. The minimum
+rescaled weight need only be $3/\zeta$. On the image of $L$, the eigenvalues of $L^{1/2}(L')^\dagger
+L^{1/2}$ are in $[1/(1+\zeta/3),1]$. This adds at most $\zeta/3$ relative energy error, and the
+solver error in the $L'$ norm bounds its error in the $L$ norm. Use the original incidence and
+conductances for forming the demand and computing the residual. In either solve, pad
+the input to $N$ vertices with isolates if necessary. Then the rounded weights are
+polynomial in the solver's vertex count, even after identifying terminals.
+
+All error probabilities can be inverse powers of $N$ as large as needed, conditional on the previous
+successful operations. A union bound over the polylogarithmically many calls proves
+Theorem~\ref{th:router}. The resulting map is fixed before any demands arrive.
+
+\paragraph{A whole list of requests.}
+Suppose we only want to know the congestion of the oblivious routing. Even a list of $s$ pairs could
+lead to $ms$ flow entries. Instead put the demands in the columns of $D_1$ and apply the row-sum
+estimate to $RD_1$. Each probe forms one linear combination of the demands and routes it once. For
+any given list, fresh probes give with high probability an upper estimate within $1+\eta$ of the
+actual congestion in $\wt((m+s+\mathrm{nnz}(D_1))/\eta^2)$ work for $0<\eta\le 1$. The routing
+guarantee itself holds simultaneously for all lists.
+
+
+\section{Two applications of the sampled trees}
+
+Keep the uncapped trees from the sparsifier rounds in Section~\ref{sec:average}. Every edge has a
+witness set of original vertices whose boundary is its capacity and whose terminals are exactly its
+descendant leaves. Each vertex belongs to only polylogarithmically many witnesses. If $\lambda_i(X)$
+is the minimum cut of tree $i$ extending the color of the terminals specified by $X\subseteq V$,
+then
+\begin{equation}\label{eq:avgcut}
+           \frac1r\sum_i\lambda_i(X)
+          \le \frac1r\sum_i F^{(i)}(X\cap T,T\setminus X)
+          \le O(\log^2 k)\,u(\delta_G X).
+\end{equation}
+For the first inequality, send a maximum flow between the leaf colors on tree $i$.
+Lemma~\ref{lem:tree} routes its terminal imbalances on $F^{(i)}$, so the corresponding cut has at
+least that capacity. The second inequality holds since all edges of the averaged graph route
+together in $G$.
+
+\begin{corollary}
+There are randomized $O(\log^2 k)$-approximation algorithms for the minimum cut with exactly $b$
+black terminals, including Steiner bisection, and for minimum multicut of a list of $s$ pairs of
+distinct terminals. They take $\wt(m)$ and $\wt(m+s)$ work respectively and return cuts of the
+original network.
+\end{corollary}
+\begin{proof}
+Solve on each tree and take the cheapest lifted answer. For the cardinality constraint, apply
+\eqref{eq:avgcut} to an optimal coloring of $G$. Some tree admits a coloring of the required
+cardinality within the stated factor. To lift any tree coloring, start all vertices at the root
+color and flip membership in the witness set of each edge with unlike endpoint colors. These flips
+telescope on every terminal's root path. Every crossing edge in $G$ belongs to at least one paid
+boundary.
+
+\paragraph{Keeping the exact cardinality.} We round costs and leave the counts exact. At each node
+store, for each root color and black leaf count, the minimum internal cost. At a leaf only the count
+given by its color is possible. For each child minimize over keeping the color or paying its edge
+cost to switch. Combine the resulting arrays for a fixed parent color by min-plus convolution, in a
+balanced binary order among siblings. The dependency depth $h$ remains polylogarithmic.
+
+Round positive costs upward after additions to powers of $1+1/(2h)$ times the minimum input
+capacity. Keep zero and infinity separately. By induction the answer overestimates the true cost by
+at most $(1+1/(2h))^h<2$ and has a feasible witness costing no more than the estimate. The ratio
+between the sum of tree capacities and the minimum positive capacity is polynomial, so there are
+only polylogarithmically many cost levels. For each pair of finite levels convolve their zero-one
+count indicators by ordinary fast polynomial multiplication. A positive coefficient certifies that
+count. Take the least rounded sum certified for each count. Coefficients have $O(\log N)$ bits. At
+equal depth the arrays cover disjoint sets of leaves up to the two colors, so their total lengths
+are $O(k)$. Scanning for the chosen splits during reconstruction costs near-linear work too.
+
+\paragraph{Multicut.} Process the request paths in order of decreasing depth of their lowest common
+ancestor, as in the tree algorithm of Garg, Vazirani and Yannakakis~\cite{gvy}. If a path has no
+selected edge, increase its packing weight by the minimum residual capacity along it, then select
+all its tight edges. In reverse insertion order delete each selected edge whose removal leaves all
+paths hit. Each survivor is tight. Each path with positive packing weight has at most one survivor
+on either arm from its lowest common ancestor. Indeed, if two survive on one arm, consider the
+witness path preventing deletion of the deeper one. It misses all other edges selected at that
+moment, including every edge selected before the positive path was processed. Had the witness
+request been processed earlier, it would already have been hit by such an edge. Thus its request was
+processed no earlier. Its lowest common ancestor is no deeper, forcing it to use the shallower
+survivor too. This contradiction proves that the cost is at most twice the packing value. Explicit
+path lists and counts of selected edges on each path suffice for near-linear work because all depths
+are polylogarithmic.
+
+Fix the packing just computed on each tree. Now give the components of an optimum
+graph multicut independent fair bits. Each request has its ends in different components,
+so in every tree half the packing is separated in expectation. For any outcome the
+separated packing fits across the minimum tree cut for those colors. Average \eqref{eq:avgcut} over these bits. The expected graph cut costs at most half
+the optimum, so some tree's packing is at most $O(\log^2 k)$ times optimum. To lift a tree multicut,
+delete the union of its selected witness boundaries. This separates every requested pair. For either
+problem, scanning the incident edges of all chosen witnesses costs $\wt(m)$ work by the depth bound.
+\end{proof}
+
+
+\Needspace{10\baselineskip}
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 developed the algorithms and proofs and wrote this paper.
+The oblivious routing algorithm adapts the method of the graphLLM manuscript~\cite{graphllm} to
+terminal demands.
+
+\begingroup
+\raggedright
+\bibliographystyle{alpha}
+\bibliography{references}
+\endgroup
+\end{document}

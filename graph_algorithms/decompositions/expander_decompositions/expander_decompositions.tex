@@ -177,8 +177,11 @@ contribute equally to the average at their common destination.
 Unpaired weight stays put. On such a step, independently with
 probability $\kappa=1/(2r)$, we stop the walk by erasing its label.
 For subsequent averages the walk continues with label zero.
-Thus erasure changes what the walk contributes to a prediction
-while leaving its weight available for future matchings.
+For instance, if two equal populations meet and one has already
+stopped, the new prediction is half the other population's mean.
+Dropping the stopped population from the denominator would give
+the surviving labels twice their intended influence. The entire
+population remains available for future matchings.
 
 Let $T$ be the first erasure round, or $r+1$ if there is none.
 The same walk and erasure time work for any choice of origin
@@ -220,8 +223,13 @@ $1/\nu(v)$. After $r/2$ round trips the last label and its prediction are
 \begin{equation}\label{eq:origin-label}
        q=\Pi P^*\mathcal S^{r/2-1}G,\qquad x=Pq=\mathcal S^{r/2}G .
 \end{equation}
-We will track the \emph{energy} $F$ of this prediction. Since $G$
-has identity covariance and $q$ is one pass earlier than $x$,
+We will track the \emph{energy} $F$ of this prediction. Each
+eigenvector of $\mathcal S$ with eigenvalue $\beta_i$ contributes
+$\beta_i^r$ to the expected squared norm of $x$, since the initial
+Gaussian has unit variance in that direction. For $q$ the last
+round trip stops halfway, at the origins. The last application of
+$\Pi P^*$ contributes just one factor $\beta_i$ to the squared
+norm, since $(\Pi P^*)^*(\Pi P^*)=\mathcal S$. Thus
 \begin{equation}\label{eq:probe-moments}
  F=F(P)=\EE_G\|x\|_\nu^2=\tr(\mathcal S^r)=\sum_i\beta_i^r,
  \qquad \EE_G\|q\|_\pi^2=\tr(\mathcal S^{r-1})=\sum_i\beta_i^{r-1}.
@@ -229,9 +237,11 @@ has identity covariance and $q$ is one pass earlier than $x$,
 The sum records progress even when a matching destroys just one
 of several equally well predicted directions. As long as some
 $\beta_i>1-4\lambda$, we have $(1-4\lambda)^r<F\le |V|$.
-The high power also magnifies the effect of erasure. A walk takes
-a given step once. In $\tr(\mathcal S^r)$ the step occurs once in
-each direction in every factor.
+The high power has a second purpose. One erasure step multiplies an
+unpaired label by only $1-1/(2r)$. In $\tr(\mathcal S^r)$ that step
+occurs once in each direction in every factor. We will show that
+we can charge a \emph{constant} fraction of the energy on unpaired
+weight to this one step.
 
 \paragraph{Cutting the circle.}
 How should we pair the scores? For the moment suppose all
@@ -397,7 +407,11 @@ A matching can erase the sampled prediction $x$ while leaving
 most of the energy intact. We will show that if little energy is
 lost, the total gap across the pairs must be large in expectation.
 A large gap lets the origin and erasure time predict a fresh
-fair coin, which can happen only logarithmically many times.
+fair coin. In this way a round spends one of two limited resources.
+Each constant fractional energy loss reduces $\log F$ by a constant.
+Each good prediction tells us something about the walk's origin or
+erasure time, and together these take only $O(\log(|V|(r+1)))$ bits
+to specify.
 
 In this proof normalize weights by $M$, writing $w$ for the
 weight at \emph{each} end of a pair. Put
@@ -415,7 +429,10 @@ the higher or lower score, breaking ties. On unpaired steps use
 independent fair coins. Read the walk backwards, ignoring erasures.
 Given the future and the pair that brought us to the current vertex,
 its two ends are equally likely. Thus the $\eta_j$ are independent
-fair coins.
+fair coins. Reading forward would obscure this fact. For instance,
+once we know the starting vertex we may already know the first sign.
+The backward argument fixes the matchings but does not condition on
+either the origin or the erasures.
 
 Now restore the labels. The two ends of a pair contribute their
 difference in total labels to the correlation with $\eta_j$.
@@ -473,9 +490,13 @@ same history, before the sign choice. The sign does not affect
 $|x|$ or $|y|$. Can we reconstruct $y$ from its values on $L$ alone?
 
 If averaging loses little energy, the two ends of most pairs
-should agree in mean square. The difficulty is that our bound
-$H$ controls $x$ on $L$, while we want to bound $y$ there.
-We will pay only for the amount by which $|y|$ exceeds $|x|$.
+should agree in mean square. Then small scores on $L$ would make
+the whole prediction small. The difficulty is that $L$ was chosen
+using $x$, while the energy is an average over $y$. Bounding
+$|y|$ by $|x|+|y-x|$ wastes too much. Even before restricting to
+$L$, the expected squared difference is $2F$ since $y$ is
+independent and centered. We need only the amount by which the
+\emph{magnitude} of $y$ exceeds that of $x$.
 
 On each pair copy the value at its end in $L$ to both ends.
 Write zero on unpaired weight. The expected squared error of
@@ -513,6 +534,9 @@ As long as $\|P\Pi\|^2>1-4\lambda$, we have $F^{1/r}>1-4\lambda$.
 By \eqref{eq:probe-moments} and H\"older,
 $\EE\|q\|_\pi^2\le n_{\rm p}^{1/r}F^{1-1/r}\le2F$.
 Take expectations conditional on the past. Write $\rho=1-F'/F$.
+The term involving the positive part in the copying bound costs at
+most $.86\sqrt F$ by Jensen's inequality. Move it to the left and
+divide by $\sqrt F$.
 Using \eqref{eq:diameter} and Cauchy--Schwarz on $\Delta=b\|q\|_\pi$
 in the copying bound gives
 \[
@@ -682,7 +706,10 @@ much they deliver to it. This is exactly the situation of
 \eqref{eq:terminal}.
 
 Half the weight at a terminal will initially be asked to move,
-so we want $\rho$ in multiples of $2r$.
+so we want $\rho$ in multiples of $2r$. Rounding every vertex down
+separately could lose $2r$ per vertex. We will round down only
+after concentrating the weight, with all but the last remainder
+charged to a failed search.
 
 \paragraph{The common search.}\label{sec:search}
 We will use the same height search to concentrate the walks,
@@ -897,7 +924,11 @@ $O(M/r)$ endpoints once the routes are recorded.
 \paragraph{Recording the routes.}
 The player needs the ends of each path. Later, deleting a vertex
 must disable every path through it. We can support both operations
-without storing the paths.
+without storing the paths. For a path from $a$ through $v$ to $b$,
+the cut player will scan the pair $(a,b)$ repeatedly. The only
+other information we need is that deleting $v$ should disable this
+pair. We can wait until $v$ is deleted to list the paths using it,
+since that list will be read only once.
 
 Count flow in blocks of size $r$ for matching and one for collection
 and delivery. Cancel cycles in each flow. One elementary implementation
@@ -1011,6 +1042,7 @@ a flow with $g\le s$ or a nonempty $S\subseteq J$ with
 \begin{equation}\label{eq:high-cut}
            U_J^\pm(S)+(\gamma/8)d(S)\le\Delta^\pm(S).
 \end{equation}
+This leaves enough slack for a short height search to find $S$.
 The boundary term tells us which arcs to charge. If the outgoing
 boundary of $S$ is cheap, place $S$ after the survivors, so these
 arcs point backward. If the incoming boundary is cheap, place $S$
@@ -1019,7 +1051,9 @@ The term proportional to $d(S)$ will keep any one deletion from
 removing too much weight.
 
 After deleting $S$, we update the supplies and resume both repair
-flows on the new $J$.
+flows on the new $J$. A deletion for cheap outgoing capacity can
+create missing arrivals as well as missing starts, so a previous
+successful incoming repair may have to run again.
 The walk counts need only be accurate enough that, in either
 orientation,
 \[
@@ -1108,7 +1142,11 @@ in the corresponding route lists, including collection and delivery.
 Starting with one at surviving inputs, evaluate
 $t_v=\sum_u w_{uv}t_u/m_v$ for surviving copies, using the
 remaining edge weights $w_{uv}$ and the \emph{original} denominators.
-Then $m_vt_v$ counts arriving mass. The reverse pass counts
+For example, if two unit routes enter a copy of weight two and one
+is disabled, the other contributes $1/2$ to $t_v$ when its own
+input value is one. Renormalizing to one would let the surviving
+route carry the deleted route's walks. With the original weights,
+$m_vt_v$ counts arriving mass. The reverse pass counts
 surviving starts, since the weight of a path is the product of
 its edge weights divided by the product of its internal copy
 weights in either direction.

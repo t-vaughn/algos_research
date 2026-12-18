@@ -39,15 +39,27 @@ in $O(n)+m^{1+o(1)}$ randomized time with high probability.
 \end{theorem}
 
 \section{Excluding the empty set}
-Multiplying by $|X|-1$ gives the test
+A violation of $\rho\le k$ is a set $X$ inducing more than
+$k(|X|-1)$ edges, counted with multiplicity. Move the term $k$
+to the other side. We must check
 \begin{equation}
      k|X|-w(X)\ge k\qquad (\varnothing\ne X\subseteq V).
      \label{eq:test}
 \end{equation}
 Singletons attain equality. The empty set gives zero, so for $k>0$
 it beats every legitimate candidate whenever the test passes.
+It can even hide a violation. In a triangle with unit weights and
+$k=1$, the whole triangle and the empty set both give zero. The
+minimum value alone cannot distinguish this example from a forest.
 
-First allow the empty set. To charge $k|X|$, put an arc of capacity $k$
+A directed global cut already has to leave at least one vertex on
+each side. We could use it directly if $k|X|-w(X)$ were a cut
+capacity. But this expression can be negative. First build a
+network that adds the same constant to every candidate, including
+the empty set. A maximum flow will tell us whether it is safe to
+subtract the constant again.
+
+To charge $k|X|$, put an arc of capacity $k$
 from each vertex to a sink $t$. To subtract $w(X)$, add a fixed offset $W$
 and charge each edge \emph{unless both endpoints lie in $X$}. Orient an
 edge of weight $w$ as $u\to v$ and put capacity $w$ on each arc of
@@ -66,13 +78,17 @@ Otherwise the value is exactly $W$, the capacity of the cut $\{s\}$.
 This answer alone cannot distinguish a violation in $[0,k)$ from a
 passing test.
 
-The residual graph subtracts the net flow $W$ from the outgoing
-capacity of every $s$--$t$ cut. All arcs out of $s$ are saturated,
+Keep the flow itself. Across any $s$--$t$ cut, each unit sent out
+uses one unit of forward capacity and each unit sent in creates one
+unit of reverse capacity. The residual capacity leaving the cut
+therefore falls by the \emph{net} flow $W$, independently of $X$.
+This removes exactly the offset we added. All arcs out of $s$ are saturated,
 so deleting $s$ preserves these capacities and turns the old side
 $\{s\}\cup X$ into $X$. In particular the unwanted side $\{s\}$
 becomes empty and is ineligible for a global cut.
-To keep $t$ on the other side, add arcs $t\to v$ of capacity $k+1$
-for all $v$. In the resulting graph $R$,
+We still have to keep $t$ off the source side. A singleton in $V$
+costs $k$, so we can rule out every wrong side by making it pay
+$k+1$ once. Add arcs $t\to v$ of capacity $k+1$ for all $v\in V$. In the resulting graph $R$,
 \[
    \capout{R}{X}
      =\capout{}{\{s\}\cup X}-W
@@ -98,8 +114,10 @@ The total randomized time is $O(n)+m^{1+o(1)}$ with high probability.
 To recover $\rho$ and a maximizing set, bisect $[0,W]$ until its width is below $1/n^2$,
 keeping a witness at the failing lower endpoint. Initially the endpoints of any edge witness failure at zero.
 Whenever a test fails, keep the violating set $X$ from the cut.
-Clear denominators in each test. The final witness attains
-$\rho$, since distinct candidate ratios differ by at least $1/(n-1)^2$.
+Clear denominators in each test. At the end, both the witness
+ratio and $\rho$ lie in the final interval. They must coincide,
+since distinct fractions with denominators at most $n-1$ differ
+by at least $1/(n-1)^2$.
 
 \section*{AI Methodology}
 

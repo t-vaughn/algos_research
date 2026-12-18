@@ -38,6 +38,8 @@
 Let $G=(V,E,w)$ be a directed graph with $n$ vertices, $m$ arcs and
 integral weights $w(e)\ge-W$, where $W\ge1$. Given a source $s$,
 we seek shortest paths from $s$ or a negative cycle anywhere in $G$.
+We use the word RAM and assume the integer keys used below fit in a
+word. Logarithmic factors in running times are at least one.
 
 \begin{theorem}[Deterministic negative-weight shortest paths]
 \label{thm:nw_sssp}
@@ -58,8 +60,9 @@ cycle weight unchanged and shifts the weight of every $s$--$t$ path
 by the same amount. If all reduced weights are nonnegative, Dijkstra
 finishes the problem. We discard nonnegative self-loops (a negative
 self-loop is already a certificate), and for each ordered pair keep
-only a cheapest arc. This preserves distances and the existence of
-a negative cycle, and gives $m=O(n^2)$.
+only a cheapest arc. Two counting sorts on the endpoints suffice
+to group parallel arcs in linear time. This preserves distances
+and the existence of a negative cycle, and gives $m=O(n^2)$.
 
 It is enough to make the reduced weights progressively less negative.
 Given a lower bound $-W$, define $c(e)=w(e)+W/2$. A potential satisfying
@@ -69,13 +72,17 @@ Given a lower bound $-W$, define $c(e)=w(e)+W/2$. A potential satisfying
 \end{equation}
 raises the lower bound on the reduced $w$-weights from $-W$ to
 $-W/2$. Repeating this operation and using integrality at the end
-will recover exact distances. We concentrate first on one such
-\emph{scaling step}: find a feasible $c$-potential or a negative
-$w$-cycle.
+will recover exact distances. In one \emph{scaling step} we must
+either find a feasible $c$-potential or exhibit a negative $w$-cycle.
+This distinction buys us room. Even a cycle of $c$-cost zero
+would certify a negative cycle in the original weights.
 
 \paragraph{How far must we follow a negative walk?}
 Initialize every label to zero and decrease labels by relaxing
-arcs of cost $c$. Every label is the cost of some walk. If an
+arcs of cost $c$. This is equivalent to adding a new source
+with a free arc to every vertex. In particular a negative cycle
+in a component unreachable from $s$ still matters. Every label
+is the cost of some walk starting anywhere. If an
 inequality in \eqref{eq:nw_feasibility} still fails, appending its
 arc to the walk at the tail gives a walk cheaper than the label
 at the head. In particular, its $c$-cost is negative.
@@ -113,8 +120,8 @@ This explains the diameter requirement. A set $S$ has weak
 $\ell$-diameter at most $d$ if every ordered pair of vertices in $S$
 can be connected by a path of $\ell$-length at most $d$ \emph{in the
 whole graph $H$}. These connecting paths need not stay in $S$.
-Our recursion will maintain a slightly more convenient version:
-except at the initial distance scale, there is an anchor $a$ with
+Except at the initial distance scale our recursion will maintain
+an anchor $a$ with
 \begin{equation}
  \operatorname{dist}_H(a,v),\
  \operatorname{dist}_H(v,a)\le d/2
@@ -122,7 +129,7 @@ except at the initial distance scale, there is an anchor $a$ with
  \label{eq:nw_anchor}
 \end{equation}
 The two anchor paths concatenate to the return route needed above.
-At the initial scale we can instead choose $d\ge nW$: a walk of
+At the initial scale we choose $d\ge nW$. A walk of
 $w$-weight less than $-d$ cannot become a simple path after removing
 only nonnegative cycles, since a simple path has at most $n-1$ arcs,
 each of weight at least $-W$.
@@ -149,8 +156,9 @@ belonging to either child. If we process child $2$ before child $1$,
 a walk can move freely from color $2$ to color $1$, but a move from
 color $1$ to color $2$ may force us to restart the processing.
 Only a walk from $A_1\setminus A_2$ to $A_2\setminus A_1$ is
-\emph{forced} to make this unfavorable change: an occurrence in the
-overlap can be colored to avoid it.
+\emph{forced} to make this unfavorable change. For example, a
+walk beginning in the overlap and ending in $A_2\setminus A_1$
+can keep color $2$ throughout if it never visits $A_1\setminus A_2$.
 
 We therefore require the two exclusive regions to be separated by
 clipped distance $\delta$ in precisely that direction. Call an
@@ -192,10 +200,9 @@ consecutive colors does not change the order of the other intervals.
 Repeat for every refinement.
 \end{proof}
 
-The strength of this lemma is that the width is not lost when many
-balls are removed. We need not pay a separate crossing bound for
-each split; any walk shorter than $\delta$ is compatible with the
-\emph{entire} final cover.
+In particular, the same width $\delta$ works after arbitrarily
+many splits. We can charge the cost of revisiting children to the
+length of the walk just once for the \emph{entire} final cover.
 
 \section{Merge with reverse Dijkstra sweeps}
 Suppose $\mathcal Y=(Y_1,\ldots,Y_k)$ is such a cover of $S$, and
@@ -223,13 +230,19 @@ belongs to neither
 induced graph. Relaxing it now lets the next Dijkstra call use the
 improved label in the same sweep.
 
-A reverse sweep handles a nonincreasing-colored walk: Dijkstra
-handles its successive portions inside each child, and outgoing
-relaxations move to the next, smaller child index. The global label
-of a vertex automatically transfers between children containing it.
-The final outgoing relaxation may also handle \emph{one arbitrary
-edge}, regardless of the next child's index. This is the only
-property of a sweep that we need.
+More precisely, suppose a walk $P$ from $u$ to $v$ has a
+nonincreasing coloring. If $D_{\rm in},D_{\rm out}$ denote the
+labels before and after a sweep, then
+\[
+            D_{\rm out}(v)\le D_{\rm in}(u)+c(P).
+\]
+For a constant-color portion this follows from
+\eqref{eq:nw_child_closure}. At a color change, the outgoing
+relaxation sends the improved label across the intervening arc
+before we process the next child. Induction along the walk gives
+the bound. In fact we can append \emph{one arbitrary arc} at the
+end. The last child's outgoing relaxations will process it even
+if its head belongs only to children we have already visited.
 
 A longer walk can be divided into short portions and a few separating
 edges. Scan it in order, and whenever the next edge would bring the
@@ -254,9 +267,9 @@ some $u\to v$ has $D(u)+c(u,v)<D(v)$. Since $D(u)$ is the cost
 of a represented walk, appending this edge gives a walk $P$ with
 $c(P)<D(v)\le0$. If $\ell(P)\le d$, the preceding domination
 property would imply $D(v)\le c(P)$, a contradiction. Thus $P$
-satisfies \eqref{eq:nw_failure_certificate}. This is why approximate
-short-walk labels suffice: a single scan for feasibility converts
-any remaining error into the failure certificate we want.
+satisfies \eqref{eq:nw_failure_certificate}. This is why a
+feasibility scan suffices. We never need to distinguish a shortest
+short walk from an even cheaper long walk.
 
 \begin{algorithm}[H]
 \caption{Merging a padded ordered cover}
@@ -282,14 +295,16 @@ any remaining error into the failure certificate we want.
 
 Predecessor pointers also suffice to recover a certificate without
 expanding the possibly very long represented walk. Whenever a label
-is strictly improved, retain the predecessor used in that update.
-For every final predecessor arc $u\to v$,
-$D(v)\ge D(u)+c(u,v)$: the label of $u$ may only have decreased
-since the pointer was set. A predecessor cycle therefore has
+strictly improves, retain the arc that improved it, including
+relaxations inside Dijkstra. A vertex with no pointer still has
+its initial label zero. For every final predecessor arc $u\to v$ we have
+$D(v)\ge D(u)+c(u,v)$, since $D(u)$ could only decrease after the pointer was set. A predecessor cycle therefore has
 $c$-weight at most zero and strictly negative $w$-weight. If the
-predecessor graph is acyclic, tracing the pointers from a violated
-edge yields an actual walk of cost at most its tail label; appending
-the violated edge gives the required long negative walk.
+pointer chain from the tail of a violated arc reaches a vertex
+without a pointer, summing these inequalities along the chain
+gives a path of cost at most the tail label. Appending the
+violated arc yields the required walk. Either way the trace
+uses at most $|S|$ pointers.
 
 For the running time, use the vertex mass
 \begin{equation}
@@ -299,8 +314,8 @@ For the running time, use the vertex mass
  \label{eq:nw_mass}
 \end{equation}
 Degrees count both incoming and outgoing arcs in the original graph.
-Scale the dyadic keys to integers and add a common offset to make them nonnegative.
-We assume the resulting keys fit in one word. Thorup's priority
+Scale the dyadic keys to integers and add a common offset to
+make them nonnegative. This preserves their order. Thorup's priority
 queue~\cite{Thorup} supports insertion and decrease-key in constant
 time and delete-min in $O(\log\log n)$ time (see also
 \cite[Theorem~1]{integer_priority_queues}). Thus Dijkstra's algorithm
@@ -357,7 +372,7 @@ particular, for $0<b\le r/2$,
 \end{equation}
 The last inequality follows from concavity of binary entropy.
 The smaller the extracted core relative to its parent, the more
-credits it earns \emph{per vertex}. This matters because a tiny ball
+credits it earns \emph{per unit of mass}. This matters because a tiny ball
 may have a boundary too large to be paid for by merely $O(b)$ work.
 
 To make a split padded, retain a surrounding shell of mass $\sigma$
@@ -381,13 +396,16 @@ Thus a light core of mass $b<r/2$, whose separation earns
 $\kappa(r,b)=\Theta(b(1+\log_2(r/b)))$, can afford a shell of mass
 \begin{equation}
  \sigma\le\frac{\theta}{L}\,b
- \left(1+\log_2\frac rb\right),\qquad\theta=1/256.
+ \left(1+\left\lfloor\log_2\frac rb\right\rfloor\right),
+ \qquad\theta=1/256.
  \label{eq:nw_shell_budget}
 \end{equation}
 The $1/L$ compensates for the future work of boundary copies; the
 $\log(r/b)$ comes from the saved size levels. We will use the same
 rule for large balls, where the additive $1$ supplies a shell
-allowance even when $b$ is close to $r$.
+allowance even when $b$ is close to $r$. The floor makes the
+test exact using integer arithmetic. We need only the index of
+the leading bit of $\lfloor r/b\rfloor$.
 
 \section{Finding thin shells by growing balls}
 Consider an instance $(S,d)$ with $M=M(S)$ and a current residual
@@ -408,11 +426,10 @@ number of unsuccessful increments. While the ball is light, set
 $x=\log_2(r/b)>1$, its remaining number of size-halving levels.
 If the shell test fails, the ball grows from mass $b$ to
 \[
- b'>b\left(1+\frac{\theta(1+x)}L\right),
- \qquad x=\log_2(r/b).
+ b'>b\left(1+\frac{\theta(1+\lfloor x\rfloor)}L\right)
+ \ge b\left(1+\frac{\theta x}L\right).
 \]
-Since $1<x\le L$ and $\theta\le1/2$, we have
-$0\le\theta(1+x)/L\le2\theta\le1$.
+Since $1<x\le L$, we have $0\le\theta x/L\le1$.
 For $0\le u\le1$, concavity gives
 $\log_2(1+u)\ge u$, by comparing with the chord
 joining $(0,0)$ and $(1,1)$. Therefore
@@ -421,15 +438,14 @@ joining $(0,0)$ and $(1,1)$. Therefore
  x'
  =\log_2(r/b')
   =x-\log_2(b'/b)
- <x-\log_2\left(1+\frac{\theta(1+x)}L\right)
- \le x-\frac{\theta(1+x)}L
+ <x-\log_2\left(1+\frac{\theta x}L\right)
  \le\left(1-\frac{\theta}L\right)x.
 \end{aligned}
 \label{eq:nw_ball_growth}
 \end{equation}
-Thus each failed test reduces the logarithmic size deficit
-$x$ by a factor of at least $1-\theta/L$. Starting from
-$x\le L$, after $O(L\log L)$ failures we must have $x\le1$,
+After $j$ failures the logarithmic size deficit is at most
+$L(1-\theta/L)^j\le L e^{-j\theta/L}$. Thus after
+$O(L\log L)$ failures we must have $x\le1$,
 meaning that the ball has become heavy.
 Once heavy, every further rejection
 grows its mass by at least $1+\theta/L$, so there can be only
@@ -569,13 +585,23 @@ incidence mass:
 These inequalities show both why the recursion progresses and why
 padding does not erase that progress.
 
-The cover itself is built in $O(M)$ time. Each search is an
-incremental Dijkstra exploration, pausing at successive radii rather
-than restarting; a successful light search examines
-$O(M(B))=O(M(C))$ mass by the shell rule. Balancing the work of the
-two orientations keeps the unsuccessful search within the same
-bound. Accepted cores are disjoint, while the final heavy case costs
-$O(M(R))$ only once. Every same-scale child has mass at most
+The cover itself is built in $O(M)$ time. Continue one Dijkstra
+search per orientation, pausing when its minimum key exceeds the
+current radius. A failed shell test has added at least one vertex,
+so testing successive radii costs only constant time per settled
+vertex plus one final test. We can compare a key to $jd/Q$ by
+multiplying by $Q$. Initialize labels only on first contact and
+reset only touched entries between searches. Settling the pad
+$B$ and relaxing its incident arcs costs $O(M(B))$, even counting
+insertions of vertices beyond the pad.
+
+Give the two searches equal numbers of machine steps, pausing a
+direction that reaches half the mass until the other one finishes
+its light search. If a light search wins, its shell rule gives
+$M(B)=O(M(C))$, and the other search has spent at most as much
+work up to a constant factor. The removed cores are disjoint.
+Only the final heavy case can charge $O(M(R))$ to the whole
+residual. Every same-scale child has mass at most
 $(1/2+O(\theta))M$, and only a half-scale middle child may be larger.
 
 \Needspace{9\baselineskip}
@@ -633,7 +659,9 @@ Summing these charges telescopes the potential:
   -\sum_{\text{terminal }S}\Psi(M(S),d(S))
  \le\Psi(M_0,d_0)=O(M_0L),
 \]
-where terminal potentials are nonnegative. Consequently,
+where terminal potentials are nonnegative. If a failure ends
+the algorithm early, count unexpanded children as leaves in
+this sum. Their potentials are nonnegative too. Consequently,
 one scaling step takes
 \begin{equation}
  O(M_0QL)=O(M_0L^2\log(2L)).
@@ -653,11 +681,11 @@ $K$. If it finds a potential $h$ feasible for $a+K/2$, replace
 $p$ by $p+h$ and $K$ by $K/2$. If it finds a negative cycle, its
 weight is negative under the original weights as well.
 
-After $O(\log(nW))$ halvings, choose $K$ with $nK<1/2$. There can
-be no negative cycle: any negative simple cycle has integral
-original weight at most $-1$, whereas summing the reduced weights
-around a cycle gives its original weight, and every reduced arc is
-at least $-K$. Thus the cycle has weight at least $-nK>-1/2$.
+Stop as soon as $nK<1/2$, after $O(\log(nW))$ halvings.
+A negative simple cycle would have integral original weight at
+most $-1$. But the reduced weights around it sum to its original
+weight and each is at least $-K$, giving a sum of at least
+$-nK>-1/2$. Hence there is no negative cycle.
 
 Run Dijkstra from the desired source $s$ using nonnegative costs
 $a(e)+K$, and let $D(v)$ be the resulting distances. For each

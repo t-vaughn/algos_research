@@ -72,7 +72,8 @@ $O((\log n)/k)$. All logarithms are to base two.
 
 \paragraph{Why a forest helps.}
 A low-stretch spanning tree can pay for the edges we leave out.
-The usual bound charges an average stretch of $O(\log n)$.
+On an $O(n)$-edge graph, an average stretch of $O(\log n)$
+leads to a condition number of $O(r\log n)$.
 We want the logarithm to depend only on $r$, the number of vertices
 per extra edge.
 
@@ -84,6 +85,18 @@ us at most one dimension, and the sparsification step can pay for
 that dimension with a constant number of edges. We therefore spend
 a small fraction of the budget on roots and use the rest to
 approximate the edges outside the forest.
+
+Here is the calculation that determines the scale. First reduce
+to $O(n)$ edges at constant error. If the total stretch outside
+the forest is $S-1$, multiplying the forest weights by $J$ divides
+the cost of routing those edges by $J$. We will show that the
+number of additional edges we need is
+\[
+           O(1+\#\text{roots}+S/J).
+\]
+We pay for this saving with a factor $O(J)$ in the condition
+number. Thus $S=O(n\log(2r))$ and a sufficiently small multiple of
+$k$ roots let us take $J$ of order $r\log(2r)$.
 
 \paragraph{Related bounds.}
 Kolla, Makarychev, Saberi and Teng~\cite{KMST} use
@@ -157,6 +170,13 @@ Indeed the list of every skipped vertex meets an earlier selected
 list. Compute $a$ and a shortest-path forest toward the roots.
 
 \paragraph{Peeling small cells.}
+A ball of radius $a(p)/4$ about $p$ is small enough. But if we
+just remove that ball, the predecessor path of a surviving vertex
+might run through it. We want removal to take all descendants of
+a removed vertex with it. This suggests giving every downward
+predecessor edge length zero. We also want a cheap route back
+toward a root, so we give the ascent from $p$ its original cost.
+
 Keep the distances $a$ and the predecessor forest fixed.
 While a nonroot remains, choose a remaining vertex $p$ maximizing
 $R=a(p)$. On the remaining graph use directed lengths
@@ -206,7 +226,10 @@ Its length plus the attachment edge $q'q$ is at most
 The cheaper ascent is what lets us pay for this route by the
 decrease in distance to the roots.
 
-We select the radius to pay for edges between cells. Edges of length
+We select the radius to pay for edges between cells. The paths to
+the roots will have length $O(R)$ at either endpoint of a crossing
+edge, so cutting $e$ here can cost $O(R/\ell_e)$ in stretch.
+Edges of length
 at least $R/16$ already have $R/\ell_e\le16$ so we can ignore them.
 On the remaining graph sum over both orientations of shorter edges
 and put
@@ -218,7 +241,9 @@ and the other endpoint is within physical distance $5R/16$ of $p$.
 By simplicity $1\le V(t)\le 1+b^2$. Off the breakpoints the derivative
 is at least $\sum_{e\in\partial C,\ \ell_e<R/16}1/(4\ell_e)$,
 since a crossing arc going out has $s(v)\le s(u)+4\ell_e$.
-Integrating $V'/V$ shows that some radius satisfies
+On an interval of length $R/16$ the integral of $V'/V$ is at
+most $\ln(1+b^2)$. At some radius off the breakpoints we therefore
+have $V'/V=O(\log(2b)/R)$, which gives
 \[
           \sum_{e\in\partial C,\ \ell_e<R/16}R/\ell_e
                     \le O(\log(2b)) V(t).
@@ -257,6 +282,7 @@ polynomial bit length, and the tree procedure in~\cite{Haj} uses
 polynomial bit time.
 \end{proof}
 
+\Needspace{13\baselineskip}
 \section{Reducing a sum of small trace}
 We include a proof of the trace bound we need. Its inverse
 potential follows Batson, Spielman and Srivastava~\cite{BSS}.
@@ -352,8 +378,10 @@ We claim
 \begin{equation}\label{eq:trace}
                 \tr(H^{-1}U)\le |A|+S/J\le k/(2C).
 \end{equation}
-Choose an $H$-orthonormal basis adapted to the subspace of
-vectors vanishing on $A$. Each of the at most $|A|$ basis
+In an $H$-orthonormal basis $x_1,\ldots,x_{n-c}$ this trace is
+$\sum_j x_j^\top Ux_j$, since $\sum_j x_jx_j^\top=H^{-1}$.
+Choose the first basis vectors to span the space of potentials
+vanishing on $A$. Each of the at most $|A|$ basis
 vectors outside that subspace contributes at most one since
 $U\preceq H$. For each off-forest edge $e$ and every $x$ in
 the subspace, the jump between roots costs zero, so
@@ -361,9 +389,12 @@ the subspace, the jump between roots costs zero, so
  (b_e^\top x)^2\le d_e\sum_{f\in P_e}(b_f^\top x)^2/\ell_f
        \le (d_e/J)x^\top Hx .
 \]
-Indeed, if $x_1,\ldots,x_h$ are the basis vectors in that subspace,
-taking $x=\sum_j(b_e^\top x_j)x_j$ gives
-$\sum_j (b_e^\top x_j)^2\le d_e/J$. Multiplying by $w_e$ and summing over
+We cannot charge $d_e/J$ separately to each of the $h$ basis
+vectors in the subspace. Instead use the inequality once, in the
+direction where the edge drop is largest. For
+$x=\sum_{j=1}^h(b_e^\top x_j)x_j$, both $b_e^\top x$ and
+$x^\top Hx$ equal $\sum_{j=1}^h (b_e^\top x_j)^2$. Hence this
+whole sum is at most $d_e/J$. Multiplying by $w_e$ and summing over
 the edges proves~\eqref{eq:trace}.
 
 If $k\ge2C$, Lemma~\ref{lem:trace} now gives at most $k$ edges
@@ -386,9 +417,16 @@ bounds after normalization.
 We use a bounded-degree expander whose small
 subgraphs are nearly forests. In the support of an ultrasparsifier
 we first suppress paths whose internal vertices have degree two.
-The key point is to sum the \emph{reciprocals} of the lengths of
-the paths rejected by Kruskal's algorithm. Short paths cost more,
-but few of them can close cycles.
+Imagine breaking one edge on each of $k$ paths to leave a tree.
+A tree of bounded degree has a balanced cut crossing only a constant
+number of edges. Restoring the broken edges could cost us $k$ more
+crossings, giving only a lower bound of order $n/k$. But on a path
+of length $l$ we can spread a unit change evenly, at energy
+$l(1/l)^2=1/l$. Two things must go right. We need the sum of these
+reciprocals to be small, and we must avoid changing so many values
+that the cut ceases to be balanced. We use Kruskal's algorithm for
+the first task and interpolate on just part of each path for the
+second.
 
 \begin{proof}[Proof of Theorem~\ref{th:lower10}]
 Write $r=n/k$.
@@ -483,6 +521,7 @@ Integrating yields
 \]
 This proves~\eqref{eq:chords10}.
 
+\Needspace{18\baselineskip}
 \paragraph{A vector of low energy.}
 Give each core vertex mass one plus the number of vertices of the
 peeled trees hanging from it. On every rejected path of length
@@ -504,15 +543,16 @@ trees hanging from its interior the new value at their attachment.
 This changes at most $n/16$ entries, so the resulting $x$ satisfies
 $\sum_v(x_v-\bar x)^2=\Omega(n)$. All edges outside these segments
 and their hanging trees retain their old values at both ends.
-The hanging trees cost zero, and a segment costs at most
-$128\cdot32/l_e$. By~\eqref{eq:chords10},
+The hanging trees cost zero. A segment with $s$ edges has drops of
+magnitude at most $1/s$, so its energy is at most
+$128/s\le128\cdot32/l_e$. By~\eqref{eq:chords10},
 \[
           H(x)=O(1+k/\log r),\qquad G(x)=\Omega(n).
 \]
 Their ratio proves the theorem.
 \end{proof}
 
-\clearpage
+\Needspace{8\baselineskip}
 \section*{AI Methodology}
 
 At the author's request, OpenAI's GPT-6 developed the algorithm

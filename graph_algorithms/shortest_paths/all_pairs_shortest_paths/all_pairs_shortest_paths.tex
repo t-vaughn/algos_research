@@ -48,7 +48,10 @@ arbitrary real edge weights and no negative cycles, with expected running time
 \section{Finding the candidates that beat a sample}
 \label{subsubsec:apsp}
 \begin{proof}
-It suffices to compute a min-plus product. We begin with a thin one,
+In one distance squaring we try every possible middle vertex
+for each ordered pair. We will group the middle vertices and take
+the minimum of the answers from all groups. Within one group of
+$d$ vertices this is a thin min-plus product,
 \[
 C_{ij}=\min_{k\in[d]}\{A_{ik}+B_{kj}\},\qquad
 A\in\mathbb R^{n\times d},\quad B\in\mathbb R^{d\times n}.
@@ -64,15 +67,19 @@ output pair $(i,j)$, compute its best sampled candidate
 \[
 p_{ij}\in\arg\min_{k\in S}\{A_{ik}+B_{kj}\},
 \]
-using $O(n^2r)$ time in total. All pairs use the \emph{same} sample,
-so there are at most $r$ distinct indices among the $p_{ij}$.
+using $O(n^2r)$ time in total. Reusing the \emph{same} sample for all pairs lets us split the
+output table into at most $r$ lists, one for each possible winner.
+Once we fix the winner, every test against that winner will reduce
+to comparing one row value with one column value.
 
 Call $k$ an \emph{improvement} for $(i,j)$ if
 $A_{ik}+B_{kj}<A_{i,p_{ij}}+B_{p_{ij},j}$, and let $q_{ij}$
 count its improvements. Order the $d$ candidates by value, breaking
-ties arbitrarily. The $r$ sampled positions divide the remaining
-$d-r$ positions into $r+1$ gaps, all with the same expected size,
-$(d-r)/(r+1)$. Every improvement precedes the first sampled
+ties by index. The $r$ sampled positions divide the remaining
+$d-r$ positions into $r+1$ gaps, including those before the first
+and after the last. Each tuple of nonnegative gap sizes summing to
+$d-r$ specifies exactly one sample. By symmetry each gap has
+expected size $(d-r)/(r+1)$. Every improvement precedes the first sampled
 position, so
 \begin{equation}
 \mathbb E[q_{ij}]\le\frac{d-r}{r+1}<\frac dr=t,
@@ -136,13 +143,12 @@ Partition the resulting order into $d$ consecutive buckets of size at
 most $s=\lceil 2n/d\rceil$. Let $\alpha_i$ and $\beta_j$ denote the
 bucket indices of $x_i$ and $y_j$, respectively.
 
-The bucket indices decide the comparison unless the two items are in
-the same bucket. Indeed, if $\alpha_i<\beta_j$, then $x_i$ precedes
-$y_j$ in the sorted order. Their values must be \emph{strictly} ordered:
-if they were equal, the tie rule would put $y_j$ first. Conversely, if
-$\alpha_i>\beta_j$, then $y_j$ precedes $x_i$, so $x_i\ge y_j$ and the
-comparison $x_i<y_j$ is false. Here equality is possible, even across
-different buckets; it causes no difficulty. Thus
+What if a run of equal values straddles a bucket boundary?
+The tie rule puts every $y$ of that value before every $x$, so
+a tie can never give $\alpha_i<\beta_j$. Thus for items in
+different buckets the comparison of bucket numbers gives the
+\emph{strict} comparison of the values. Within a bucket we still
+need the original values. In symbols,
 \begin{equation}
 [x_i<y_j]
 =[\alpha_i<\beta_j]
@@ -184,7 +190,8 @@ with $O(n^2/d)$ explicitly listed corrections.
 Recall that a block $K$ is active for $(i,j)$ when some $k\in K$
 improves its sampled candidate $p_{ij}$. Fix a possible sampled
 candidate $p\in S$ and a block $K$. Concatenate the comparison
-factorizations over $k\in K$:
+factorizations, placing the $U$ matrices side by side and
+stacking the corresponding $V$ matrices in the same order.
 \[
 X^{p,K}=[\,U^{p,k}\,]_{k\in K},\qquad
 Y^{p,K}=\begin{bmatrix}V^{p,k}\end{bmatrix}_{k\in K}.
@@ -218,10 +225,13 @@ W_p=\{(i,j):p_{ij}=p\},\qquad w_p=|W_p|.
 \]
 For every $p\in S$ and block $K$, compute just the $w_p$ entries
 of $X^{p,K}Y^{p,K}$ indexed by $W_p$, and mark the blocks with
-positive answers. By~\eqref{eq:apsp-active-block}, these are exactly the
-active blocks. We then scan them as described
-above; in particular, no candidate capable of improving the sampled
-minimum is missed.
+positive answers. Skip empty lists $W_p$. Keep a flag for
+each pair and block, so several corrections and a positive product
+entry can still cause only one scan. For example, an improvement
+within a bucket can activate a block even if the product entry is
+zero. By~\eqref{eq:apsp-active-block} these two tests find exactly
+the active blocks for every sample. Only the number of scans is
+random.
 
 \paragraph{Running time.}
 The sets $W_p$ partition all $n^2$ output pairs, and hence
@@ -243,8 +253,9 @@ To fit the second term into our scan budget, we need
 $t^2r^{3/4}\le r$, or $r\ge t^8$. The first term grows with $r$,
 so take $r=t^8$. Then $b=t^7$, $d=t^9$ and $D=t^{16}$.
 
-Sampling, the expected scans and the explicit corrections all cost
-$O(n^2r)$. Sorting the $rd$ lists costs $\widetilde O(nrd)$.
+Initializing and reading the flags costs $O(n^2 t^2)$, within
+$O(n^2r)$ now that $r=t^8$. The same budget pays for sampling,
+the expected scans and the explicit corrections. Sorting the $rd$ lists costs $\widetilde O(nrd)$.
 Constructing the Boolean inputs takes $O(nrt^2D)=O(nt^{26})$,
 within the first term since $\kappa\ge1$.
 Here we use $d=t^9\le n$ to absorb the sorting cost. Therefore a
@@ -279,8 +290,10 @@ $M=(4n+1)H$, and set the diagonal to zero. Every finite shortest
 path has a simple representative of at most $n-1$ edges and weight
 at most $nH$. On the other hand, every walk of at most $2n$ edges
 that uses a replacement edge has weight greater than $nH$.
-The squarings consider walks of at most $2n$ edges, so we report
-values exceeding $nH$ as infinite.
+The zero diagonal lets us pad any shorter walk. Stop once the
+allowed number of edges first reaches $n-1$, which keeps it below
+$2n$. Thus we report values exceeding $nH$ as infinite and return
+the other values unchanged.
 \end{proof}
 
 \section*{AI Methodology}

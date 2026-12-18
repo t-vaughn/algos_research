@@ -132,8 +132,9 @@ Only the application at the end needs a construction of $R$.
 
 Assume $s$ and $t$ are connected. Otherwise return the component
 of $s$ and the zero flow. Write $b=\one_s-\one_t$ and
-$d(X)=\sum_{v\in X}d(v)$. A flow using $99$ of the $100$ units
-available on a cut could leave a unit edge completely unused.
+$d(X)=\sum_{v\in X}d(v)$. A cut of capacity $100$ and a flow of value $99$ certify a good
+approximation to the minimum cut. They say little about fairness.
+The missing unit could all be on one unit edge, leaving it unused.
 To rule this out we measure the shortfall in units of the
 \emph{smallest edge}. For a source side $S$ and a flow $|f|\le c$,
 the \emph{slack}
@@ -146,8 +147,11 @@ at least a $1-\omega$ fraction of \emph{every} crossing capacity
 to be used outwards.
 
 \paragraph{An exact step.}
-Following Li and Li~\cite{LL25faircuts}, try to send another
-$a=\Phi/2$ units from $s$ to $t$. Ask for a replacement flow
+If the cut were minimum and the flow conserved, we could hope to
+send another $\Phi$ units. Asking for the entire amount has a
+drawback. If we fail by a tiny margin, the new cut might improve
+the old one by just that margin. Following Li and Li~\cite{LL25faircuts},
+ask for half, $a=\Phi/2$. Specifically, seek a replacement flow
 $f'$ in the original graph with
 \begin{equation}\label{eq:replacement}
                      Bf'=d:=Bf+ab,\qquad |f'|\le c .
@@ -164,14 +168,20 @@ on $f$. It still works when the old flow violates conservation.
 \paragraph{Allowing errors.}
 Start with $S=\{s\}$ and $f=0$. Keep the correction demand $e$,
 initially zero, so that $Bf+e$ is a nonnegative multiple of $b$.
-If a replacement misses its target by $h=d-Bf'$, then
+In the next test we again use $d=Bf+ab$. We leave $e$ out of
+the request, so that a violated cut still certifies progress by the
+exact argument above. If a replacement misses its target by
+$h=d-Bf'$, the two changes are
 \begin{equation}\label{eq:two-changes}
                   e'=e+h,\qquad \Phi'=\Phi/2+h(S).
 \end{equation}
 Indeed $Bf'+e'=Bf+e+ab$. The target rises by $a$ even if
-$h(S)>\Phi/2$ makes the slack \emph{increase}. So we need to control
-$h(S)$ on the scale of the current slack. For the final repair,
-on the other hand, only the \emph{sum} of all the errors matters.
+$h(S)>\Phi/2$ makes the slack \emph{increase}. We therefore have
+two different uses for an error bound. The current cut cares
+about $h(S)$ relative to $\Phi$. Restoring conservation at the end
+cares about the congestion of routing the \emph{sum} of the errors.
+For instance, opposite errors on successive replacements cancel
+in the repair, even if we changed the cut between the two replacements.
 
 \paragraph{Pricing the slack.}
 Allow a loss of $\omega c_i$ on each crossing edge before repair
@@ -207,9 +217,12 @@ such that $h=d-Bf'$ satisfies
          \le\tfrac18+\log\frac{\pi'_i}{\pi_i}
                           \qquad\text{for every }i.
 \end{equation}
-The two terms can offset each other. It is their \emph{sum}
-that forces $\pi_i$ to grow when it exceeds $1/8$. We will
-see that starting uniformly gives a bound $L$ on the final
+The coefficient of $h(S)$ matches \eqref{eq:price}. Adding the
+two inequalities will eliminate the error on the current cut.
+The remaining error on row $i$ can accumulate only as fast as
+$\log\pi_i$ grows. Starting uniformly leaves just $\log p$ room
+for this growth. Together with the initial slack this gives a
+bound $L$ on the final
 $\lambda\|Re\|_\infty$. Since the repair algorithm of~\cite[Lemma~7]{congestion_approximators} routes
 $e$ at congestion $3Q\|Re\|_\infty$, choose $\lambda$ to make
 $3QL/\lambda\le\omega$.
@@ -297,7 +310,10 @@ $O(\chi\log^2 n\log\log n)$. Taking $N$ polynomial in $n$ in
                                   \right)\right).
 \]
 The first two terms pay for construction and the last for the
-fair cut. They suggest $\chi=\max\{2,\sqrt{\rho\log n}\}$.
+fair cut. Contracting more saves construction time but worsens the
+quality of the approximator. Equating the two terms that depend
+on $\chi$ gives $\chi^2=\rho\log n$, so take
+$\chi=\max\{2,\sqrt{\rho\log n}\}$.
 If $\rho\log n\ge4$, the last two terms both equal
 $\log^{9/2}n/\sqrt\rho$. Otherwise $\chi=2$ and both are
 $O(\log^4 n/\rho)$. Cap the work at the asserted bound.

@@ -3,7 +3,7 @@
 \usepackage{lmodern,microtype}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
-\usepackage{xcolor,enumitem}
+\usepackage{xcolor,enumitem,needspace}
 \usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black,pdfusetitle]{hyperref}
 \setlist[enumerate]{itemsep=2pt,topsep=4pt}
 \newtheorem{theorem}{Theorem}
@@ -90,9 +90,13 @@ $N=(16n)^{10}$ after merging parallel edges, and put
 $L=\lceil\log N\rceil$. Norms are Euclidean and induced operator norms.
 We discard loops and keep one original representative for each merged edge.
 
-We first state the unweighted operation. We prove it in the remaining
-sections. Its asymptotics are uniform as the density and the ambient
-size tend to infinity together, with no condition on their relative rates.
+We will need just one call per round to the following unweighted
+operation. The distinction between the density $D$ and the ambient
+bound $N$ matters. Even on a graph of enormous size we may have to
+sign the edges when $D$ is only of order $\log^* n$. A loss of
+$\log n$ in the error, for instance, would wipe out any saving from
+a power of $D$. The bounds below hold uniformly as $D$ and $N$
+tend to infinity together.
 
 \begin{lemma}\label{lem:unweighted}
 On a simple unweighted graph $J$ with $M$ edges and $v$ nonisolated
@@ -117,7 +121,17 @@ let $a_e$ be the left endpoint of its subinterval. Then
 These representatives are used only to find the signs. We will
 delete or double the actual weights. If we made a separate copy of
 every vertex in every interval, even the number of vertices could
-exceed our target. We use the heavy edges of a forest to avoid this.
+exceed our target. A subinterval might even contain just a matching,
+on which no single edge can be signed at small relative error.
+
+We can afford a large error on such a matching if the graph already
+contains much heavier paths between its endpoints. In effect, an
+edge whose endpoints are joined by a sufficiently heavy path behaves
+like a loop at this scale. We will replace nearby vertices along
+heavy paths by a single vertex and sign all scales together. The
+test vector on each scale will absorb the factor $\sqrt{a_e}$.
+This lets us keep one unweighted graph even though different scales
+have different weights.
 
 Build a maximum spanning forest by processing edges in decreasing
 weight order. Fix one subinterval of $[2^i,2^{i+1})$. Start with
@@ -175,8 +189,10 @@ the intervening tour segment gives
  \le\frac{2}{d^2}\sum_{f\text{ on segment}}
                   \lambda_{if} w_f(b_f^\top x)^2 .
 \]
-Different groups in a tour use disjoint segments, each group has at
-most $d$ incidences, and each forest edge is traversed twice. Summing
+Segments for different groups do not overlap. Within one group
+the same traversal may be charged up to $d$ times, which is why we
+cut the lists even when the tour itself was short. Each forest
+edge is traversed twice. Summing
 over all subintervals and using the bound on $\sum_i\lambda_{if}$
 gives $\norm{y-\bar y}^2=O(rE/d)$, accounting for both endpoints
 with $(a-b)^2\le2a^2+2b^2$. Also $\norm y^2\le E$.
@@ -223,7 +239,15 @@ both at accuracy $\eps/4$, gives the stated additive time bound.
 
 \section{The unweighted algorithm}\label{sec:unweighted}
 
-We prove Lemma~\ref{lem:unweighted}, choosing the degree parameter $d$ afresh. Let $M,v,D$ be as in the lemma,
+We prove Lemma~\ref{lem:unweighted}. A signed adjacency matrix
+of small norm is useful on an expander, where edge energy controls
+the squared length of a centered vector. But the expansion we can
+obtain quickly loses a power of $\log N$, and our density may be
+much smaller. We will only use expansion to absorb a tiny additive
+error. To obtain a relative bound, we will test the signed matrix
+also on vectors smoothed by a random walk.
+
+We choose the degree parameter $d$ afresh. Let $M,v,D$ be as in the lemma,
 and put
 \[
  \ell=\left\lfloor\min\{\log(D/2),L^{1/4}\}\right\rfloor,\qquad
@@ -258,6 +282,12 @@ Cheeger inequality,
 since $d\lceil\deg_C(u)/d\rceil\le9\deg_C(u)$ at any copied vertex.
 
 \paragraph{Ensuring that walks spread out.}
+We need to bound how many walks from a given vertex end in a
+specified small set. A small dense subgraph could trap nearly all
+of them. But a dense subgraph inside a short walk's reach is also
+small enough to sign by dense linear algebra. We can remove
+it and pay for its error from its own Laplacian.
+
 Visit each copy once. In its current radius-$h$ ball repeatedly remove
 vertices of degree below $b=\lceil d^{3/4}\rceil$ within the ball.
 If any edges survive this local computation, save them as one piece and
@@ -409,6 +439,7 @@ the original coordinates. All calculations use rational outer
 products with polynomial bit complexity by determinant bounds.
 \end{proof}
 
+\Needspace{11\baselineskip}
 \section{Implementing the three tests}\label{sec:tests}
 
 We use a common way of representing all three matrices. A \emph{record}
@@ -419,6 +450,13 @@ their endpoints and preserving the labels and coefficient, so the
 matrices are symmetric. We count walks of consecutive records with
 multiplicity. The parity of a walk is the set of labels occurring
 an odd number of times along it.
+
+For example, if three successive records have labels
+$\{a,b\},\{b,c\},\{c,d\}$, the product of their signs is
+$\sigma_a\sigma_d$. It behaves just like any other product with
+parity $\{a,d\}$, even if the walks themselves are disjoint.
+The number of walks with the same parity will therefore matter
+as much as the number of walks.
 
 The lemma below turns two counting estimates into a deterministic
 signing. The first says that most walks retain many labels after
@@ -564,6 +602,14 @@ $g$ is affordable. We must also keep two terms in a group from sharing
 too many signs, since shared signs cancel in the product. Taking a
 power first gives us enough labels per term to meet both requirements.
 
+The signs remain unspecified while we split the blocks. At each
+level we put aside scalar constraints, including one for each
+diagonal entry, and reduce the remaining norm bound to the same
+question on smaller blocks. At singleton blocks nothing remains
+off the diagonal. Only then do we choose the signs, once for all
+levels and all three matrices. This order avoids the risk that a
+sign chosen to satisfy one test leaves no freedom for the next.
+
 Fix one test matrix $Z$. In this section the letters $D,k,R,r,A$
 have the meanings in Lemma~\ref{lem:sign}. We construct constraints
 separately for each matrix, then satisfy all the constraints together.
@@ -677,8 +723,13 @@ For each saved polynomial $f=\sum_I c_I\prod_{i\in I}\sgn_i$, combine equal pari
 \[
  E(f)=\sum_I(2t-1)^{|I|}c_I^2.
 \]
-The point of the weight is that $E(f)^t$ cannot increase on
-average when we fix one sign. We first check the initial size.
+With no weights, the sum of squared coefficients is exactly the
+second moment of $f$ under random signs. That moment can be small
+without being small enough to sum over all $N^{1+o(1)}$ constraints.
+Raising it to the $t$th power gives the saving we need, but fixing
+a sign can merge two coefficients and increase this power on
+average. The factor $2t-1$ for each unfixed label will pay for
+precisely that merger. First check the initial size.
 Before weighting, Cauchy--Schwarz within each parity bounds $\sum_I c_I^2$ by $a^2J_j/(RH)$ for a diagonal and by $256a^2J_j/p$ for a removed cell.
 Indeed, a sum of $b$ records of magnitude at most $\mu$ has
 squared coefficient sum at most $b\mu^2 J_j$ after combining parities.

@@ -53,8 +53,7 @@ with the rectangular bound above. His potential keeps a reserve
 for future covariance and uses a power regularizer. We also reserve room for future steps,
 using an auxiliary matrix that changes with the coloring.
 
-Our construction is deterministic. Prior deterministic discrepancy
-walks include~\cite{LWZ,WLZ}. For example, Theorem~1.2
+We use a deterministic walk, as in~\cite{LWZ,WLZ}. For example, Theorem~1.2
 of~\cite{WLZ} gives the square bound when each squared Frobenius
 norm is $O(n/\log^3 n)$. We need to control the error at every
 stage of coloring. Even when $m=n$, paying $O(\sqrt n)$ to fix
@@ -64,7 +63,9 @@ For a subspace $S\subseteq\R^p$ and a linear map
 $A\colon S\to\Sym^n$, where $\Sym^n$ denotes the real symmetric
 matrices, define the variance to be $\sum_i A(v_i)^2$ for any
 orthonormal basis $(v_i)$ of $S$. This sum does not depend on the
-basis.
+basis. For every vector $z$ its quadratic form is
+$\sum_i\|A(v_i)z\|_2^2$, the squared Frobenius norm of the map
+$y\mapsto A(y)z$ on $S$.
 
 \begin{theorem}\label{th:partial}
 Suppose $\dim S\ge p/32$ and the variance is at most $I$ in the
@@ -124,13 +125,25 @@ In particular $\T(I)\preceq I$. The map $\T$ is self-adjoint for
 the Frobenius inner product and preserves positive semidefiniteness.
 Shrinking $V$ only decreases $\T(D)$ when $D\succeq0$.
 
-Suppose we certify $X\prec uI$ by keeping $uI-X-B^{-1}\succ0$
-for an auxiliary positive definite matrix $B$. When we move $x$ by
-$ty$, we can move $B$ by $tBA(y)B$ to cancel the linear change of
-the certificate. The second-order loss is $t^2 A(y)BA(y)$. Summing
-this coefficient over basis directions gives exactly $\T(B)$.
-We therefore reserve a multiple of that matrix at the start and
-spend it as we walk. Our certificate is
+First try to prove $X\prec uI$ by keeping a positive definite
+matrix $B$ with $U=uI-X-B^{-1}\succ0$. We would like to keep $u$
+fixed. A move $x\gets x+ty$ costs $tA(y)$ of slack, so try to
+decrease $B^{-1}$ by the same amount. The update
+$B\gets B+tBA(y)B$ gives
+\[
+ (B+tBA(y)B)^{-1}
+   =B^{-1}-tA(y)+t^2A(y)BA(y)+O(t^3).
+\]
+The linear terms cancel, but the quadratic term always costs slack.
+Here the expansion only motivates the algorithm. We will use
+inequalities for the actual step.
+
+We have a choice of direction. Summing the quadratic coefficient
+over an orthonormal basis of $V$ gives $\T(B)$. With
+$\Omega(p)$ directions still available, this suggests reserving
+$O(t^2/p)\T(B)$ for a step, at least on average. The sum of
+the squared lengths will be at most $p$. Put the reserve into the
+certificate itself,
 \begin{equation}\label{eq:cert}
        U=uI-X-\alpha\T(B)-B^{-1}\succ0,\qquad B\succ0 .
 \end{equation}
@@ -143,7 +156,13 @@ In these coordinates put
  Y_i=C^\top A_i C,\qquad Y(y)=C^\top A(y) C,\qquad
  \F(W)=\sum_i Y_i W Y_i .
 \]
-The linear change of $U$, conjugated by $C$, vanishes exactly when
+When $B$ moves by $tCWC^\top$, the linear coefficient of
+$C^\top U C$ is
+\[
+   -Y(y)-\alpha\F(W)+W .
+\]
+The first term comes from the coloring, the second from the reserve
+and the last from the inverse. Thus the cancellation now requires
 \begin{equation}\label{eq:feedback}
                    W-\alpha\F(W)=Y(y).
 \end{equation}
@@ -162,8 +181,16 @@ If $\N G$ becomes large, we will permanently remove one direction
 from $V$, decreasing $g$. In the next section we solve
 \eqref{eq:feedback} under the resulting Gram and moment bounds.
 
-A larger moment gives better control of the rare eigenvalues,
-but costs us a larger reserve in each step. We choose
+\paragraph{How large a moment?}
+If $\Tr B^k\le N(2/u)^k$, there can be at most $N(2/(ub))^k$
+eigenvalues above a threshold $b$. We can afford to lose a small
+fraction of $p$ directions. Thus the moment must pay at least for
+the ratio $N/p$, even when $p$ is much smaller than $N$. We will
+arrange that $ub$ is a large constant, so a moment logarithmic
+in $2R$ suffices. The cost of controlling this moment in the update
+will be a factor of $k$ in the reserve. Balancing $\alpha B$ and
+$B^{-1}$ at initialization then calls for $u$ of order $\sqrt{k}$.
+Specifically take
 \[
    k=128\lceil\log_2(2R)\rceil,\qquad
    \alpha_0=2^{32} k,\qquad b=(4\sqrt{\alpha_0})^{-1},\qquad
@@ -200,6 +227,13 @@ $W(y)$. For any orthonormal family $(y_j)$ there, this solution satisfies
 \end{equation}
 \end{lemma}
 
+Why ask for the matrix inequality~\eqref{eq:avg}? A first-order
+change $CWC^\top$ in $B$ now costs $C^{-\top}W^2 C^{-1}$ at
+second order in $B^{-1}$. Conjugating the right side of
+\eqref{eq:avg} back gives $8\T(B)$. This lets us charge the
+loss to the reserve even in a direction where the reserve is tiny.
+A bound on $\sum_j\Tr W(y_j)^2$ alone would give no such control.
+
 We use $\N{\cdot}_{\rm F}$ for Frobenius norm and
 $\N{\cdot}_{\rm HS}$ for the Hilbert--Schmidt norm of maps
 on matrix spaces with this inner product. Say that a family $(Z_j)$
@@ -234,6 +268,10 @@ The equality uses $\sum_{r,s}E_{rs}^\top D E_{rs}=(\Tr D)I$.
 The last step applies the Gram bound for $(D_i)$ to the vectors $Y_i v$.
 
 \begin{proof}[Proof of Lemma~\ref{lem:main}]
+We first solve the equation after removing the large eigenvalues
+of $B$. The resulting error may be large on a few directions.
+We give up those directions and correct the error on the rest.
+
 We work with $C=B^{1/2}$, since changing the factor only conjugates
 all the matrices in \eqref{eq:feedback} by an orthogonal matrix.
 Let $P$ project onto the eigenvalues of $B$ at most $b$. Write
@@ -411,7 +449,11 @@ apply Lemma~\ref{lem:main} and impose three further equations,
        \Tr\big(C W C^\top\T(B)\big)=0,\qquad
        \Tr\big((C^\top C)^k W\big)=0 .
 \end{equation}
-Here $W=W(y)$. By the dimension bounds, at least
+Here $W=W(y)$. The equations cancel the linear changes of
+$\N x_2^2$, $g$ and $\Tr B^k$, respectively. The subspace from
+Lemma~\ref{lem:main} and these equations are needed only for this
+move. Only frozen coordinates and the two kinds of Gram violations
+permanently reduce $V$. By the dimension bounds, at least
 $p/32-p/128-3p/1024-3\ge p/128$ directions remain.
 Choose a unit $y$ and a symmetric solution of
 \eqref{eq:feedback} and \eqref{eq:lin} satisfying
@@ -426,6 +468,15 @@ are at most $8g$ and $8\Tr(U^{-2}\T(B))$, respectively.
 We used $C^{-\top}(\sum_iY_i^2)C^{-1}=\T(B)$. Thus the sum
 of the two ratios to the right hand sides is strictly less than
 one on some basis direction, omitting zero denominators.
+
+\paragraph{How much reserve to spend.}
+The inverse term costs a multiple of $t^2J$ in the certificate.
+We will also subtract a quadratic term from $B$ to keep its high
+moment from growing. This increases the cost to order $kt^2J$.
+To first order, losing a matrix $J$ from $U$ increases
+$\Tr U^{-1}$ by $\Tr(U^{-2}J)$. This is precisely the second
+quantity bounded in~\eqref{eq:choice}. Decreasing $\alpha$ by
+order $kt^2/p$ should therefore suffice.
 
 Let $t$ be the largest step at most $2^{-30}N^{-2}$ keeping $x+ty$
 in the cube. With $c=2k$, update simultaneously by
@@ -510,8 +561,13 @@ $y\in V$ and $W$ symmetric. On this space take the quadratic form
 given by the sum of the two ratios in \eqref{eq:choice} minus
 $\N y_2^2$. When $g>0$ both denominators are positive. By the
 averaging argument the form has a negative direction. Find one by
-symmetric elimination by congruence. Its $y$ component cannot
-vanish. Normalize both components by $\N y_2$ to obtain the
+symmetric elimination by congruence. For instance, a negative
+diagonal entry suffices immediately. For a positive diagonal entry
+complete the square and continue on the remaining variables. If
+all diagonal entries vanish, a nonzero off-diagonal entry gives a
+negative direction on its two coordinates. The resulting pair's
+$y$ component cannot vanish, since at $y=0$ the form is a sum of
+nonnegative terms. Normalize both components by $\N y_2$ to obtain the
 required pair. If $g=0$, all $Y_i$ vanish, so take $W=0$ and any
 available unit direction orthogonal to $x$. The same elimination
 on quadratic forms tests both Gram bounds and finds violating

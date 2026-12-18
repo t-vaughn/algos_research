@@ -49,8 +49,14 @@ Double the edges of a tree and traverse it. Each cut edge accounts for
 two changes of side. Reading just one visit to each vertex can only
 reduce this number. We will average the resulting cycles, then use
 their edge weights to build one tree with $O(L)$ crossings for
-\emph{every} optimum. Its visit order will let us round capacities
-finely on cuts with few changes of side (Section~\ref{recover}).
+\emph{every} optimum. Why settle for $O(L)$ when we need two? In the order of first
+visits, each shore of an optimum is now a union of $O(L)$ intervals.
+If we round the capacity between every two intervals accurately,
+we preserve every optimum. Other cuts could become cheaper. A light
+path along the order protects us against exactly those cuts on which
+the rounding could have large error, since they cross the path many
+times. We can then afford to inspect the trees of a second packing
+on this rounded graph (Section~\ref{recover}).
 
 Start with $U=V$ and a forest of isolated vertices. We call the
 vertices in $U$ terminals. Until only one terminal remains, do the
@@ -107,7 +113,10 @@ component boundaries sum to at least $k\kappa$, so the capacity above
 $p$ is at least $k\kappa/2$. Integrate the resulting inequality for
 $k-1$ over $p\ge0$.
 
-The continuous potential
+We want to charge the current tree its price for each unit of time
+it runs. The sum $\sum_e a_ez_e$ stays flat throughout that time and
+jumps when we reprice an edge. Interpolate each term linearly in its load
+between successive multiples of $a_e$, obtaining the continuous potential
 \[
  \Phi=\sum_e \rho^{k_e}\bigl(1+(\rho-1)(y_e/a_e-k_e)\bigr)
 \]
@@ -183,8 +192,13 @@ a separated pair can instead be charged to edges of the target itself.
 Following the small-side invariant of Henzinger, Li, Rao and
 Wang~\cite[Section 5]{hlrw}, say a region $C$ has \emph{bound} $s$
 if each target has at most $s$ vertices on one side within $C$.
-Start with $U$ of bound $t/2$.
-In each region put
+Start with $U$ of bound $t/2$. We want to lower the bound until
+it is an absolute constant. We can do this even without splitting
+a region if we can certify that no target cuts off close to $s$
+vertices there. When we do split, we have to leave enough internal
+weight for the final pairing.
+
+Here are the parameters for one reduction of the bound.
 \[
  d=\max(1,\lceil\log_2(2s)\rceil),\qquad
  \tau=10^4\min(L,d^2),\qquad
@@ -298,17 +312,29 @@ to list them. Local runs clear only touched entries.
 Let $B$ be the vertices already set aside and $I_+$ the successful
 starts. Both sets begin empty. Keep one running estimate $a$ of
 $A=R(\mathbf1_B+\beta\mathbf1_{I_+})$.
-The two estimates in the scan have different lifetimes. The running
-score $a$ remembers \emph{all} earlier parts and successes. A fresh
-local estimate $u$ tests only the current start. In particular a
-failed search for a part contributes $\beta$ to the running input,
-even though its local test spends $1.5s$.
+By symmetry, $(R\mathbf1_B)_i=p_i(B)$. Thus a low score at $i$
+tells us, \emph{before} doing any local work there, that little of
+its mass will go to vertices already set aside. The other term in
+$A_i$ similarly limits the mass going to earlier successful starts.
+We skip a start with high score. In exchange, we will have to show that few vertices
+on the small side of a target can acquire high scores unless we
+have already set aside many vertices there.
+
+Keep a separate local estimate $u$ for the current test only. If the
+search for a part fails, we add $\beta$ to the running input at $i$,
+even though the local test spent $1.5s$.
 
 Why test several input sizes? A unit spread evenly over $k$ vertices
 would reach height one on all of them after scaling by $k$. We look
-for concentration at each size by doubling the local input up to
-$1.5s$. Index the steps by the number of doublings
-left, so the input at step $j$ is $k_j=1.5s/2^j$.
+for concentration at each size by doubling the local input.
+How far should we go? At the last scale $k$, entries of $p_i$
+below $1/k$ can account for at most $s/k$ mass on $s$ vertices.
+We want this bounded away from one. On the other hand the vertices
+reaching height one could themselves form a part of size $k$,
+and we want its trivial bound $k/2$ to improve on $s$. This leaves
+room to take $k=1.5s$, even with some slack in the thresholds.
+Index the steps by the number of doublings left, so the input at
+step $j$ is $k_j=1.5s/2^j$.
 
 Visit each $i\in C$ once in input order.
 \begin{enumerate}
@@ -538,8 +564,12 @@ shores use at most $k$ and $k+1$ intervals. Their directed rectangles
 in both directions number at most $2k(k+1)\le4k^2$. Thus the absolute
 rounding error is at most $32Lk^2\omega=u(k/a)^2$.
 
-Now add capacity $u/a$ to every edge of $P$, an integer multiple of
-$\omega$, and call this graph $J$. The capped input has minimum cut
+In units of $u$, the possible loss is quadratic in $k/a$.
+Until $k=a$, we can pay for it with a linear charge of $1/a$ per
+change. Beyond that point the charge alone reaches one, enough to
+match the original minimum cut. Accordingly add capacity $u/a$ to
+every edge of $P$, an integer multiple of $\omega$, and call this
+graph $J$. The capped input has minimum cut
 $\lambda$, since any cut affected by capping already contains a pair
 now worth $u\ge\lambda$. No edge of an optimum exceeds $u$, so it keeps its original value. If
 $z=k/a\le1$, the added capacity $uz$ covers the possible downward
@@ -563,6 +593,7 @@ Lemma~\ref{pack} the number of unit steps is at most $1.07KK_*$,
 and the average number of crossings of $S_*$ is at most
 $2.5\cdot1.07<3$. Thus some tree crosses $S_*$ at most twice.
 
+\Needspace{8\baselineskip}
 \subsection{Inspecting a tree}
 
 We give an elementary $O(mL^2)$ implementation. Root the tree.
@@ -670,6 +701,12 @@ constructs the order in $O(mL^6)$ work. Together with the
 recovery algorithm of Section~\ref{recover}, this gives an exact
 minimum cut in $O((m+n)L^6)$ work.
 \end{proposition}
+
+In the work bound for a scan, the term $Q\gamma s/\beta$ pays for
+the successes. We would like to raise $\beta$. The obstacle was the
+leakage across a target, for which we used only
+$\|R\mathbf1_{I_+}\|_\infty\le1$. A bound of $\sigma$ instead lets
+us raise $\beta$ by a factor of $1/\sigma$ at the same leakage cost.
 
 Set $\sigma=\min(1,L/d^3)$ and $\beta=s/(10^4\gamma\sigma)$.
 Stop if $\beta^2<s$. The leaf bound is still absolute since then

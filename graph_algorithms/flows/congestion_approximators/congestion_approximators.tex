@@ -161,6 +161,11 @@ $(1+\varepsilon)\opt_G(b)$. For $0<\varepsilon\le1/2$ its running time is
 We want $O(n)$ cuts whose bounds on congestion approximately imply
 those of every cut. For a laminar family we can test exactly what
 the selected cuts imply by turning them into a routing problem.
+We first build such a family at quality $O(\log^2 N\log\log N)$,
+where $N=16(m+2)$. The tradeoff in \eqref{ca:eq:tradeoff} comes
+from contracting a forest before building this family. After routing
+between the contracted vertices, we will pay the extra factor $\chi$
+to finish along the forest edges (\Cref{sec:ca-preparation}).
 
 A rooted tree $T$ supplies one cut test per edge. Its terminals are the vertices of $G$, with zero demand
 at every other node. If $C_e$ is the set of terminals below an edge
@@ -222,6 +227,13 @@ $v$. Its contribution to the extension cost is its capacity times the
 number of color changes along this path. Even if $u$ and $v$ are both
 red, we pay for $uv$ at least twice if their path visits a blue node.
 
+For example, take two red terminals joined by an edge of capacity
+$100$ and connect each to a blue terminal by an edge of capacity
+one. The red--blue cut costs two. Giving their common parent the
+blue color in a star would charge $200$ for the red edge alone.
+A good hierarchy has to let us keep the red path red whenever that
+edge is too expensive for the cut.
+
 For a set $C$ of terminals, write
 $b_C(v)=c_G(\{v\},V(G)\setminus C)$ for the boundary weight at
 $v\in C$, summing over sets as usual. The edge to a child $C$
@@ -263,8 +275,12 @@ Write $s_J=|V(J)|+|E(J)|$.
 
 \subsection{Choosing groups inside a pending piece}\label{sec:ca-grouping}
 
-A piece $S$ pending under a tree node $P$ consists of terminals still to be
-placed among its children, as in Henzinger, M\"unk, and R\"acke~\cite{HMR26}.
+We build the tree from the root down, as in Henzinger, M\"unk, and
+R\"acke~\cite{HMR26}. A \emph{pending piece} $S$ under a node $P$
+consists of terminals still to be placed among its children. We
+first decide how we could split $S$ under a new node. We will then
+decide which terminals to give that node as a parent. The two choices
+address different costs.
 Suppose we attach $S$ as a child of $P$ and partition $S$ into
 groups to be its own children. If $v$ belongs to group $D$, the
 edges leaving $D$ at $v$ have weight $b_D(v)=b_S(v)+a(v)$, where
@@ -332,10 +348,14 @@ In score order on a circle this puts the middle interval on
 one side and the two tails on the other. We request a matching
 of the two halves $L,R$ to spoil the prediction.
 
-The player makes a fresh request each round. The saved cut changes
-only if the request fails. Scale its capacity to $M/4$. Then a
-failure finds a cut at most half as expensive, and on completion
-the total weight of the saved cut's endpoints is just $M/2$.
+The cut the player asks us to cross may have no relation to
+the balanced cut $H,\bar H$ we saved. We use the \emph{cost} of
+the saved cut to set the difficulty of each request. Scale the
+ordinary capacities so the saved cut costs $M/4$. On failure we
+will find a balanced cut at most half as expensive in these units.
+Saving that cut and rescaling at least doubles the capacities for
+the same request. On success we keep the old saved cut, even if
+the player has just requested a very different bisection.
 
 \begin{algorithm}[H]
 \caption{Grouping the vertices of $S$}\label{alg:group}
@@ -512,11 +532,15 @@ agrees with $P$, and so has no reserve, it may now disagree
 with $S$. We would like to leave such vertices under $P$.
 
 \paragraph{A fair cut for attachment.}
-The two choices cost us different things. Moving a vertex to
-a new parent makes us reconsider its old boundary $b_S(v)$.
-Keeping it under $P$ may expose $a(v)$ new endpoints there.
-Put these two costs on opposite sides of a $3/2$-fair cut,
-discounting the first by a factor $\beta\le1$ to be chosen.
+Consider first a vertex with a large old boundary $b_S(v)$ but
+no new endpoints, $a(v)=0$. Leaving it under $P$ costs nothing
+locally. At the other extreme, when $b_S(v)=0$ we can move the
+vertex to a new parent without reconsidering any old charge.
+We cannot decide independently at each vertex, since separating
+two neighbors exposes an edge at \emph{both} ends.
+Put the cost $b_S$ of moving and the cost $a$ of staying on
+opposite sides of a $3/2$-fair cut, discounting the first by
+a factor $\beta\le1$ to be chosen.
 Use the original capacity units, with
 \begin{equation}\label{eq:boundary-network}
         \text{source spokes } \beta b_S,\qquad
@@ -637,6 +661,7 @@ gives $4a(L)\le\delta_K(L)$. Now \eqref{eq:fair-mixed}
 bounds both $a(L)$ and $\beta b_B(L)$ by $3k(B)$.
 The cost is then just $O(r/\beta)x(B)$.
 
+\Needspace{8\baselineskip}
 \subsection{Choosing the discounts}\label{sec:hierarchy-allowance}
 
 A small $\beta$ keeps the repeated charges to an old reserve in
@@ -664,8 +689,11 @@ the same pass with counter $j+1$.
 \item For a large $B$, defer the pieces left under the parent
 to the next pass with counter $(j+1)/2$.
 \end{itemize}
-After $H=\lceil2\log_2 d\rceil$ fast passes at most a $1/d^2$
-fraction of the initial weight remains (\Cref{sec:ca-work}).
+We want to use the slower cut on at most a $1/d^2$ fraction of
+the initial weight. One factor $d$ allows for the higher cost per
+call and the other for as many as $d$ more calls under this parent.
+Each pass defers at most half its starting weight. Thus take
+$H=\lceil2\log_2 d\rceil$ fast passes (\Cref{sec:ca-work}).
 Finish with the slower cut, increasing $j$ by one on every step
 under the same parent. In all passes set
 \begin{equation}\label{eq:discount}
@@ -685,7 +713,10 @@ Follow the edge while its ends lie in a common piece. Whenever
 it pays for attachment the next counter is at most $(j+1)/2$,
 by deferral or by starting afresh. Use one also when the ends
 separate. Otherwise the counter rises by at most one. Each charge thus reduces the counter by at least $j/2$
-relative to a unit increment. Starting and ending at one gives
+relative to a unit increment. For example, deferral at $j=5$ leaves $3$ instead of $6$.
+We can charge the attachment for this drop of $3$ and still retain
+the first $3$ units of the counter for subsequent calls. Starting
+and ending at one gives
 \[
                    \sum_{\text{attachments charged to the edge}}j
                        \le 2d .
@@ -857,7 +888,9 @@ which gives the stated bound.
 \subsection{Exact repair and fair cuts}\label{sec:query-repair}
 
 The test itself only needed the lower bound on congestion.
-For repair we use the upper bound to set a feasible scale.
+In particular a flow answer with small row errors may still leave
+a substantial demand to route. For repair we use the upper bound
+to set a feasible scale.
 A constant factor reduction in that scale at every step will
 suffice, since a spanning forest can finish the last fraction.
 
@@ -1094,8 +1127,11 @@ Use the resulting tree to test the demand
                (1-\tau/2)(M/2)(\one_s-\one_t).
 \]
 A cut answer gives \eqref{eq:spoke-shortfall}. On a flow answer,
-route the residual \emph{on the tree itself}. This completes
-the requested flow on the union of the graph and the tree.
+route the residual \emph{on the tree itself}. Across each tree
+edge the required flow is exactly the residual on its descendant
+set, so the fraction of capacity used is the absolute row error.
+This completes the requested flow on the union of the graph and
+the tree.
 The player needs only the path endpoints. A tree edge at $s$
 or $t$ may bypass a requested endpoint, so we discard such paths
 each round. Interior tree edges can increase the weight paired
@@ -1123,8 +1159,11 @@ Keep the root of $T$ fixed across requests. Each added star
 makes its center the new root, first $s$, then $t$, preserving
 the orientation of every retained edge. Index a tree edge by
 its child. Thus a surviving edge of $T$ keeps its index even
-when the spokes change. Its cut may change as well. We need
-only bound the total load at its index. A zero link has zero
+when the spokes change. For example, if a child of $v$ is
+reattached directly to $s$, its descendants drop out of the
+cut tested at $v$. The residual on the new cut still measures
+the load on the very same edge out of $v$, provided that edge
+survived. We accumulate this load at the index $v$. A zero link has zero
 error since its cut is a union of balanced components.
 
 Start uniformly on the $p_0$ indices. Leave probabilities unchanged
@@ -1183,8 +1222,12 @@ in either direction.
 The fair-cut routine costs $O(s_J Q_0\log^2 N)$ with a tree of
 quality $O(Q_0)$. For matching we let a little flow use the tree.
 For a fair cut we can give it a little capacity in the graph
-itself. If we may spend $r\delta_J(X)$ on the extension of any
-cut $X$, a tree of quality $Q_0$ can be added at scale $r/Q_0$.
+itself. Adding $\theta T$ means that every cut of the augmented
+graph already pays at least $\theta$ times its tree cost. This
+suggests taking $\theta$ as large as possible. The price is that
+extending a cut $X$ of $J$ can now cost an extra
+$\theta Q_0\delta_J(X)$. To stay within our allowance of
+$r\delta_J(X)$, take $\theta=r/Q_0$.
 Take
 \begin{equation}\label{eq:fast-graph}
                        K=2J+(r/Q_0)T .
@@ -1324,7 +1367,7 @@ upper bound on the router's congestion factor.
 
 \proofstep{Searching with a deferred correction.}
 Fix a componentwise balanced demand $b$, returning the zero flow if
-$b=0$. A test of the proposed congestion (\Cref{sec:operations}) gives
+$b=0$. A test of a proposed congestion (\Cref{sec:operations}) gives
 either a lower bound from a violated cut or an edge vector $f$ that
 may have the wrong divergence. The prepared router
 can correct $b-Bf$ at congestion at most $Q\|R(b-Bf)\|_\infty$, so
@@ -1399,8 +1442,10 @@ at most $1/2$, and failure probability at most $N^{-b}$. We use
 \end{equation}
 work. Theorem~1 of \emph{Linear-Size Spectral Sparsification by Sign
 Descent}~\cite{sign_descent} gives this directly when $k$ is a fixed
-positive power of $N$. For smaller graphs we explain how to raise the
-success probability without increasing this bound. Skip empty graphs
+positive power of $N$. On a small piece, even failure probability $k^{-100}$ need not
+suffice for a union bound over the entire construction. Repeating
+the sampler would give us a list likely to contain a good graph.
+We still need to recognize one within the same work bound. Skip empty graphs
 and keep graphs of bounded size unchanged after merging parallel edges.
 
 \paragraph{Checking one candidate.}

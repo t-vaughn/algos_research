@@ -87,39 +87,43 @@ probability bounded away from zero for fixed $C$ and large $n$.
 Thus the expected fraction of good signings is exponentially small,
 so some fixed matrix has this property.
 
-Following the sign descent approach to spectral sparsification~\cite{V},
-we use the random signs as targets. Start at $x=0$ and imagine moving
-one coordinate at a time toward its target. We want to intervene
-when a row sum gets large. For example, if the sum in a row is large
-and positive, we would like to decrease the coordinates with positive
-entries in this row and increase those with negative entries.
+We still draw independent signs $\sigma_j$, but use them only as
+targets, as in sign descent for spectral sparsification~\cite{V}.
+Start at $x=0$. Suppose $\sigma_j=1$. Increasing $x_j$ by $h$ earns
+$h$ units of progress toward this target. What should we pay for the
+change to the rows?
 
-Give such a row a large weight, and include the negative of each row
-to handle negative sums in the same way. Suppose we pick column $j$
-and its target is $+1$. If the weighted average of its entries is
-negative, increasing $x_j$ helps both the target and the weighted
-sum of the rows. We are also willing to pay a small positive cost to
-approach the target. If the average is sufficiently positive, however,
-we \emph{decrease} $x_j$. Scaling the average to a number $g_j$, we
-move in direction $\sgn(\sigma_j-g_j)$ unless $\sigma_j$ and $g_j$ are
-close.
+A large positive row sum is in danger of growing too large, so give
+its row a high weight. Include the negative of each row as well.
+Let $g_j$ be the weighted average of column $j$, scaled to put it
+in the same units as progress. We charge $hg_j$ for increasing
+$x_j$ and $-hg_j$ for decreasing it. If $g_j=2$, for example, we
+gain more by moving \emph{away} from the target than by following it.
+If $g_j=1$ neither direction gains anything. In general, taking a
+step $hs$ for $s\in\{-1,1\}$ gains
+\[
+                    hs(\sigma_j-g_j)
+\]
+before we account for the change in the weights. We take the better
+step if $|\sigma_j-g_j|\ge1/2$ and otherwise wait.
 
-We will bound the total distance the algorithm can move. Thus it
-suffices to show that until many coordinates reach endpoints, a
-constant fraction of the columns still allow a move. Otherwise the
-\emph{same} row weights would have to predict nearly all the targets.
-This is where we use the randomness of the targets.
+Why should any column let us move? The weights know all the targets
+and can keep changing. But at any one time the \emph{same} weighted
+average of the rows would have to predict almost all of the target
+signs to stop us. We first show that a random target is hard to
+predict, then show that we can afford only a bounded number of moves
+before many coordinates are fixed.
 
 \section{How many signs can row averages predict?}\label{sec:target}
 We work in phases. At the start of a phase let $p$ be the number of
 coordinates strictly between $-1$ and $1$. Restrict the rows to these
 coordinates and write $a_1,\ldots,a_{2m}$ for the rows and their
 negatives. Set $L=\lceil\log_2(2+m/p)\rceil$, $D=\sqrt{pL}$, and $c=1/64$.
-Our goal is to bring at least $p/16$ coordinates to endpoints while
-changing each row sum by $O(D)$. Since we can move a total distance
-of order $p$ toward the targets, one unit of discrepancy should cost
-us on the order of $p/D$ units of progress. This explains the scaling
-in the following lemma.
+We aim to bring at least $p/16$ coordinates to endpoints at a cost
+of $O(D)$ in each row. Moving all the way to the targets could earn
+at most $2p$ units of progress. We therefore charge $cp/D$ per unit
+of increase in the weighted average. The small constant $c$ will
+keep this price low enough for many columns to move.
 
 \begin{lemma}\label{lem:target}
 Choose $\sigma$ uniformly from $\{-1,1\}^p$. With probability at least
@@ -153,8 +157,10 @@ we have $|\widehat g_j-\sigma_j|<1$. Thus the signs of $\widehat g$,
 breaking ties arbitrarily but consistently, predict $\sigma$ with
 fewer than $p/4$ mistakes.
 
-There are few possible predictions because the order of the samples
-does not matter. Since $p/(128L)\le k\le p/(64L)$ and $m/p\le2^L$,
+Here it matters that the predictor is an \emph{average}. A list of $k$
+row indices would take about $k\log_2(2m)$ bits. For $m=p$ that is
+too many. Instead record the multiplicity of each signed row. There
+are $\binom{2m+k-1}{k}$ such records by stars and bars. Since $p/(128L)\le k\le p/(64L)$ and $m/p\le2^L$,
 \[
  \log_2\binom{2m+k-1}{k}
  \le k\log_2\big(e(1+2m/k)\big)
@@ -172,9 +178,8 @@ targets. Since $(3/2)^5<2^3$, the predictions together cover at most
 $2^{p/8+p/4+3p/5}=2^{39p/40}<2^{p-1}$ targets.
 \end{proof}
 
-When $m=p$, for example, we can afford to sample a small constant
-fraction of the rows. Counting ordered lists would cost a factor of
-$\log p$ in the number of bits needed to describe the sample.
+The sampled rows are only a way to count predictions. The algorithm
+will neither sample them nor test whether its targets satisfy the lemma.
 
 \section{One column at a time}\label{sec:walk}
 Start at zero and assign arbitrary signs to empty columns.
@@ -196,9 +201,10 @@ At the start of a phase save the point $x^0$ and write $y=x-x^0$ on
 the $p$ remaining coordinates. If none remain, return $x$. If $p\le L$,
 round them arbitrarily and finish. Otherwise set aside the
 $\lfloor p/32\rfloor$ remaining columns with the most nonzeros for
-this phase. A single dense column could otherwise be scanned in phase after
-phase. The columns set aside keep their current values. We choose
-the longest columns afresh in each phase. Run \Cref{alg:phase}.
+this phase. Otherwise the same long column could survive every
+phase, forcing us to keep paying to read it. A column set aside is
+still interior. It stays fixed for this phase but competes for a
+place among the longest columns again next phase. Run \Cref{alg:phase}.
 On failure restore $x^0$ and try again with fresh randomness.
 On success begin the next phase.
 
@@ -225,8 +231,11 @@ If the loop ends without success, report failure.
 \end{algorithm}
 
 \subsection{What a step costs}
-We would like row $i$ to have weight $\exp(b a_i^\top y/D)$.
-A step changes the exponent by $z_i$.
+If we used the weights $\exp(b a_i^\top y/D)$, the derivative of
+$(cp/b)\log W$ with respect to $x_j$ would be exactly $g_j$.
+So the price assigned to a move is the first-order change in a
+single function. What matters for a finite step is the error beyond
+this linear term. The exponent changes by $z_i$.
 We use $1+z_i+z_i^2$ as a convenient upper bound on $e^{z_i}$.
 Indeed $|z_i|\le bh/D\le L/D\le1$ since $p>L$, and the terms of degree
 at least two in the exponential series sum to at most $(e-2)z_i^2$.
@@ -251,7 +260,9 @@ way to move, times the signed step length. Since $bh\le L$, we get
       \Delta F\le hs(g_j-\sigma_j)+ch
                  =-h|g_j-\sigma_j|+ch\le-h/4 .
 \]
-Thus there are at most $8pK$ moves. Also $F\le0$ implies
+A column may reverse direction many times. It is the decrease of
+$F$ that bounds the
+number of moves by $2p/(h/4)=8pK$. Also $F\le0$ implies
 $\log(W/(2m))\le 2b/c$. For each signed row we obtain
 $a_i^\top y\le (D/b)\log W\le (1+2/c)D$.
 This bounds the discrepancy throughout the attempt for every target.
@@ -281,8 +292,11 @@ $O(1)$ sizes in each interval $(2^{-r-1}n,2^{-r}n]$, gives total discrepancy
 \]
 
 \subsection{Running time}\label{sec:time}
-Setting aside the longest columns ensures that we read a column of length $d$ only when many
-remaining columns have length at least $d$.
+Even if a phase costs only one scan of its remaining columns, a
+nonzero could be scanned in $\Theta(\log n)$ phases. To account
+for work, imagine the nonzeros stacked at the bottom of each
+column. We charge for reaching height $d$ only in phases where a
+constant fraction of the remaining columns reach that height.
 
 Use counting sort on column lengths once and filter the list after each
 phase. A timestamp on each row makes its weight implicitly one until
@@ -320,7 +334,8 @@ so the decrease is still at least $h/4$. Consequently
 $W\le2mpK\exp(2b/c)$ is polynomially bounded. Clearing common
 denominators now gives integer calculations on a constant number of
 words. The integer parameters can be found by doubling and binary
-search in $O(m+n)$ total time.
+search in $O(m+n)$ total time over the successful phases. Reuse
+the same parameters on retries.
 
 \section*{AI Methodology}
 

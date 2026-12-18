@@ -82,11 +82,16 @@ A circulation chosen after seeing the line can exploit unusually
 stretched arcs. This step can indeed lose a logarithmic
 factor~\cite[Remark 3.12]{LTW}.
 
-We will only need to control \emph{absolute} differences after
-projection. That lets us split the cost into two factors. The first
-uses the original squared lengths, for which we already have a bound
-against every circulation. In the second we can afford to charge
-the random stretch directly to the capacities.
+What does a sweep actually charge? An arc crosses a threshold for
+an interval of length equal to the \emph{absolute} difference of the
+two scores. We can therefore leave one factor of the original length
+on each arc and use Cauchy--Schwarz. The squared lengths in the first
+factor are cheap for every circulation. In the second factor we can
+charge the random stretch directly to the capacities.
+
+There is a catch. A sweep charges \emph{all} arcs leaving a cut,
+while our bound pays only for the part used by a circulation. We
+first show how to change the scores to bridge this gap.
 
 \section{How much variation can a circulation collect?}
 
@@ -114,7 +119,12 @@ $\max_{u:uv\in E}(r_u-r_v)_+$, with an empty maximum taken as zero.
 Thus we want a score with large deviation whose positive drops are
 cheap, paying once per arc or once per head.
 
-The constraint that $f$ be a circulation tells us how to adjust $z$.
+Adding $p_u-p_v$ to the reward on every arc $uv$ does not change
+the reward of any circulation. We can thus look for potentials $p$
+making the adjusted rewards cheap even if we drop the conservation
+constraints. Linear programming duality says that the best such
+upper bound is exact.
+
 Put a free dual variable $p_v$ on flow conservation at each vertex.
 By linear programming duality for $A(z)$, in the edge model there
 are nonnegative capacity prices $q_{uv}$ with
@@ -137,7 +147,13 @@ $2\dev(z)\le\dev(p+z)+\dev(p-z)$. Integrate the expansion inequality for that sc
 
 \section{Keeping the original lengths}
 
-By minimax there are vectors $x_v$ satisfying
+The circulation in the definition of $\lambda$ has to work for
+every test function at once. In the variation lemma we would like
+to choose the circulation \emph{after} seeing the scores. Minimax
+lets us reverse this order if we also allow a distribution of scalar
+test functions. We store them as coordinates of vectors $x_v$,
+scaling each coordinate by the square root of its probability.
+The resulting guarantee is
 \begin{equation}\label{vectors}
  \sum_v m_v x_v=0,\qquad \sum_v m_v\|x_v\|^2=1,\qquad
  \max_{f\in\mathcal F}\sum_{uv}f_{uv}\ell_{uv}^2=2\lambda,
@@ -152,15 +168,20 @@ compact and convex. Exchanging the minimum and maximum gives
 
 Project onto a standard Gaussian $g$, writing $y_v=\ip g{x_v}$.
 We know the expected squared norm of $y$ is one. To turn this into
-absolute deviation, take the signed square $z_v=y_v|y_v|$. For all
-real $a,b$, $|a\lvert a\rvert-b\lvert b\rvert|\ge(a-b)^2/2$.
+absolute deviation, we want to square the scores without identifying
+$y_v$ with $-y_v$. Take $z_v=y_v|y_v|$. For all real $a,b$,
+\[
+ |a\lvert a\rvert-b\lvert b\rvert|\ge (a-b)^2/2.
+\]
+For equal signs factor the difference of squares. For opposite signs
+use $a^2+b^2\ge (|a|+|b|)^2/2$.
 Every possible median has the form $b|b|$, so centering of $y$ gives
 \[
  \dev(z)\ge\tfrac12\min_b\sum_v m_v(y_v-b)^2
  =\tfrac12\sum_v m_v y_v^2,\qquad \E\dev(z)\ge\tfrac12.
 \]
 
-For an arc $e=uv$ let $Z_e=(y_u-y_v)/\ell_{uv}$, or zero when
+It remains to bound $A(z)$. For an arc $e=uv$ let $Z_e=(y_u-y_v)/\ell_{uv}$, or zero when
 $\ell_{uv}=0$. Each nonzero-length arc has a standard normal $Z_e$.
 Since $|z_u-z_v|\le(|y_u|+|y_v|)|y_u-y_v|$, Cauchy--Schwarz gives
 \begin{align*}
@@ -191,7 +212,11 @@ Equation~\eqref{main} gives $\phi^2\le48\lambda_E$.
 \paragraph{Vertex capacities.}
 Each vertex has at most $m_v$ flow in each direction. Charge that flow
 the largest squared stretch $M_v=\max_{e\ni v} Z_e^2$ at the vertex.
-Then $R\le4\sum_v m_v y_v^2 M_v$.
+The incoming and outgoing charges at $v$ are each at most
+$2m_v y_v^2M_v$. Thus $R\le4\sum_v m_v y_v^2 M_v$.
+Unlike an individual arc, the arc carrying most of this flow might
+have been selected for its large $Z_e^2$. Here is where the degree
+enters the estimate.
 Set $L=\log(2+2\Delta)$. A union bound gives
 $\Pr[M_v>2L+2s]\le e^{-s}$ for $s\ge0$, so
 $\E M_v^2\le4(L^2+2L+2)$ by integration. Hence
@@ -221,8 +246,13 @@ In the edge model sweep both scores. Their integrated cut costs
 are at most $2\lambda_E$ plus the sum of these remaining terms
 weighted by $w_{uv}$, of expectation at most $3t^2/2$.
 In the vertex model put $b_v=t^2 y_v^2 M_v/2$ and $B=\sum_v m_v b_v$.
-Each arc has $r_u-r_v\le q_v+b_u+b_v$. Sweep $r-b$ instead.
-Its drop is at most $q_v+2b_v$, so each head pays only once.
+Each arc has $r_u-r_v\le q_v+b_u+b_v$. Paying $b_u$ at
+each of its out-neighbors would charge the tail repeatedly. Subtract
+$b_v$ from the score of each vertex $v$. Now
+\[
+ (r_u-b_u)-(r_v-b_v)\le q_v+2b_v .
+\]
+This one price pays for the largest incoming drop at $v$.
 The integrated cost is at most $2\lambda_V+2B$, and shifting loses
 at most $B$ in deviation. The bound on $\E[y_v^2M_v]$ gives $\E B\le2t^2(L+2)$.
 
@@ -249,8 +279,10 @@ put $P_{uv}=f_{uv}/\pi_u$. For centered $a$ in $L^2(\pi)$,
 $\ip a{(I-P)a}\ge\lambda_V\|a\|^2$ and $\|Pa\|\le\|a\|$ by Jensen.
 Expanding the square gives
 $\|(I+P)a/2\|^2\le(1-\lambda_V/2)\|a\|^2$.
-The same holds for the adjoint, which evolves densities under this
-lazy chain. From any start the initial density minus one has norm
+Indeed, the cross term is at most $2(1-\lambda_V)\|a\|^2$,
+and the other two terms sum to at most $2\|a\|^2$ before we divide
+by four. The same bound holds for the adjoint on the centered
+subspace, which evolves densities minus one under this lazy chain. From any start the initial density minus one has norm
 at most $1/\sqrt{\pi_{\min}}$, and half its current norm bounds total
 variation. Thus the time to reach distance $1/4$ is
 $O(\psi^{-2}\log(2+\Delta)\log(1/\pi_{\min}))$, removing the

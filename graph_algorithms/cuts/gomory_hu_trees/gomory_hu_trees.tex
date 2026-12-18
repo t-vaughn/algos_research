@@ -130,9 +130,15 @@ capacities imply $d_t\le\lambda_t\le w_t$. We can direct effort
 toward particular terminals by assigning a reward $H_t\ge0$ to each
 unit certified at $t$. For the current sides, minimizing the
 uncertified amount $\sum_t H_t(w_t-d_t)$ is equivalent to maximizing
-the endpoint reward $\sum_t H_td_t$. We first derive the cuts that
-are dual to this flow problem. They will explain how to solve it with
-only $\lceil\log_2|T|\rceil$ commodities.
+the endpoint reward $\sum_t H_td_t$.
+
+Even with unlimited time there is a question here. If we maximize
+the sum, could one terminal lose flow to help the others?
+We will see from the dual that there is a packing with
+$d_t=\lambda_t$ for every $t$. The same dual will tell us how to
+replace the pair commodities by just $\lceil\log_2|T|\rceil$ of them.
+The rewards will matter again when we have to settle for an
+approximate packing.
 
 \subsection{The Path Packing and Its Length Dual}
 
@@ -253,12 +259,15 @@ words preserve every star distance. Hence the minimum of
 $\mathcal E(x)$ over these potentials is $\sum_t H_t\lambda_t$.
 This is the star case of tree-distance multiflow duality~\cite{Hirai11}.
 
-The same bits give a way to route the original path packing.
+The same bits let us combine commodities in the packing.
 For each $t$--$u$ path, choose a bit on which $s_t$ and $s_u$ differ
 and send the path's flow from the positive endpoint to the negative
-one in that commodity. Both endpoints earn their full reward.
-Superposing the paths preserves conservation at every nonterminal
-and uses at most the original load on each edge.
+one in that commodity. For example, the words $(+,+)$ and $(-,+)$
+can use only the first bit, whereas $(+,+)$ and $(-,-)$ can use
+either. Once paths use the same bit, their flows can cancel on
+a shared edge. This does not change the divergence at any vertex.
+Every path still earns both endpoint rewards and no edge load
+increases.
 
 Orient the edges and let $B$ be the incidence matrix with positive
 sign at the tail. The greatest reward per unit of capacity on
@@ -361,10 +370,14 @@ boundary capacity of its set gives a total of at most
 $\sum_t H_t(\lambda_t+w_t)\le2$. The minimum sides are used only
 to prove this bound.
 
-The difference sets in $g_t$ depend on the unknown minimum sides.
-Each change adds one fixed vector on a single set. We will express it using
-the descendant sets of a tree. On such a set, changing the
-potential adds one jump across its parent edge. Against a tentative
+What would a solver have to check to protect against these
+changes? Adding a vector on $S$ changes the payoff by its inner
+product with the total imbalance on $S$. We have just bounded
+the total cost of the changes in units of boundary capacity. Thus
+it would suffice to compare the imbalance of \emph{every}
+terminal-free set with its boundary capacity. A tree will reduce
+these tests to just its descendant sets, at a loss in quality. Changing the potential on such a set
+adds one jump across its parent edge. Against a tentative
 flow, that jump tests the net imbalance of the descendants,
 precisely the amount their parent edge must carry to restore
 conservation on the tree.
@@ -446,9 +459,12 @@ through the identity
        =P(F)-\sum_a\langle M_a,(R\bar BF)_a\rangle .
 \]
 Here $(R\bar BF)_{aj}$ is the net imbalance of commodity $j$ below
-$a$, divided by its capacity. On the tree all commodities use the
-same edges. Routing their imbalances along the unique tree paths
-therefore takes congestion
+$a$, divided by its capacity. If two commodities have imbalances
+$+3$ and $-3$ there, restoring conservation uses six units on $a$.
+The signs cannot cancel across commodities. Conversely, large
+errors on different edges need not add up on any one of them.
+Routing the imbalances along the unique tree paths therefore
+takes congestion
 \begin{equation}\label{eq:coupled-residual}
     \rho(F)=\max_a\|(R\bar BF)_a\|_1 .
 \end{equation}
@@ -703,11 +719,14 @@ gives the progress estimate
               \sum_{t\in U'}\pi_t\frac{w'_t}{w_t}
                       \le \frac{1+\tau}{16}\le\frac{3}{32}.
 \end{equation}
-The priorities determine what shrinks. Taking $\pi_t$ proportional
-to $w_t$ measures the remaining unfinished cut capacity. Equal
-priorities can undercount a survivor whose cut just became much
-cheaper. Once all sides are near minimum, $w'_t/w_t$ is bounded
-below and equal priorities count unfinished terminals.
+Suppose all the cuts became twenty times cheaper but no terminal
+passed the test. With uniform priorities the left side would be
+$1/20$, consistent with the estimate even though $U'=U$. We should
+first count this as progress in \emph{capacity}. Taking $\pi_t$
+proportional to $w_t$ cancels the denominator and does exactly
+that. Once all sides are near minimum, $w'_t/w_t$ is bounded
+below. We can then use equal priorities to count \emph{terminals}
+and spend the high-accuracy calls only on this second stage.
 
 \begin{algorithm}[htbp]
 \caption{Certify all isolating sides}
@@ -878,6 +897,7 @@ every terminal. Which terminals can be deleted together then depends
 on where the paths end. We carry out this argument with approximate
 cuts and a flow with a small conservation error.
 
+\Needspace{11\baselineskip}
 \subsection{A Cheaper Cut or a Terminal Deletion}
 
 \begin{proposition}[Improve or delete]\label{st:cut-or-prune}
@@ -937,8 +957,12 @@ which endpoints are joined by paths. To recover the paths we first
 have to correct the conservation errors in the tentative flow.
 
 Routing each commodity's imbalance separately in $J$ could multiply
-the congestion by $d$. Instead add the quotient tree to $J$ with
-capacities $\rho(F)u_a$. Route $-\bar BF$ on this tree. By
+the congestion by $d$. But to delete terminals we only have to
+lower-bound the capacity of a cut in $G$ using the paths that
+cross it. The paths may use extra edges if we can account for the
+extra capacity across every such cut. We already have just the
+edges we need. Add the quotient tree to $J$ with capacities
+$\rho(F)u_a$. Route $-\bar BF$ on this tree. By
 \eqref{eq:coupled-residual}, all the corrections together respect
 its capacities, and the corrected flow is a circulation on
 $J+\rho(F)\mathcal T$.
@@ -1094,7 +1118,11 @@ cuts, each containing its sampled terminal $v$ and excluding a common
 source $s\in A$. Replace $A$ by a star with leaf bags
 $A_v=S_v\cap A$ and central bag $A_c=A\setminus\bigcup_v A_v$.
 If a port belongs to some $S_v$, reattach its branch at $A_v$.
-Attach the remaining branches at $A_c$. Deleting the edge to $A_v$ now separates the lift of
+Attach the remaining branches at $A_c$. For instance, if $S_v$
+contains just $v$ and a port representing fifty original vertices,
+the new leaf bag is the singleton $\{v\}$, but its edge cuts off
+all fifty-one vertices. In general deleting the edge to $A_v$
+separates the lift of
 $S_v$ from its complement, so give that edge weight $\delta_{G_A}(S_v)$.
 For every old edge the new star lies entirely on the side that
 previously contained $A$.
@@ -1119,6 +1147,10 @@ have \emph{local} connectivity above $(1+\theta)\Lambda$. This
 will give~\eqref{gh:scale-invariant} at the next threshold.
 
 Use accuracy $\alpha$ for the isolating cuts and set $\theta=J\alpha$.
+We will spend this slack in two ways. A small side should still be
+accepted after approximation, and we need some freedom to replace
+it by a smaller, slightly more expensive side when choosing the
+sampling rate in the proof.
 
 In a bag of $k=|A|$ terminals, choose a source $s$ uniformly. A
 cheap isolating side excluding $s$ may contain nearly the entire bag.
@@ -1157,7 +1189,9 @@ matched to that smaller side, $v$ is more likely to be its only
 sample. The proof allows one factor $1+\alpha$ in cost each time
 the number of terminals more than halves, and one for the final
 isolating cut. There are at most $J$ factors, accounting for the
-slack $\theta=J\alpha$.
+slack $\theta=J\alpha$. The algorithm does not search for any of
+these smaller sides. It guesses one power of two, used for the
+whole bag.
 
 \begin{algorithm}[htbp]
 \caption{One pass on a bag $A$ at threshold $\Lambda$}
@@ -1318,8 +1352,13 @@ passes. Report failure if any nonsingleton bag remains.
 \subsection{How Contractions Change a Minimum Cut}
 
 Follow $p,q$ until they separate, writing $G_0=G_A$ for their
-local graph just before each split. We bound the change in their
-minimum cut according to which new bag contains them.
+local graph just before each split. Entering a leaf reduces the bag
+size by a constant factor, so there can be only $O(J)$ such steps.
+Staying in the center can cost us a contraction in each of
+$D=O(J^2/\alpha)$ passes. Even a factor of $1+\alpha$ per center
+step would leave an error bound that no longer improves with
+$\alpha$. This is why we asked for fairness at accuracy $\alpha^2$
+despite computing the isolating cuts only to accuracy $\alpha$.
 
 \paragraph{Both endpoints remain in the center.}
 Deleting the star preserves fairness. Every star edge incident to
@@ -1662,6 +1701,10 @@ The minimizing rows $Y$ and their best allocations $P$ are therefore
 \end{equation}
 The update starts from $y$, the base of the divergence in $L$.
 The trial $q$ selects the allocations against which the rows respond.
+In particular, the last call $\mathsf P(Y)$ still uses the
+original $p,y$ in the numerator of~\eqref{eq:weighted-softmax}.
+Replacing them by $U,q$ would change the objective halfway
+through the step.
 
 At $w=(P,Y)$ the edges minimize their part of $L$. The rows had
 minimized $L(U,\cdot)$, so their gradient before the edges moved
@@ -1831,9 +1874,12 @@ the second gives the edge gradient. Both take a constant number of
 tree products per coordinate, so by \cref{prop:ca-interface} an
 iteration uses $O(md)$ work and space.
 
-The predictor average need not have independent signs. Accumulate
-the edge allocations and signed moments of each predictor as it is
-computed. Their maps to $F$ and $x$ are affine, so their averages
+The predictor average need not have independent signs. For
+example, averaging two product distributions whose bits are all
+biased toward $+$ in one and toward $-$ in the other can make
+the bits positively correlated. We never form this mixture.
+Accumulate the edge allocations and signed moments of each predictor
+as it is computed. Their maps to $F$ and $x$ are affine, so their averages
 give the flow and the vertex potentials of the averaged predictor
 exactly. Since $N=O(\log m\,\log(d+2)/\eta)$, this proves the work and space bounds
 of \cref{lem:price-oracle}.

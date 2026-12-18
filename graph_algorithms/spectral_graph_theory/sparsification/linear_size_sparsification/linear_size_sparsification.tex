@@ -114,8 +114,12 @@ Applying \cref{thm:spectral} to the edge Laplacians of an $n$-vertex graph gives
 \section{Matrix Sparsification with Linear Constraints}
 If we want to preserve vertex degrees, deleting a single edge already
 violates two equations. We can, however, change several weights together
-in the kernel of the constraints. We will also pay only for the trace
-of the sum, which can be much smaller than its rank.
+in the kernel of the constraints. The scale of the error also changes. Suppose one part of a
+Laplacian is already sparse and we want to keep it. Normalize by
+the \emph{whole} Laplacian. The remaining terms may sum to a
+matrix $S$ of large rank but small trace, and an additive error
+of $\eps$ now suffices. We will pay for $\Tr S$ instead of the
+dimension.
 
 \begin{theorem}[Matrix sparsification]\label{thm:main}
 Let $A_1,\ldots,A_m\succeq0$ have sum $S\preceq I$, and let $C$ be a matrix with $m$ columns and rank $r$. For every $0<\eps<1$, we can find in deterministic polynomial time a vector $w\in\R^m_{\geq0}$ satisfying
@@ -135,17 +139,23 @@ Let $p\geq16$, $A_1,\ldots,A_p\succeq0$ have sum $S\preceq I$, and let $H\subset
 \begin{proof}
 Set $t=32\sqrt{\Tr S/p}$. If $t=0$ or $t\geq1$, the error bound holds for every $x\in[-1,1]^p$, since $-S\preceq\sum_i x_iA_i\preceq S$. In these cases we obtain the required coloring by moving in $H$ and fixing coordinates as they reach the boundary. Assume $0<t<1$.
 
-We need a quantity that increases even when a step reaches no new
-face of the cube. For a unit direction $y$ perpendicular to $x$,
+The one-term proof increased the allowance by $tA_i$ when it
+settled coordinate $i$. A feasible direction may now touch every
+coordinate without settling any. We still need to pay for the step.
+Its linear effect on the potential can be made favorable by choosing
+the sign of the direction, so we expect the cost to be quadratic
+in the step length. There is a matching way to measure progress.
+For a unit direction $y$ perpendicular to $x$,
 \[
  \norm{x+\delta y}_2^2-\norm{x}_2^2=\delta^2.
 \]
-Thus we can add $(t\delta^2/p)S$ to both slacks at each step and
-spend at most $tS$ over the entire walk. The benefit of this
-allowance is quadratic in the step length. Once we choose the sign
-of the step to make the linear term favorable, only the quadratic
-error has to be paid for.
+The sum of the squared step lengths is therefore at most $p$.
+If our total allowance for widening both matrix bounds is $tS$,
+we can give each step $(t\delta^2/p)S$. The choice between $y$ and
+$-y$ will take care of the linear change in the potential. We need
+this allowance to cover what remains.
 
+\Needspace{9\baselineskip}
 Starting at $x=0$, maintain positive definite slacks
 \begin{equation}\label{eq:color-slacks}
  X_\pm=tI+\frac{t\norm{x}_2^2}{p}S\pm\sum_i x_iA_i
@@ -175,7 +185,10 @@ Since $-B\preceq D(y)\preceq B$ and $\norm{B}\leq\Phi$, both $\eta\norm{B}$ and 
 \[
  \Phi^{\rm new}=\Tr\bigl(B(I+\eta B+\delta D(y))^{-1}\bigr).
 \]
-By operator convexity of inversion,
+The change $\eta B$ widens both slacks. To keep its benefit
+separate from the cost of the move $\delta D(y)$, write the matrix
+inside the inverse as the average of two matrices, each with just
+one of these changes doubled. Operator convexity of inversion gives
 \begin{align*}
  (I+\eta B+\delta D(y))^{-1}
  &\preceq\tfrac12(I+2\eta B)^{-1}+\tfrac12(I+2\delta D(y))^{-1}\\
@@ -194,7 +207,12 @@ be perpendicular to $x$. We bound the sum of $h$ over many coordinate
 directions and transfer the bound to an orthonormal basis of feasible
 directions.
 
-In addition to the saturated coordinates, exclude from the current step the indices $i$ with $\Tr|B_i|>t/32$. There are at most $p/16$ such indices, since $\sum_i\Tr|B_i|=\Phi\leq pt/512$. Until $p/4$ coordinates are saturated, the subspace of directions in $H$ perpendicular to $x$ and supported on the remaining indices has dimension at least $p-p/16-p/4-p/16-1\geq p/2$.
+A space of dimension $p/2$ gives us $p/2$ candidate directions.
+If their total cost is at most $(t/32)\Tr B^2$, one meets our
+target. To get this total in the coordinate basis, it would suffice
+to have $B_i^2\preceq(t/32)|B_i|$ before summing over $i$.
+So, in addition to the saturated coordinates, exclude from the
+current step the indices $i$ with $\Tr|B_i|>t/32$. There are at most $p/16$ such indices, since $\sum_i\Tr|B_i|=\Phi\leq pt/512$. Until $p/4$ coordinates are saturated, the subspace of directions in $H$ perpendicular to $x$ and supported on the remaining indices has dimension at least $p-p/16-p/4-p/16-1\geq p/2$.
 
 Let $J$ be the remaining indices. For $i\in J$, we have $B_i^2\preceq(t/32)|B_i|$, so
 \[
@@ -238,9 +256,10 @@ Choose its sign as above and take the largest $\delta\leq1/p$ for which $x+\delt
 \end{algorithm}
 
 \begin{proof}[Proof of \cref{thm:main}]
-The error bound in the lemma depends on the trace of the
-\emph{current} sum. We can keep it equal to its initial value at
-the cost of one extra linear equation.
+The lemma charges for the trace of the \emph{current} sum. Even
+an operator error of $\eps$ could raise the trace by $\eps$ times
+the dimension, which could dwarf $\Tr S$. We can keep the trace
+exactly at its initial value with one extra linear equation.
 
 If $r=0$ and $\Tr S\leq\eps$, take $w=0$. Otherwise start with $w=\mathbf1$. While the support size $p$ exceeds $C_0(r+\Tr S/\eps^2)$ for a sufficiently large constant $C_0$, apply \cref{lem:color} to the active matrices $w_iA_i/2$ subject to
 \[
@@ -251,8 +270,12 @@ where $x$ is extended by zero on inactive indices. The subspace has codimension 
 As long as the error is at most $\eps$, the matrices $w_iA_i/2$ sum to at most $I$, and \cref{lem:color} bounds the change by $O(\sqrt{\Tr S/p})$. Geometric shrinkage bounds the accumulated error by $O(\sqrt{\Tr S/p})\leq\eps$, as in the proof of \cref{thm:spectral}. Thus the induction holds and the algorithm terminates in polynomial time.
 \end{proof}
 
+\Needspace{15\baselineskip}
 \section{Applications}
-\paragraph{Unit-circle sparsification.} For a weighted undirected graph $G$ with adjacency matrix $A$ and degree matrix $D$, let $L=D-A$ and $U=D+A$. By \cite[Lemma~4.2]{lwz}, it suffices to preserve the degrees and approximate both $L$ and $U$ within $1\pm\eps$ in Loewner order. For an edge $e=uv$ of weight $c_e$, let $b_e=e_u-e_v$ and $\bar b_e=e_u+e_v$, where $e_u$ is the unit vector at vertex $u$. Apply \cref{thm:main} to
+\paragraph{Unit-circle sparsification.} For a weighted undirected graph $G$ with adjacency matrix $A$ and degree matrix $D$, let $L=D-A$ and $U=D+A$. By \cite[Lemma~4.2]{lwz}, it suffices to preserve the degrees and approximate both $L$ and $U$ within $1\pm\eps$ in Loewner order. Sparsifying $L$ and $U$ independently would give us two unrelated
+weights on the same edge. Put the two contributions in one matrix
+so that the same multiplier scales both. For an edge $e=uv$ of
+weight $c_e$, let $b_e=e_u-e_v$ and $\bar b_e=e_u+e_v$, where $e_u$ is the unit vector at vertex $u$. Apply \cref{thm:main} to
 \[
  c_e\bigl(L^{\dagger/2}b_eb_e^\top L^{\dagger/2}\bigr)\oplus
  c_e\bigl(U^{\dagger/2}\bar b_e\bar b_e^\top U^{\dagger/2}\bigr)

@@ -40,6 +40,9 @@ $P(w)=\sum_i w_i A_i$. We consider the primal and dual problems
 \]
 Here $\ip AB=\tr(AB)$. Let $S=\sum_i\nnz(A_i)$ and let $U$ count the positions nonzero
 in at least one $A_i$. Delete unused rows and columns, so $m\le U\le S$.
+The dual output is a sum of weighted rank-one matrices, specified by
+their vectors and weights. We count scalar arithmetic, exponentials
+and standard Gaussian draws at unit cost.
 
 \begin{theorem}
 For $0<\varepsilon\le1/2$, we can find feasible primal and dual solutions within a factor
@@ -64,7 +67,10 @@ if we add $(1-b_i)/p$ to $\log w_i$ each round, then
 \[
  T-\ip{A_i}Z=p\log(w_{T,i}/w_{0,i}).
 \]
-A large deficit would force $w_{T,i}A_i$ to have a large eigenvalue.
+In particular, a constraint can be badly undercovered in many
+rounds only if its weight grows exponentially. Since
+$P(w_T)\succeq w_{T,i}A_i$, one bound on the largest eigenvalue
+at the end controls \emph{every} dual constraint.
 
 How should we choose $B$ to prevent this? Write $M=\sum_iw_i$.
 We would like $\tr B$ close to $M$, and we want to penalize weights
@@ -78,7 +84,10 @@ eigenvalue, since
 \[
  \norm P_{\op}\leq(\tr P^p)^{1/p}\leq m^{1/p}\norm P_{\op}.
 \]
-For a relative error of order $h$ we want $m^{1/p}\leq e^h$,
+This choice also gives the right dual cost. If $\tr P^p=1$,
+then H\"older's inequality gives
+$\tr B=M\tr P^{p-1}\le M m^{1/p}$.
+Thus for relative error of order $h$ we want $m^{1/p}\leq e^h$,
 so $p$ of order $\log(2m)/h$ suffices. The same $p$ in the
 update makes its $p$th power $e^{1-b_i}$. We will use the inequality
 $b_i e^{1-b_i}\leq1$ to control the next trace power, allowing some
@@ -93,7 +102,10 @@ Any such start works with its own $H\ge\log 2$.
 Growing $w_i$ by a factor of $e^H$ would already bring
 $w_iA_i$ to norm at least one. To make the
 corresponding deficit $pH$ at most $hT$, run $T=\lceil pH/h\rceil$
-rounds. Use $k=\lceil1/h\rceil$ probes per round.
+rounds. Use $k=\lceil1/h\rceil$ probes per round. We will need to
+bound the \emph{expected} excess in the next trace power. This
+will cost $O(1/k)$, even though an individual score can fluctuate
+on the larger scale $1/\sqrt k$.
 Let $q$ be the degree-$O(d)$ polynomial approximating $\lambda^{(p-1)/2}$
 constructed in Section~\ref{sec:implementation}.
 
@@ -116,7 +128,10 @@ Update each weight by
 \end{equation}
 
 \paragraph{Returning a feasible pair.}
-Using the weights before each update, accumulate
+A score above one shrinks its weight, and a score below one grows
+it. Even a very small estimate leaves the weight positive. Save the
+weights and the dual matrix from the \emph{same} round, before making
+any weight changes. Accumulate
 $z=\sum_{t=0}^{T-1}w_t$ and $Z=\sum_{t=0}^{T-1}B_t$. We can scale $Z$ to feasibility by checking
 its least covered constraint. Scaling $z$ by $\norm{P(z)}_{\op}$ would
 require an eigenvalue computation. Instead, take just enough primal
@@ -126,12 +141,19 @@ mass to achieve the desired ratio and prove that it fits. Return
  y=\frac{\tr Y}{1+\varepsilon}\,\frac z{\one^\top z}.
 \]
 If $\min_i\ip{A_i}Z=0$, report failure. Otherwise $Y$ is feasible and
-$\tr Y=(1+\varepsilon)\one^\top y$.
+$\tr Y=(1+\varepsilon)\one^\top y$. The only remaining question is
+whether this choice of $y$ is feasible. Equivalently, we must show
+\[
+            \tr Y\cdot\norm{P(z)}_{\op}\le(1+\varepsilon)\one^\top z.
+\]
 
 \section{Primal and dual recovery}
 Let $Q=\tr P^p$ and write primes for the next iterate. Scaling $w$ to feasibility gives
 $M\le\tau\norm P_{\op}\le\tau Q^{1/p}$, and $b_i\ge0$ gives $M'\le e^{1/p} M$.
-For the proof, consider a comparison process in which $q$ agrees with the polynomial on $[0,R]$, where
+A polynomial approximates a power only on a bounded interval.
+Yet we are relying on the accuracy of the approximation to keep
+the eigenvalues in that very interval. To break this dependence,
+use the same Gaussian draws in a comparison process in which $q$ agrees with the polynomial on $[0,R]$, where
 $R=T^{3/p}$, and equals the exact power elsewhere. We will ensure
 \begin{equation}
        |q(\lambda)^2-\lambda^{p-1}|\le 1/(mT^2)
@@ -150,7 +172,12 @@ By Markov's inequality, the probability that any $Q_t$ exceeds
 $R^p=T^3$ is $O(1/T^2)$. Otherwise the algorithm and comparison
 process agree throughout.
 
-To control both feasibility errors at once, set
+Here is how these two estimates suffice. We would like the
+average $Z/T$ to cover every constraint and $z/T$ to fit inside
+the identity. The final trace power pays for the first error by
+telescoping the updates. All the intermediate powers together pay
+for the second, since $P(z)=\sum_t P(w_t)$.
+Put
 \[
   r=2pH+\frac1p\Big(Q_T+\sum_t Q_t\Big).
 \]
@@ -162,7 +189,15 @@ Then $\E r=O(hT)$ by~\eqref{eq:time}. Telescoping~\eqref{eq:update} gives
 using $w_{T,i}\norm{A_i}_{\op}\le Q_T^{1/p}$ and $\log Q_T\le\log p+Q_T/p$. Also
 $\norm{P(z)}_{\op}\le\sum_t Q_t^{1/p}\le T+r$
 by $u^{1/p}\le1+u/p$. Hence $D\ge\tau(T-r)$ and $N\le\tau(T+r)$.
-Thus $D-\tau(T-r)$ and $\tau(T+r)-N$ are nonnegative with expected sum $O(hT\tau)$ by~\eqref{eq:time}. Markov's inequality gives, with
+The estimate on $\E[D-N]$ alone might hide cancellation.
+Subtract the bounds just obtained, so both errors are nonnegative.
+Their sum is
+\[
+ \underbrace{D-\tau(T-r)}_{\text{dual excess}}+
+ \underbrace{\tau(T+r)-N}_{\text{primal shortfall}}
+       = D-N+2\tau r .
+\]
+Its expectation is $O(hT\tau)$ by~\eqref{eq:time}. Markov's inequality gives, with
 constant probability, $r=O(hT)$, $D\le(1+O(h))\tau T$ and
 $N\ge(1-O(h))\tau T$, all within the polynomial range. Thus $Y$ is feasible and
 $\tr Y\cdot\norm{P(z)}_{\op}/N\le1+O(h)\le1+\varepsilon$, as required for $y$.
@@ -188,8 +223,11 @@ this comparison only after taking the trace.
 Let $F$ have block columns $(w_iA_i)^{1/2}$ and let $L$ be block diagonal
 with blocks $e^{(1-b_i)/p}I$. Then $P=FF^\top$ and $P'=FLF^\top$.
 The Lieb--Thirring trace inequality~\cite{Araki} gives
-$\tr((FLF^\top)^p)\le\tr(L^p(F^\top F)^p)$. Expanding the diagonal
-blocks and using the approximation bound above gives
+$\tr((FLF^\top)^p)\le\tr(L^p(F^\top F)^p)$. To read off the contribution of block $i$, use
+$(F^\top F)^p=F^\top P^{p-1}F$. Its $i$th diagonal block has
+trace $w_i\ip{A_i}{P^{p-1}}$ by cyclicity. The update contributes
+$e^{1-b_i}\le e$ on that block. Thus the approximation error in
+the weighted sum is at most $e/T$, giving
 \begin{equation}
  Q'\le\sum_i w_i\ip{A_i}{P^{p-1}}e^{1-b_i}
      \le\sum_i x_i a_i e^{1-b_i}+3/T .
@@ -205,6 +243,10 @@ Diagonalizing the Gaussian quadratic form with mean $a=a_i$ gives
  \label{eq:laplace}
 \end{equation}
 where the $\lambda_j$ are the eigenvalues of $M q(P) A_i q(P)$ and sum to $a$.
+Indeed, each eigenvalue contributes $k$ independent terms of the
+form $\lambda_j g^2/k$, and $\E e^{-s g^2}=(1+2s)^{-1/2}$ for a
+standard normal $g$. In the product of $1+2\lambda_j/k$, retaining
+just the constant and linear terms gives the inequality.
 
 For $k>2$, the maximum of $a(1+2a/k)^{-k/2}$ occurs at $a=k/(k-2)$.
 Consequently
@@ -212,7 +254,10 @@ Consequently
     a_i\E e^{1-b_i}\le e(1-2/k)^{k/2-1}\le 1+O(h).
 \]
 By~\eqref{eq:power}, $\E Q'\le1+O(h)$ in every round. This proves the first bound in~\eqref{eq:time},
-since $Q_0\le m2^{-p}\le 1$. Moreover
+since $Q_0\le m2^{-p}\le 1$. To bound the dual cost using~\eqref{eq:trace}, we still have
+to control $M_t Q_t$. These two quantities depend on the same
+past probes. The pointwise bound $M'\le e^{1/p}M$ lets us keep
+$M$ outside the conditional expectation, so
 $\E[M'Q']\le e^{1/p}M\E Q'\le(1+O(h))M$.
 Summing and including $M_0Q_0\le\tau$ gives
 $\E\sum_t M_t Q_t\le (1+O(h))\E N+\tau$.

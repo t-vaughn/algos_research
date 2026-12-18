@@ -35,7 +35,7 @@ $\softO(n+s^{5/4})$.
 
 Suppose we already know the sums $B$ attainable using some of the
 items. We have a new batch of items with distinct values forming a
-set $A$, and want to use at most one of them. We need to compute
+set $A$, and want to use at most one of them. We keep $B$ and add
 \[
               A\pr B=\{a+b:a\in A,\ b\in B,\ a+b\le t\}.
 \]
@@ -59,15 +59,23 @@ time. We can assume the inputs are nonempty and each value has a valid
 partner, by comparing with the opposite minimum. Then both sizes are
 at most $s$.
 
-Sort both sets increasingly. Try to compute the full sumset of the
-current rectangle by deterministic sparse nonnegative convolution
-\cite{BFN}, allowing enough time for an output of size at most a
-guess $g\ge s$. On success discard sums above $t$. On timeout we know the full sumset has more than $g$ values.
-Split the rows in half. Split the columns just after the last valid entry
+Sort both sets increasingly and consider the matrix of sums, with rows
+indexed by $A$ and columns by $B$. A cell is valid if its sum is at
+most $t$. Deterministic sparse nonnegative convolution~\cite{BFN}
+computes the distinct values in a rectangle in time nearly linear
+in the number of those values, by convolving the indicators of its
+row and column sets. We know how to pay for all its valid values.
+The difficulty is paying for values \emph{above} $t$.
+
+For now take a guess $g\ge s$. Allow each rectangle the time needed
+for a full sumset of size $g$. On success discard sums above $t$.
+A timeout tells us the full sumset has more than $g$ values. Split
+the rows in half and cut the columns just after the last valid entry
 in the last row of the upper half, allowing an empty prefix.
-The upper left rectangle is valid, so compute its entire sumset.
-Ignore the invalid lower right rectangle and recurse on the other two.
-Handle a single row directly.
+By monotonicity the upper left rectangle is entirely valid, so its
+convolution finishes within budget. Ignore the invalid lower right
+rectangle and recurse on the other two. Skip empty rectangles
+and handle a single row directly.
 
 At a given depth list the rectangles that timed out as $A_i\times B_i$
 in increasing row order. Their column sets occur in decreasing order.
@@ -82,16 +90,20 @@ A value $z$ may have many representations $z\in A_i+A_j$ with $i<j$.
 We will space the row sets so that for each $j$ at most one
 such $i$ exists. List the pairs by increasing $j$. If $(k,l)$
 precedes $(i,j)$ then $k<l<j$.
-Adding any element of $B_j$ to $z$ can be studied using the
-two valid sumsets $A_k+B_j$ and $A_l+B_j$. Why should this limit the number of timeouts?
-Choose $X+Y$ uniformly among $g+1$ distinct full sums of the
-timed-out rectangle $A_j\times B_j$, fixing one representation
-per sum. Add a random $S\in A_i$. We can now describe $S+X+Y$
-in two ways. Given $S$ we still need $\log_2(g+1)$ bits to specify
-it. But if $S+X$ has an earlier representation, we can replace
-both summands by elements of earlier rows. Both of those rows
-combine cheaply with $B_j$. The next argument counts the information
-saved by having many such replacements to choose from.
+This order matters because \emph{both} $A_k+B_j$ and $A_l+B_j$
+are then valid, even though $A_j+B_j$ timed out.
+
+Choose $X+Y$ uniformly among $g+1$ distinct full sums of
+$A_j+B_j$, fixing one representation per sum. Add an independent
+uniform $S\in A_i$. Given $S$ we still need $\log_2(g+1)$ bits to
+specify $S+X+Y$. Where can these bits be stored? The pair
+$(S+X,Y)$ must carry at least that much information. We will see
+that the small size of $A_i+B_j$ forces it to carry even more.
+Yet there are only $s$ possible values of $S+X$ across all pairs
+$i<j$. If many rectangles share such a value, we can write it as
+a sum from two earlier rows. We will charge first appearances to
+the $s$ values and repeated appearances to the two valid sumsets
+provided by the earlier rows.
 
 \begin{lemma}\label{overlap}
 At one depth there are $\softO(g^{1/4})$ timeouts.
@@ -118,8 +130,9 @@ There are $\Omega(R^2)$ pairs for which
 \[
       C_j\le 32s,\quad |B_j|\le 64s/R,\quad |A_i+B_j|\le 128s/R.
 \]
-Indeed first exclude the columns with large $C_j$, use
-$C_j\ge(j-1)|B_j|$, and then exclude the large individual terms.
+At most $R/16$ columns violate the first bound. The second follows
+from $C_j\ge(j-1)|B_j|$ since $j>R/2$. In each remaining column
+at most $R/4$ terms can violate the third bound.
 
 \paragraph{Two budgets for a pair.}
 For an integer $z\in A_i+A_j$ let $r_{ij}(z)$ be the rank of
@@ -173,7 +186,9 @@ We claim that
 \begin{equation}\label{joint}
                   H(Z,Y)\ge 2h-\log K-O(1).
 \end{equation}
-Indeed $T$ is determined by $X,S+Y$, so
+Indeed $T$ is determined by $(X,S+Y)$, and given $Y$ we can
+recover $(S,X)$ from this pair. Thus data processing gives
+$I(Y;T)\le I(Y;X,S+Y)$, and
 \begin{align*}
  H(T)&=H(Z\mid Y)+I(Y;T)\\
      &\le H(Z\mid Y)+H(X)+\log K-H(X,S+Y\mid Y)\\
@@ -198,8 +213,9 @@ distributed $Y,U,V$ with finite supports, it gives
  +\log|\operatorname{supp}(Y)+\operatorname{supp}(V)|.
 \]
 Apply this conditionally on each value of $J$ to $Y$ and the two
-parts of $Z$. Averaging and using the entropy bound by log total
-weight gives
+parts of $Z$. The two supports on the right have sizes at most
+$|A_k+B_j|$ and $|A_l+B_j|$. Taking their product as the weight
+of $J=(k,l)$ and averaging gives
 \[
  H(J)+H(Y\mid J)+H(T\mid J)\le \log V_{ij}.
 \]
@@ -221,7 +237,10 @@ Together with~\eqref{joint} this proves
  \log V_{ij}\ge 3h-\log K-\log U_{ij}-O(1).
 \]
 Consequently $D^3\le O(K U_{ij}V_{ij})=O(s^4\log(2R)/R^4)$.
-Since $s\le g<D$, both cases give the claimed bound.
+In the first case $R^4=O(s^3\log(2R)/D^2)$, and in the
+second $R^4=O(s^4\log(2R)/D^3)$. Both are $O(s\log(2R))$ since
+$s\le g<D$. Restoring the discarded rows costs only the logarithmic
+factor from the initial grouping.
 \end{proof}
 
 Each timeout creates at most three calls costing $\softO(g)$
@@ -258,11 +277,16 @@ $\log_2(n+2)$ distinct prime factors. The number of primes and
 the largest prime are polylogarithmic by the standard bound
 $p_j=O(j\log(2j))$ on the $j$th prime.
 
-For each coloring start with the indicated partial sums. For each
-color take the set $A$ of its distinct item values and replace the
-running set $B'$ by $B'\cup(A\pr B')$. All resulting sums use
-distinct occurrences, even when different colors offer the same
-value. Every desired extension is obtained for at least one coloring.
+For each coloring start afresh with the indicated partial sums.
+For each color take the set $A$ of its distinct item values and
+replace the running set $B'$ by $B'\cup(A\pr B')$. Use the old
+$B'$ for this entire update. Finally take the union over colorings.
+For example, with $t=21$, a partial sum of $11$ and items $4,4,5$,
+a coloring separating the two fours lets us reach $19$. We can
+never reach $21$ from $11$ by using the five twice. Only its own
+color offers it, and we process that color once. Thus every sum
+produced uses distinct occurrences, and every desired extension
+appears for at least one coloring.
 The extra pair sums needed in Section~1 belong to the global answer
 because each item weighs at most $t/2$. The total cost over these
 colorings is $\softO(|Z|+s^{5/4})$.
@@ -275,6 +299,12 @@ bin. Section~3 constructs this partition. It is enough that one
 witness for each sum be balanced. Requiring this of every witness
 would fail even for identical items, since we could choose all
 our items from the same bin.
+
+A perfectly even split of weight $v$ would put $v/r$ in each bin.
+The allowance $v/(r-1)$ gives us room for imbalance. In return,
+omitting one bin brings the maximum combined weight back down to
+$v$. We will omit a second bin in the analysis so that the same
+bound works for a whole range of capacities.
 
 Compute all subset sums in each bin up to $\lfloor t/(r-1)\rfloor$
 once. For the remaining capacities at least $2bw$, form groups with
@@ -364,7 +394,11 @@ The replacements are disjoint. In each bin the total weight is at most
        v/r+\frac{2v}{bw}\cdot 2L\cdot 8L\sqrt b\,w
        \le v/r+v/r^2\le v/(r-1).
 \]
-This works simultaneously for all required capacities.
+Thus the stored witnesses suffice even though we never tested
+the original witness. The slack calculation also explains why we
+use large chunks. Their total excess is at most
+$32L^2v/\sqrt b$, and we need this to fit in $v/r^2$.
+Our choice $b=L^{16}$ suffices for $r=L^2$ and $L\ge64$.
 
 \paragraph{Recursion cost.}
 To solve a single scale at target $u$, discard infeasible items.
@@ -382,8 +416,10 @@ $1+\sum_i(c_i-1)$ sums in the full product. Thus for $s_u\ge2$,
 \[
           \sum_i(c_i-1)\le(1+O(1/L))(s_u-1).
 \]
-The depth is at most $L$, so the sum of output sizes minus one at
-each depth is $O(s_u)$. Each nonempty active call has at least two
+Subtracting one avoids charging a fresh copy of zero to every
+child. The depth is at most $L$, and the loss
+$(1+O(1/L))^L$ is bounded. Thus the sum of output sizes minus
+one at each depth is $O(s_u)$. Each nonempty active call has at least two
 sums, and the item lists at each depth are disjoint. Summing the
 costs, using superadditivity of the power $5/4$, gives
 $\softO(m+s_u^{5/4})$.

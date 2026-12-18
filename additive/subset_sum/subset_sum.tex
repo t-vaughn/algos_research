@@ -49,7 +49,15 @@ Consider two item sizes $a$ and $a+1$. Consecutive integer solutions of
 $ax+(a+1)y=t$ differ by $(a+1,-a)$. Even if we have a fractional
 solution well inside the allowed range of counts, rounding along this
 line may require more copies than we have. If the step is too long,
-keep $x$ and $y$ as separate coordinates.
+keep $x$ and $y$ as separate coordinates. In these coordinates
+every integer point of the rectangle of allowed counts really is
+a choice of items. We can still recover the sum by applying
+$(x,y)\mapsto ax+(a+1)y$.
+
+Doing this for every item type would leave us with too many
+coordinates. We want to identify selections with the same sum
+whenever we can move between them in short integer steps. Then we
+need only a few extra copies to repair rounding errors.
 
 Chen, Mao and Zhang~\cite{CMZ} and Jin and Mao~\cite{JM} gave
 almost-linear algorithms using an inverse theorem for subset sums
@@ -76,8 +84,17 @@ an integer matrix $U$ of full row rank with
 The lifted items $u_a=Uc_a$ project back to $a$ under the linear map $F$
 satisfying $FU=B_0$. Such a map exists since $\ker U\subseteq\ker B_0$.
 We may use lattice coordinates so that $U\Z^m=\Z^r$,
-where $r$ is the number of rows. Then $F$ is integral. Equal words of length
-$k$ have equal lifts, since the coefficient difference is one of the relations.
+where $r$ is the number of rows. Then $F$ is integral. Two equal words of length at most $k$
+have equal lifts, since their coefficient difference is one of the
+relations. This explains the cutoff $2k$. In the two-size example
+with $a>1$, the two columns stay independent until $2k\ge a+1$,
+when the step $(a+1,-a)$ becomes available.
+
+The next lemma bounds both prices we pay for choosing $k$.
+A larger $k$ forces the dimension $r$ down, but it allows larger
+rounding errors. We express the error as a short word, which may
+use an item repeatedly or with a minus sign. Section~\ref{sec:reserve}
+will turn it into a choice of distinct copies.
 
 \begin{lemma}\label{lift}
 We have $(k+1)^r\le |B_0\{0,\ldots,k\}^m|$. For every sublist $A'\subseteq A$
@@ -100,18 +117,26 @@ defining relations, write
 \[
     p-z=\sum_j\alpha_j w_j,\qquad x=z+\sum_j\round{\alpha_j}w_j.
 \]
-Then $Ux=y$, $x$ is integral and $\|x-p\|_1\le m^2k$. Consequently
+Then $Ux=y$ and $x$ is integral. Each of at most $m$ coefficients
+changed by at most $1/2$, and each $w_j$ has $\ell_1$ norm at most
+$2mk$. Thus $\|x-p\|_1\le m^2k$. Consequently
 \[
  Fy=\sum_{a\in A'}\lfloor p_a\rfloor a
      + B_0\left(x-\sum_{a\in A'}\lfloor p_a\rfloor c_a\right).
 \]
-The integer vector in parentheses has $\ell_1$ norm at most $m^2k+rm$.
+Replacing $p$ by the sum with floored coefficients costs at most
+$r$ fractional terms of norm at most $m$ each. This gives the
+bound $m^2k+rm$ on the $\ell_1$ norm of the integer correction.
 \end{proof}
 
 \paragraph{Finding the relations.}
 Keep the signed sums with coefficients in $\{-1,0,1\}$ of the generators
 chosen so far, together with representations. Append any missing item and
-update by three shifts. Then process these generators again, allowing
+update by taking the union of the old table and its shifts by the
+new item and its negative. The missing item cannot create a
+collision between two subset sums, since such a collision would
+have put it in the old signed table. When all items are represented,
+process the chosen generators again, allowing
 coefficients in $[-k,k]\cap\Z$. Keep one path to each sum at each stage.
 When two paths collide, keep their difference if linearly independent of
 the preceding differences. Modulo the recorded span every path equals its
@@ -121,8 +146,13 @@ integers in $[-k,k]$. Thus we obtain exactly $\ker U$.
 
 \section{A reserve of distinct copies}\label{sec:reserve}
 
-The following two applications of greedy growth~\cite{CFP,JM} let us pay
-for words, even when they reuse items many times.
+Suppose we hold back a small list $R$ and use the other items for
+rounding. We would like to add the same sum $c$ of reserved copies
+to every fractional solution before we know its rounding error.
+After rounding, we can change the selection in $R$ from one of
+sum $c$ to one of sum $c+z$, where $z$ is the correction. The
+following two applications of greedy growth~\cite{CFP,JM} give us
+that freedom for words in the remaining items.
 
 \begin{lemma}\label{reserve}
 If $|\cS(A)|\le M$, $M\ge2$, we can choose $O(s\log^2 M)$ copies $R$ and
@@ -134,7 +164,9 @@ To grow a block at scale $b$, start with $X=\{0\}$. While an unused $a$
 satisfies $|(X+a)\setminus X|>|X|/(4b)$, take it and replace $X$ by
 $X\cup(X+a)$. After at most $\lceil8b\log M\rceil$ copies this stops.
 Shifting by any word of length $b$ in the remaining items now loses at most
-$|X|/4$ points, by the triangle inequality for symmetric difference.
+$|X|/4$ points. Indeed a shift by either $a$ or $-a$ loses at
+most $|X|/(4b)$, and the loss under consecutive shifts is at most
+the sum of the losses.
 
 For each word $z$ we can now find a pair $y,y+z$ in one block,
 but the starting point $y$ may depend on $z$. A second block lets us
@@ -147,7 +179,8 @@ this holds for at least $3/4$ of $Y$. Given $z$, at least $3/4$ of $y\in Y$
 satisfy $y+z\in Y$. A common $y$ gives $c+z=(c-y)+(y+z)$.
 \end{proof}
 
-\section{Preparing a recursive call}
+\Needspace{8\baselineskip}
+\section{Preparing a recursive call}\label{sec:preparation}
 We use the boundary reduction of Chen, Mao and
 Zhang~\cite[Section 4]{CMZ}. We want every integer point of the
 remaining lifted zonotope, translated by a lift of the reserve sum
@@ -181,12 +214,20 @@ $\log\Delta/D$ against $D\log D$ gives the choice above.
 \paragraph{The initial call.}
 Set $B=[-h\Delta,h\Delta]$. Discard targets outside $[0,\sum_i a_i]$,
 counting multiplicities. Take the longest prefix
-of weight at most the least remaining target. Complement its choices,
-negating its weights and subtracting its total from every target. All
-new targets are in $[0,2\Delta]$. A shortest signed solution uses at most
-$3\Delta$ terms. Take a negative term when the current sum is positive and
-a positive term otherwise until one sign runs out. All partial sums, including
-the monotone tail, lie in $[-\Delta,2\Delta]$ and cannot repeat.
+of weight at most the least remaining target. Start with this prefix selected. A negative item now means
+\emph{remove} one copy from the prefix, and a positive item means
+add a copy from the rest. Thus we negate the prefix weights and
+subtract their total from every target. For example, on the list
+$3,4,2$ with least target $6$, the prefix is $3$. The solution
+$4+2=6$ becomes $-3+4+2=3$, while $3+4=7$ becomes just $4$.
+
+The least residual target is at most $\Delta$, since the next item
+would overshoot it or the prefix is the whole input. The interval
+has width $\Delta$, so all new targets are in $[0,2\Delta]$.
+A shortest signed solution uses at most $3\Delta$ terms. Take a negative term when the current sum is positive and
+a positive term otherwise until one sign runs out. All partial sums, including the initial zero and the monotone
+tail, lie in $[-\Delta,2\Delta]$. A repetition would give a
+zero-sum subsequence we could remove.
 Cap each signed count at $3\Delta$. This takes $O(n+\Delta)$ time and leaves
 at most $6\Delta^2$ copies, stored by count.
 
@@ -201,10 +242,14 @@ in Section~\ref{sec:relations} fit in $B$. Also $(k+1)^r\le 2^d W\le\Delta^3$ by
 Lemma~\ref{lift}, giving $r\le D$.
 
 \paragraph{One preparation for both rounding and thickness.}
-The reserve can correct words only in items left after we remove it.
-The correction in Lemma~\ref{lift}, however, may use any of the chosen
-columns. We therefore ask that every item, including the ones we set
-aside for rounding and thickness, have a short expression in what remains.
+We have two uses for extra copies. The reserve repairs rounding
+errors. Other copies must give the zonotope enough width in every
+item direction that the layer lost to the reserve is thin.
+There is a problem with setting aside even the first list of
+copies. The reserve can correct words only in items left after we
+remove it, while Lemma~\ref{lift} may use any chosen column.
+We therefore ask that \emph{every} item, even one we set aside,
+have a short expression in what remains.
 
 Start with all items. Choose $R$ by Lemma~\ref{reserve}, then take $b$
 successive disjoint maximal lists $B_1,\ldots,B_b$ with distinct subset sums,
@@ -218,7 +263,9 @@ There are fewer than $\ell$ failures. Indeed, choose one offending item
 per failure. The first $\ell$ such items would have distinct subset sums,
 since the earliest item in a collision would be a word in the later ones.
 The exceptional copies $E$ therefore number at most
-$O(\ell(s\log^2 M+b\ell))=o(h)$. Replace $T$ by $T-\cS(E)\subseteq o+2B$.
+$O(\ell(s\log^2 M+b\ell))=o(h)$. Each exceptional copy lies in
+$B/h$. Thus we can try all possible exceptional sums at once by
+replacing $T$ by $T-\cS(E)\subseteq o+2B$.
 Undo this step by adding $\cS(E)$ to the answers and intersecting with the
 original targets.
 If the rank has dropped, discard targets outside the surviving span and
@@ -259,15 +306,23 @@ Use the body and its symmetric regions
  K=(Z+4P)\cap F^{-1}(o+5B),\qquad M_y=(K-y)\cap(y-K).
 \]
 The region $y+M_y$ is the largest subset of $K$ symmetric about $y$.
-We want a few such regions whose enlargements cover all possible solutions
-left after rounding. Disjointness in $\R^r$ alone would charge us for
-many copies of the same old sum. We therefore pack modulo a sublattice
+We will use the volume of each region to pay for one recursive
+call. Near a facet of $K$, a symmetric region must be thin in the
+direction normal to the facet. This is useful because the rounding
+test will leave only targets near the boundary. We need enlarged
+regions to cover every remaining solution, while the original
+regions take up little total volume. Disjointness in $\R^r$ alone
+would charge us for many copies of the same old sum. We therefore pack modulo a sublattice
 of $\La$, specializing Jin and Mao~\cite[Sections 8--9]{JM}.
 
 \paragraph{Grouping.}
-Discard targets outside $F\Z^r$. Put $S=\supp A$ in the old coordinates and
-$n_0=|S|$. Group $T$ by translates of $S$, so two targets of the same group
-differ by $Fw$ for some $w\in2P\cap\Z^r$. We can use
+Discard targets outside $F\Z^r$. Put $S=\supp A$ in the old
+coordinates and $n_0=|S|$. A geometric query will scan all $n_0$
+types, so we cannot afford one query per target. This is where the
+two extra letters in the rounding guarantee help. Group $T$ by
+translates of $S$. If $t_0=t_*+a$ and $t=t_*+a'$ are in one
+group, then $t-t_0=Fw$ for $w=u_{a'}-u_a\in2P\cap\Z^r$.
+One successful rounding test at $t_0$ now settles the entire group. We can use
 $D^{O(D)}W\log\Delta/n_0$ groups. In a product of cyclic groups of side
 lengths $16$ times the radii of $B$, start with $S$ and repeatedly unite
 the covered set with one of its shifts. If the uncovered fraction is $u$,
@@ -365,10 +420,17 @@ coordinates by an integer matrix of absolute determinant at least one,
 and the other coordinates are taken modulo one.
 
 Assume there is at least one center. Then $Z$ meets $F^{-1}(o+3B)$ by
-the choice of $x_0$. Varying the $b$ lists of Section~\ref{sec:reserve} from such a point
-shows that $K$ contains a translate of $h^{2/3}P$. Hence the erosion
+the choice of $x_0$. Varying the $b$ lists of Section~\ref{sec:preparation} from
+such a point moves its projection by at most $(b\ell/h)B$.
+The thickness property therefore gives a translate of $h^{2/3}P$
+inside $K$. Hence the erosion
 $K^-=\{x:x+2aP\subseteq K\}$ contains a copy of $K$ scaled by
-$1-2a/h^{2/3}$ about that translate's center.
+$1-2a/h^{2/3}$ about that translate's center. Indeed for
+$\theta=2a/h^{2/3}$ and the center $p$, convexity gives
+\[
+  (1-\theta)K+\theta p+2aP
+  =(1-\theta)K+\theta(p+h^{2/3}P)\subseteq K.
+\]
 
 Put $L=2q\La$. No point $z\in y+M_y/2$ lies in $K^-+L$. Otherwise
 $z+2v+2aP\subseteq K$ for some $v\in q\La$, and averaging with
@@ -384,9 +446,12 @@ Use $\mu_L(K)\le (2q)^r\mu_\La(K)$ and $a\le h^{1/3}+4$.
 
 \section{From a region to a smaller instance}
 
-We convert quotient volume into table size by forgetting all short kernel
-directions in one projection. We then use this very table to decide which
-items to remove before recursing.
+The packing bound measures volume modulo $\La$. A table in the
+lifted coordinates would still pay for the full volume, counting
+all representatives of the same point. Two representatives in a
+symmetric body $M$ differ by a vector in $2M\cap\La$. We therefore
+drop the span of all these vectors at once. The projection may
+identify still more points, but it preserves the old sum.
 
 \begin{lemma}\label{box}
 Let $M\subset\R^r$ be an origin-symmetric rational polytope containing
@@ -420,8 +485,13 @@ and $L\subseteq\ker F$, giving the factorization.
 \paragraph{Which items fit the new box?}
 Fix a retained center $y$. Apply Lemma~\ref{box} to $(1+\gamma)M_y$, which
 contains $P$. Write $\|\cdot\|$ for the norm with unit ball $B'$.
-A lifted item $u_i$ is \emph{heavy} if $\rho_i=\|Gu_i\|>2/h$.
-All other items fit the child invariant with box $2B'$.
+The targets now fit a small box. The items may still be too
+large for it, since the child needs room for $h$ times each item.
+Call $u_i$ \emph{heavy} if $\rho_i=\|Gu_i\|>2/h$. All other
+items fit the child invariant with box $2B'$. We will handle the
+heavy items separately. Even if a solution uses many of them,
+their choices can differ only a little, in weighted distance,
+from a fixed fractional choice near the center.
 
 Choose a fractional selection $p$ with sum $x\in Z$ and $y-x\in4P$.
 Consider any solution $e$ with lifted sum $z\in y+cM_y$, where
@@ -430,8 +500,15 @@ $c=D^{O(1)}$ is the covering factor. We claim
                \sum_{i\text{ heavy}} |e_i-p_i|\rho_i \le 2r(1+c).
 \end{equation}
 Indeed, for any set $I$ of copies let $w=\sum_{i\in I}(e_i-p_i)u_i$.
-Exchanging the choices on $I$ gives $x+w,z-w\in Z$. Thus $y+w\in Z+4P$
-and $-w\in (Z-y)+cM_y$. By convexity $y\pm w/(1+c)\in Z+4P$.
+Exchanging the choices on $I$ gives $x+w,z-w\in Z$. Thus
+$y+w\in Z+4P$ since $y-x\in4P$. For the other sign use
+$y-z\in cM_y$ to write
+\[
+ y-\frac{w}{1+c}
+  =\frac{1}{1+c}(z-w)+\frac{c}{1+c}
+                   \left(y+\frac{y-z}{c}\right)\in Z+4P.
+\]
+Convexity also gives $y+w/(1+c)\in Z+4P$.
 The old window imposes one more constraint. We have $Fy=t_0\in o+2B$
 and $hFu_i\in B$, so $Fw$ lies in $(\sum_{i\in I}|e_i-p_i|/h)B$.
 Hence
@@ -454,8 +531,11 @@ $c_i=\lceil h\rho_i\rceil$. Compute all heavy totals with flip cost at most
 $J_0=6r(1+c)h$. This includes the heavy part of $e$, since every flipped
 bit has $|e_i-p_i|\ge1/2$ and $c_i\le 3h\rho_i/2$.
 
-Subtract the heavy totals from the listed points by convolution. Recurse
-on these differences and the light items $Gu_i$. The differences lie in
+If $H_0=\sum_{i\text{ heavy}}\round{p_i}Gu_i$, the heavy totals
+are $H_0$ plus the attainable sums of flip vectors within budget.
+Subtract the whole set of totals from the listed points by one
+convolution. We make a \emph{single} recursive call on this set of
+differences and the light items $Gu_i$. The differences lie in
 a translate of $(c+J_0/h)B'$ since each flip moves by at most $c_i/h$.
 If the rank drops, filter to the light span and project to coordinates
 injective there. By Lemma~\ref{box} and the scaling inequality in the

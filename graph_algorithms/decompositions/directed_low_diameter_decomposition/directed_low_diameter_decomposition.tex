@@ -48,11 +48,14 @@ The running time, both in expectation and with high probability, is
 
 \section{Growing two balls from the same center}
 
-An out-ball of radius $D/2$ gives short paths from its center to every
-vertex in the ball. Two vertices in it may have no path to each other.
-Grow an in-ball of the same radius as well. Any two vertices in the intersection can reach each other through
-the center in distance at most $D$. We can finish the intersection
-immediately and recurse on the two one-sided pieces.
+Suppose we grow an out-ball from $p$ and delete the arcs leaving
+it. No strongly connected component can now straddle its boundary.
+But even if the radius is $D/2$, two vertices in the ball may have
+no short path to each other. Grow an in-ball from $p$ as well, and
+delete the arcs entering it. In the intersection we have both halves
+of the path $u\to p\to v$. We can finish that whole piece and
+recurse on the two one-sided pieces. The vertices outside both balls
+are available for another center.
 
 What if the intersection consists of just the center? A one-sided
 piece could then contain almost the entire graph. But if a center $p$
@@ -60,6 +63,13 @@ can reach $q$ within the radius and $q$ cannot reach $p$, then $q$
 cannot count $p$ in its own out-only piece. This limits how many
 centers can have a huge one-sided piece. We can afford to take a
 uniformly random center and keep the pieces we get.
+
+The radius must also be random. For an arc of length $w$, the
+radii that put the tail just inside the out-ball and the head just
+outside span at most $w$. The danger is that the arc could face this
+risk at many centers. We give a whole batch of centers the same
+radius. Only the \emph{first} center reaching an endpoint in either
+direction gets to decide their order.
 
 The factor multiplying $\ell_e/D$ is the \emph{loss}. We match the loss
 of Bringmann et al.~\cite{BFHL25}. Following
@@ -96,7 +106,10 @@ still unclaimed vertices in the order
 \[
  \text{in only},\quad\text{both},\quad\text{still unclaimed},\quad\text{out only}.
 \]
-Later centers refine only the unclaimed part. Recursion refines the one-sided pieces.
+Later centers refine only the unclaimed part. Thus if $p$ acts
+before $q$, the in-only piece of $p$ precedes that of $q$, whereas
+the out-only piece of $p$ comes \emph{after} that of $q$. Recursion
+refines the one-sided pieces.
 Delete exactly the backward arcs in the final order. The last batch samples
 all of $S$, so each remaining vertex is claimed at the latest by itself.
 A center cannot belong to either of its own one-sided pieces. Every recursive call
@@ -161,8 +174,11 @@ follow the same suffix of any shortest path.
 
 In each direction, save the index of the first center that gives the
 vertex a finite distance, using infinity if there is none. The earlier
-index wins. Equal finite indices make the vertex two-way. Two infinite
-indices leave it unclaimed.
+index wins. Equal finite indices make the vertex two-way. If centers 2 and 5
+first reach the vertex in the outward and reverse searches,
+respectively, it belongs to the out-only piece of center 2. A still
+closer center can improve the search distance without changing
+either first index. Two infinite indices leave the vertex unclaimed.
 For a fixed vertex, every improvement is a record, now for the distance from
 a center to this vertex in the search graph. Each improvement scans its
 incident arcs in that direction once. Thus the expected number of scans per
@@ -181,6 +197,9 @@ ones. This is also why only $O(\log\log(4n))$ radius intervals are needed.
 Follow a vertex $v$ in a call on $N>1$ vertices. Let $J$ be the batch claiming
 $v$, and let $N'$ be the size of its recursive piece, using $N'=1$ if it finishes.
 The total charge in this call is $\sum_{i=0}^J\log k_i<2\log k_J$.
+The quantity we can spend over all calls is $\log n$, since shrinking
+a piece from $N$ to $N'$ frees $\log N-\log N'$ and these differences
+telescope.
 Our goal is
 \begin{equation}
  \E[\log k_J]\le O(1)\,\E[\log(N/N')].
@@ -198,8 +217,9 @@ makes any one-sided piece of size greater than $xN$ is at most
  \label{late}
 \end{equation}
 Indeed, expose the candidate names for batch $i$ before drawing the sample for
-batch $i-1$. This is possible because the sample is drawn from the original set $S$
-of this call. Consider one such name $p$ still present just before batch $i-1$.
+batch $i-1$. This is why we sample from the original set $S$ of this call.
+Sampling only survivors would favor exactly those candidate names
+that the preceding batch missed. Consider one such name $p$ still present just before batch $i-1$.
 Look at the union of its two balls then, at radius $r_{i-1}$. Any future piece of
 $p$ is contained in this union, since radii decrease and deleting vertices cannot
 shorten paths. If the union has more than $xN$ vertices, the preceding sample
@@ -294,6 +314,9 @@ They also give
  \sum_{i\ge i_0}k_i^{5/4}e^{-\sqrt{k_{i-1}}}=O(1),
 \]
 since on every good late outcome $X\le k_J^{-1/4}$.
+This bound would cost a constant factor in each recursive call.
+We can absorb that factor by spending some of the strict decrease
+in $\E[X]$.
 For $0<a<1/4$, convexity gives
 \[
  \E[k_J^a X]\le (1-4a)\E[X]+4a\E[k_J^{1/4} X]\le 1

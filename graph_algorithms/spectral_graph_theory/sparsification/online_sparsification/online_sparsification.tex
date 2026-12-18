@@ -2,7 +2,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm,xcolor}
+\usepackage{amsmath,amssymb,amsthm,xcolor,needspace}
 \usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
 \newtheorem{theorem}{Theorem}
 \DeclareMathOperator{\im}{im}
@@ -89,8 +89,12 @@ $(z-1+\eps)aa^\top$. By the determinant lemma the factor of growth is
 Positivity of the individual factors is equivalent to preserving both
 gaps on the span, by conjugating each update by the old inverse square root.
 
-If $s\ge\eps$, take $z=1$. Both factors are positive and
-$F(1)\ge1+\eps s\ge1+\eps^2$. Otherwise take
+Keeping $a$ at weight one always increases the product, since
+$F(1)\ge1+\eps s$. We want a gain of order $\eps^2$ each time we
+retain a vector. This already works for $s\ge\eps$, so take $z=1$
+in that case. For $s<\eps$, first try discarding the vector.
+If this would decrease the product, we must make the gain larger
+by giving $a$ \emph{more} than unit weight. The rule is
 \[
             z=\begin{cases}
              0 & F(0)\ge1,\\
@@ -109,7 +113,10 @@ two factors gives
   (1-p)F(0)+pF(1/p)=1+\eps s+(\eps^2-\operatorname{Var}z)uv
                  \ge1+\eps s-\frac{s^2}{4p}.
 \]
-Taking $p=s/\eps$ spends at most a quarter of the gain on variance.
+The gain conditional on keeping the vector should be of order
+$\eps^2$. Since the available average gain is of order $\eps s$,
+try $p=s/\eps$. The loss $s^2/(4p)$ is then only a quarter of the
+gain.
 If discarding would decrease $\Phi$, the other outcome must alone
 supply the gain. In that case
 \[
@@ -152,6 +159,7 @@ missing component. Multiplication by $D+\eps aa^\top$ gives the
 updated projector. Expanding the rank-one factors takes quadratic
 work. Output retained rows as they arrive.
 
+\Needspace{13\baselineskip}
 \section{A sharper count for unweighted graphs}
 
 \begin{theorem}\label{unweighted}
@@ -176,23 +184,38 @@ setting
      P=\log\frac{\Phi}{\eps^{2r}(\pd G)^2}.
 \]
 It starts at zero, never exceeds zero and is unchanged on a rank
-increase. If $t\ge\eps^2$, then $s\ge2t/\eps$ by convexity of
-the inverse on the span. We keep the edge at weight one, and
+increase. For an edge in the span the denominator of the fraction
+grows by $(1+t)^2$. Can keeping the edge pay for that entire increase?
+Put $y=G^\dagger a$. By Cauchy--Schwarz,
 \[
- F(1)=1+\eps s+\eps^2uv\ge(1+t)^2
+  u\,y^\top Uy\ge (a^\top y)^2=t^2,\qquad
+  v\,y^\top Vy\ge t^2.
 \]
-since $uv\ge t^2/\eps^2$ by Cauchy--Schwarz applied to each gap
-against $G^\dagger a$ and then AM--GM. Thus $P$ cannot decrease.
+The two energies sum to $2\eps t$, so their product is at most
+$\eps^2t^2$. Hence $uv\ge t^2/\eps^2$ and $s\ge 2t/\eps$.
+In particular, if $t\ge\eps^2$, our rule keeps the edge at weight
+one and
+\[
+ F(1)=1+\eps s+\eps^2uv\ge(1+t)^2 .
+\]
+These arrivals cannot decrease $P$.
 For $t<\eps^2$, the previous proof gives
 $\Delta P\ge (\eps^2/2)\mathbf 1_{\{z>0\}}-2t$.
-Summing, including the large arrivals separately, gives
+Since $P$ ends nonpositive, the number of retained edges with
+$t<\eps^2$ is at most $4\sum_{t_i<\eps^2} t_i/\eps^2$. Charging
+each other edge one unit gives
 \[
         k\le 4\sum_i\min\{1,t_i/\eps^2\}.
 \]
 
 \paragraph{Why distribute the edges?}
-Put $q=\lceil\eps^{-2}\rceil$. We want an increase of order
-$qt$ when $t$ is small. Choose a voltage $x$ with $a^\top x=1$
+Put $q=\lceil\eps^{-2}\rceil$. The determinant lemma on the
+original graph charges $\log(1+t)$ for an edge in the span.
+Multiplying that charge by $q$ works for small $t$, but when $t=1$
+it spends order $q$ to count a single edge. We would prefer
+$\log(1+qt)$, which already dominates a constant times
+$\min\{1,qt\}$. To get it we need a graph in which the same edge
+has effective resistance at least $qt$. Choose a voltage $x$ with $a^\top x=1$
 minimizing $x^\top Gx$. Its energy is $1/t$, including zero when
 the edge joins components. Of $q$ initially empty graphs partitioning
 the past edges, some graph has energy at most $1/(qt)$ on $x$.

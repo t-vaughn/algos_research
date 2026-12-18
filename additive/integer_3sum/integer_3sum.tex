@@ -48,8 +48,13 @@ at most $n^{-2}$.
 \section{Making a sum into a disjoint union}
 If the binary expansions of two numbers have no common one-bit,
 addition simply takes the union of their one-bit positions. A given
-witness need not have this property. We can randomize both summands
-independently while preserving the equation modulo a prime.
+witness need not have this property. For example, $3+5=8$ has a
+carry in the very first position. We give each summand a random
+shift and give the target the sum of the shifts. This gives every
+fixed witness a chance to become a carry-free addition. We also
+multiply all three numbers by the same random scalar. This leaves
+us some randomness to separate the witness from false matches
+even after we fix the two shifted summands.
 
 Take a power of two $P=2^d$ and an integer $t\le d/2$.
 In each trial, independently pick a uniform prime $p\in(P,2P]$, a uniform
@@ -68,10 +73,13 @@ In particular, if $a+b=c$, both input hashes are below $P$, and $\pi(x(a))\cap\p
 then $z(c)=x(a)+y(b)<P$ and
 $\pi(z(c))=\pi(x(a))\cup\pi(y(b))$.
 
-Keep only input hashes below $P$ with exactly $t$ one-bits.
-For a target hash below $P$ with $2t$ one-bits, we now want all
-splits of its mask into two $t$-sets. We need only the masks that
-occur among the targets.
+Keep only input hashes below $P$ with exactly $t$ one-bits. Now a
+target hash below $P$ with $2t$ one-bits can arise from a disjoint
+union in $\binom{2t}{t}$ ways. Trying the splits one at a time
+repeats work across targets. Computing the answer for all $2^d$
+masks wastes work on targets we never see. We will share the part
+of the calculation indexed by small sets, then finish it separately
+for each requested mask.
 
 \section{Trimmed subset convolution}
 For functions $F,G:2^{[d]}\to R$ supported on sets of size $t$, define
@@ -80,7 +88,8 @@ For functions $F,G:2^{[d]}\to R$ supported on sets of size $t$, define
     \qquad |Z|=2t.
 \]
 Here $R$ is any fixed commutative ring. We use $\widetilde O$ to hide
-polylogarithmic factors. Write
+polylogarithmic factors. In the next lemma the two functions are
+given by lists of at most $n$ nonzero entries apiece. Write
 $\binom{u}{\le v}=\sum_{j\le v}\binom uj$ and
 $\binom{u}{\ge v}=\sum_{j\ge v}\binom uj$.
 
@@ -91,6 +100,7 @@ $O\bigl(d(n+\binom d{\le s})\bigr)$ ring operations and subsequently
 compute $(F*G)(Z)$ for any $|Z|=2t$ in
 $O\bigl(d\binom{2t}{\ge s}\bigr)$ ring operations.
 \end{lemma}
+\Needspace{6\baselineskip}
 \begin{proof}
 Allowing overlaps makes the calculation easier. The pairs whose
 union lies in $X$ are exactly those whose two parts lie in $X$,
@@ -117,11 +127,16 @@ $U_0(X)=U(X)$, for $i=1,\ldots,d$ compute
 The final array is $\mathcal ZU$ for $\varepsilon=+1$ and
 $\mathcal MU$ for $\varepsilon=-1$. Precompute all intermediate states
 of the two forward transforms and the inverse transform on $|X|\le s$.
-This uses $O(d\binom d{\le s})$ operations. For a query $Z$, continue
-the same three DPs only on $X\subseteq Z$ with $|X|>s$, using the saved
-states at $|X|=s$ as boundary values. Dependencies in
-\eqref{eq:three_sum_transform_dp} only delete elements, so no other
-states are needed. There are at most $\binom{2t}{\ge s}$ such states
+This uses $O(d\binom d{\le s})$ operations after loading the lists.
+For a query $Z$, run the two forward transforms on the remaining
+sets $X\subseteq Z$ of size greater than $s$. Multiply their final
+values to initialize the inverse transform on these sets and run
+it there as well. Whenever a deletion takes us down to size $s$,
+we already have the required value. For example, at stage $i$ of
+the inverse transform we look up stage $i-1$ of that same transform
+on $X\setminus\{i\}$. This is why we saved intermediate values.
+Since \eqref{eq:three_sum_transform_dp} only deletes elements,
+we never need a set outside $Z$. There are at most $\binom{2t}{\ge s}$ such states
 per DP stage. This proves the claimed costs.
 \end{proof}
 
@@ -150,16 +165,21 @@ pairs. We accept a target $c$ precisely when
 \end{equation}
 Indeed, the second expression is
 $\sum_{(a,b)\text{ contributing}}(a+b-c)^2$, so the test cannot
-accept a false target. If several numbers hash to the same mask,
-simply add their weights; no collision handling is required.
+accept a false target. Multiple correct pairs pose no problem.
+Even two errors of opposite sign, which could cancel in the first
+moment, contribute positively here. If several numbers hash to the
+same mask, add their weights. Distributivity counts every pair in
+the corresponding two lists.
 
 \section{Choosing the hash range and the cutoff}
 Let $T=\binom d{2t}$ and $K=\binom{2t}{t}$. There are $T$ possible
 query masks, each with $K$ ordered splits. For a fixed witness $a+b=c$,
 the two input hashes are independent and uniform given $p$, so the
 probability that they realize one of these splits is $TK/p^2$.
-We would like to use the smallest range in which incorrect pairs
-rarely spoil such a split.
+A larger range thins out the incorrect pairs, but it also makes a
+particular split less likely. We want the incorrect pairs to have
+only a small chance of spoiling the trial \emph{given} that our
+witness realizes a split.
 
 An incorrect sum must first agree with $c$ modulo $p$. We will see that
 this costs a factor $O(\log n/P)$ in probability. Even then, its first
@@ -355,7 +375,9 @@ R\left(n+H+\frac{nTQ}{P}\right)
 \]
 Since $K=\Theta(4^t/\sqrt t)$ and
 $P=\Theta(n2^t\log n)$, we have
-$R=\widetilde O(n^2/T)$. Substituting yields
+$R=\widetilde O(n^2/T)$. In particular, a full scan of $2^d=P$
+masks in every trial would cost at least order $n^2$ up to
+logarithms, since $T\le P$. Substituting the trimmed costs yields
 \begin{equation}
 \widetilde O\left(
 \frac{n^3}{T}+\frac{n^2H}{T}+\frac{n^3Q}{P}
@@ -382,8 +404,13 @@ Thus the expected
 running time is $O(n^{1.965})$.
 
 One sieve up to $2P$ lists the primes for uniform sampling in
-$\widetilde O(P)$ time. All ring elements have polynomial magnitude, so each arithmetic
-operation takes $O(1)$ machine-word operations.
+$\widetilde O(P)$ time. Store the trimmed tables in dictionaries
+keyed by $d$-bit masks and enumerate only sets of the required
+sizes. The forward transforms sum polynomially many input weights,
+and the inverse takes signed sums of polynomially many products.
+Thus all entries have polynomial magnitude. Each ring operation
+takes $O(1)$ word operations, and dictionary access and enumeration
+cost at most polylogarithmic time per entry.
 \end{proof}
 
 \section*{AI Methodology}

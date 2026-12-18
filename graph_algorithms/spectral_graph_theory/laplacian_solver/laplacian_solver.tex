@@ -52,10 +52,13 @@ $0<\epsilon\le1/2$, we can find $x$ with
 The algorithm is linear in $f$ for fixed randomness. We count exact arithmetic and word operations.
 \end{theorem}
 
-\section{Two solves at half weight}
-A forest system takes linear time to solve. Suppose we keep a spanning
-forest $F$ fixed. How much can we reduce the weights of the remaining
-edges $U$ if we can afford two solves on the easier graph?
+\section{How far can we reduce the weights in two solves?}
+A forest system takes linear time to solve. Fix a spanning forest
+$F$ and write $U$ for the remaining edges. We could work our way
+toward a forest by repeatedly halving the weights in $U$. There
+are two obstacles. How do we use a solution at half weight to
+solve the original system? And when does an edge of small weight
+actually become cheaper to process?
 
 \paragraph{First try halving.}
 To solve $(F+U)z=f$ approximately, first solve $(F+U/2)x=f$.
@@ -77,16 +80,20 @@ Two copies of an edge at half weight have the same total weight as
 the original. Even if we could pay for edges in proportion to their
 weight, we would pay the same amount at every level.
 We need a divisor $K>2$. How much accuracy does this cost?
-Keep the update $f-Ux/2$. In a direction carried entirely by $U$,
-the first answer is now $K$ times the desired answer. Their average divided by the desired answer is
+Try changing the two systems to $F+U/K$ while keeping the
+second load $f-Ux/2$. In the limit where $U$ carries all the load,
+the first answer is $K$ times the desired answer. So the second
+load is $(1-K/2)f$, and the average of the two answers is the
+exact answer times
 \[
           \frac{K+K(1-K/2)}2=1-\frac{(K-2)^2}{4}.
 \]
 Thus a small increase in $K$ buys a first-order saving in total weight
 at a second-order cost in this direction. We take $K=25/12$, which
 also leaves room for error in the two recursive solves.
-The total weight outside the forest now falls by a factor $2/K=24/25$
-per level. We lose little accuracy. In coordinates where $F+U/K=I$
+Across both children the total weight outside the forest now falls
+by a factor $2/K=24/25$ per level. What about directions in which
+both parts carry load? In coordinates where $F+U/K=I$
 and $U/K$ is diagonal, the relative excess on a coordinate with entry $t$ becomes
 \[
         (1-Kt/4)(1+(K-1)t)-1
@@ -199,9 +206,16 @@ Write the shortfall as
  S_j(z,b;u)=\drop_{F+2U_j}(u,b)-\drop_{F+U_j}(z,b)
  =\|z\|_{F+U_j}^2-2b^\top(z-u)-\|u\|_{F+2U_j}^2 .
 \]
-The same $u_*=(F+2U_j)^{-1}b$ maximizes $S_j$ for every answer $z$.
-Thus $\E S_j\le0$ for this fixed trial implies the same bound for
-a trial chosen after seeing $z$. We use this freedom at both children.
+The lemma compares a random answer with a \emph{fixed} trial.
+To combine the two recursive guarantees we will want to choose
+both trials after seeing the answers. Usually one cannot do this
+inside an expectation. Here completing the square gives
+\[
+ S_j(z,b;u)=S_j(z,b;u_*)-\|u-u_*\|_{F+2U_j}^2,
+ \qquad u_*=(F+2U_j)^{-1}b .
+\]
+The same fixed trial is worst for every $z$. Bounding its expected
+shortfall therefore covers even a trial chosen after both solves.
 
 \subsection{Proof of Lemma~\ref{lem:drop}}\label{sec:drop}
 
@@ -227,7 +241,12 @@ We want a weighted sum of the two child shortfalls that covers the
 parent shortfall at $(x+y)/2$. How should the right trial $w$ depend on
 $x$ and $y$?
 
-First set $K=2$ and $h=0$ to see the choice. Substituting $r=b-Hx$
+There are three requirements. The terms in $b$ must cancel,
+since we have no bound on their sign. The terms in $F$ must pay
+for the correlation between $h$ and $y$. And the terms in $H$
+must leave enough to pay for the variance of $h$.
+
+First set $K=2$ and $h=0$ to find the trials. Substituting $r=b-Hx$
 in $S_{j+1}(y,r;w)$, the terms involving $H$ are
 \[
  \|y\|_H^2-2\|w\|_H^2+2x^\top H(y-w)
@@ -315,9 +334,11 @@ $1/25$ and goes to each specified child with probability $12/25=1/K$.
 Its probability of stopping at a specified descendant at distance $t$
 is exactly $K^{-t}/25$.
 
-Launching exactly 25 walks would give the right means, but learning how
-many stopped here would tell us something about the children. A Poisson
-number of walks makes the stop counts independent.
+Why not launch exactly 25 walks? If all 25 stop here, we learn
+that neither child receives a sample from this launch. Even the
+left answer can then give information about the current sample,
+where the proof used $\E[h\mid x]=0$. We draw the number of walks
+from a Poisson distribution to make all the stop counts independent.
 
 \begin{algorithm}[H]
 \caption{Generating the lists $Y$. The root receives the edges of $U$ and no walks.}
@@ -401,6 +422,12 @@ therefore returns the same value by induction, as does the average.
 Consequently the reduced recursion followed by the reverse substitution
 $z=(f_z+ax+by)/(a+b)$ implements exactly the original map.
 
+For instance, suppose the only arrival joins the two ends of a
+long path. All internal vertices can disappear before either child
+runs. Even if the edge stops here and changes just the second load,
+both children solve on a single forest edge. We recover the path
+only once, after averaging.
+
 Use a queue to repeat the eliminations, recording each for recovery.
 Store both ends of each forest edge with pointers to each other so
 that each elimination takes constant time. With $\ell$ marks at most
@@ -436,7 +463,9 @@ We could keep the diameter bounded by shortening all the old edges
 by a small fixed fraction each round. But the first edge would then
 grow exponentially heavy.
 
-So before adding each layer we toss a coin. With probability $\beta$
+We can afford exponential growth for an exponentially unlikely
+number of rounds. So before adding
+each layer we toss a coin. With probability $\beta$
 we postpone the whole frontier to a larger resistance scale. There we
 can afford longer paths. This ends the run of layers over which the
 first edge needs to grow exponentially. We will pay for the longer
@@ -533,6 +562,12 @@ attaching edges by $s$. Call the resulting forest $F$.
 At each new join of the same scale, we want the old tree to use
 only a fraction $1-\gamma$ of the available diameter. How much room
 can we make if the expected multiplier must stay at most two?
+
+We decide how heavy to make an edge only once we know how many
+layers follow it. For example, three successive joins at the same
+scale, with the last one at multiplier one, should give their
+attaching edges multipliers $(1-\gamma)^{-2},(1-\gamma)^{-1},1$
+in that order. The oldest edges have to make room twice.
 
 Read the joins backwards. Start the last join of each component at
 one. From a join with multiplier $s$, pass to each child the multiplier

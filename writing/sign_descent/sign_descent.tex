@@ -9,7 +9,7 @@
 \usepackage{lmodern}
 \usepackage{enumitem}
 \usepackage{mathtools}
-\usepackage{float}
+\usepackage{float,needspace}
 \usepackage{flafter}
 \floatstyle{ruled}
 \newfloat{algorithm}{htbp}{loa}
@@ -118,10 +118,11 @@ its weight. Either endpoint is useful. The energy change
 \[
  \sum_{e=uv} x_e w_e(f(u)-f(v))^2
 \]
-just changes sign if we negate $x$. Thus if a quarter of the coordinates
-reach either endpoint, we can delete at least an eighth of the edges.
-Any positive constant fraction would do. Finding such an $x$ with small
-energy change is called partial coloring.
+just changes sign if we negate $x$. If more coordinates reach $+1$
+than $-1$, we negate the entire vector before changing any weights.
+Thus we can delete at least half the edges whose coordinates reach
+an endpoint. We want a constant fraction to get there, with small
+energy change for every $f$. This is a partial coloring problem.
 
 How do we measure the change for all $f$ at once? For now take the
 Laplacian $L$ at the start of this round as our reference. Orient each
@@ -282,18 +283,25 @@ equal. Thus
       -\ell\left(\frac{\Tr(X^{\ell-1}E)}{Z(X)}\right)^2 .
  \label{eq:second}
 \end{align}
-To see why the interleaving of $X$ and $E$ causes no loss, diagonalize
-$X$ and write $\lambda_i$ for its eigenvalues. For nonnegative
-integers $a,b$,
+Why should an interleaved product $X^a E X^b E$ cost no more
+than $X^{a+b}E^2$ in absolute trace when $a+b$ is even?
+Diagonalize $X$, with eigenvalues $\lambda_i$, and write the
+entries of $E$ in this basis. For $s=a+b>0$, weighted AM--GM gives
+\[
+ |\lambda_i|^a|\lambda_j|^b
+ \le \frac a s|\lambda_i|^s+\frac b s|\lambda_j|^s.
+\]
+After multiplying by $E_{ij}^2$ and summing over $i,j$, the two
+sums on the right agree up to their coefficients, since $E$ is
+symmetric. The coefficients add to one. Thus
 \begin{equation}\label{eq:sandwich}
  \left|\Tr(X^a E X^b E)\right|
  \le\sum_{i,j}|\lambda_i|^a|\lambda_j|^b E_{ij}^2
- \le\sum_i|\lambda_i|^{a+b}(E^2)_{ii}
- \le \norm E^2\Tr|X|^{a+b}.
+ \le\sum_i|\lambda_i|^{s}(E^2)_{ii}
+ \le \norm E^2\Tr|X|^{s}.
 \end{equation}
-The middle inequality bounds the product by the weighted arithmetic
-mean of $|\lambda_i|^{a+b}$ and $|\lambda_j|^{a+b}$, then uses
-$E_{ij}=E_{ji}$. For $a=b=0$ it is equality. Dropping the negative
+This also holds for $a=b=0$, when the first two inequalities are
+equalities. Dropping the negative
 square in \eqref{eq:second} and using \eqref{eq:moment} gives
 $D^2\Phi(X)[E,E]\le4(\ell-1)\norm E^2$.
 
@@ -422,8 +430,16 @@ produce a whole vector of estimates using two operations.
 \item Given two vectors $u,v$, compute all $p$ numbers $u^\top A_i v$,
 in time $\costs$.
 \end{itemize}
-For a graph, the second operation will amount to finding two functions
-on the vertices and multiplying their differences across each edge.
+For a graph, why should computing $p$ different bilinear forms
+be cheap? In the normalization of Section~1, put
+$f=L^{\dagger/2}u$ and $g=L^{\dagger/2}v$. On an edge $e=ab$ we get
+\[
+ u^\top A_e v=w_e\big(f(a)-f(b)\big)\big(g(a)-g(b)\big).
+\]
+The two functions are the same for every edge. Once we have them,
+one scan gives all $p$ answers. In \cref{sec:graph} we will change
+the normalization so we can obtain the functions with ordinary
+Laplacian solves.
 
 \subsection{What needs to be accurate?}
 
@@ -445,13 +461,14 @@ even in expectation if we can control fluctuations across the walk.
 \subsection{One probe}
 
 Take a vector $\xi$ of independent uniform signs in the ambient
-coordinate basis, so $\E\xi\xi^\top=I$. For any split $a+b=\ell-1$,
+coordinate basis, so $\E\xi\xi^\top=I$. For any split into
+nonnegative integers $a+b=\ell-1$,
 \[
  \E (X^a\xi)^\top A_i (X^b\xi)=\Tr(A_iX^{\ell-1}).
 \]
 Which split should we use? For accuracy we will have to bound the
-typical squared lengths of the two vectors. These are
-$\Tr X^{2a}$ and $\Tr X^{2b}$. We can pay for moments through degree
+expected squared lengths of the two vectors on $\im S$. These are
+$\Tr X^{2a}$ and $\Tr X^{2b}$, with the traces taken on that space. We can pay for moments through degree
 $\ell$ out of $Z(X)$. Above that degree a single large eigenvalue
 can cost an extra power of its magnitude. Imposing $2a,2b\le\ell$
 leaves just the two consecutive powers $k-1,k$, where $k=\ell/2$.
@@ -473,14 +490,18 @@ Write $P_i=c_i+\xi^\top M_i(W)\xi$, where
 \[
  U=W^{k-1},\qquad V=W^k,\qquad M_i(W)=c_i V^\top V-U^\top A_iV.
 \]
-For any matrix $M$, even if it is nonsymmetric,
+To see where the randomness enters, expand a single quadratic form,
+allowing $M$ to be nonsymmetric as above.
+\[
+ \xi^\top M\xi=\Tr M+\sum_{a<b}(M_{ab}+M_{ba})\xi_a\xi_b .
+\]
+Two distinct unordered pairs leave at least one sign unpaired
+in their product, so their covariance is zero. Thus
 \begin{equation}\label{eq:variance}
  \operatorname{Var}(\xi^\top M\xi)
  =\sum_{a<b}(M_{ab}+M_{ba})^2\le2\norm M_{\Fm}^2 .
 \end{equation}
-The diagonal is deterministic and products of signs from distinct
-unordered pairs are uncorrelated. Here $\norm{\cdot}_{\Fm}$ is the
-Frobenius norm. For an average of $q$ independent probes the variance falls by a
+Here $\norm{\cdot}_{\Fm}$ is the Frobenius norm. For an average of $q$ independent probes the variance falls by a
 factor $q$. Bounding each expected absolute error by its standard
 deviation and summing gives at most $\sqrt{2/q}\sum_i\norm{M_i(W)}_{\Fm}$
 in expected $\ell_1$ error.
@@ -496,7 +517,13 @@ sizes, Cauchy--Schwarz gives
 \end{align}
 For our two powers, \eqref{eq:moment} bounds the squared norms by
 $4Z(W)$ and $Z(W)$. Also $\sum_i|c_i|=\rho\le1$ and
-$\norm{V^\top V}_{\Fm}\le\norm V_{\Fm}^2$. We have proved
+$\norm{V^\top V}_{\Fm}\le\norm V_{\Fm}^2$. Consequently
+\[
+ \sum_i\norm{M_i(W)}_{\Fm}
+ \le \rho\norm V_{\Fm}^2+\norm U_{\Fm}\norm V_{\Fm}
+ \le (\rho+2) Z(W).
+\]
+Substituting in the bound for an average gives
 \begin{equation}\label{eq:initial}
  \E\left\lVert\frac1q\sum_{j=1}^q P(W,\xi_j)-s(W)\right\rVert_1
  \le O\bigl(Z(W)/\sqrt q\bigr).
@@ -549,7 +576,7 @@ The exponents here are $\ell-4$ and $\ell-2$, both covered by
 \eqref{eq:moment}. Summing the $j$ terms gives
 $\norm{\dot U}_{\Fm},\norm{\dot V}_{\Fm}=O(\ell\norm E\sqrt{Z_0})$,
 while $\norm U_{\Fm},\norm V_{\Fm}=O(\sqrt{Z_0})$.
-Differentiate the two products in $M_i$ and use \eqref{eq:sum}:
+Differentiate the two products in $M_i$ and use \eqref{eq:sum}.
 \[
  \sum_i\norm{\dot M_i}_{\Fm}
  \le 2\rho\norm V_{\Fm}\norm{\dot V}_{\Fm}
@@ -574,8 +601,11 @@ half of the block, our bound would ask for order $B^2$ pairs at
 \emph{each} step. Instead, we might always correct from the previous
 step. A constant number of pairs now suffices for one correction,
 but a single estimate can contain the errors of nearly $B$ corrections.
-We want the frequent corrections to be short and each estimate to use
-very few of them.
+Even with $B$ pairs per correction, adding our bounds on expected
+absolute errors would give $O(Z_0/\sqrt B)$. This argument loses a
+factor of $\sqrt B$ because it allows all the errors to add with the
+same sign. We can stay within budget even with this crude analysis
+if we arrange for each estimate to use very few corrections.
 
 Start with the average of $B^2$ probes at time zero. At each local time
 $0<t<B$, let $b$ be the largest power of two dividing $t$. Form
@@ -750,14 +780,25 @@ in additive operator error. Every return of the walk reduces the
 number of terms to at most $q p_t$, for $q=1-\gamma/2<1$, even if its
 error guarantee fails. We stop when $p_t\le p_*=C_0d/a^2$.
 
+\Needspace{8\baselineskip}
 \subsection{Choosing the errors}
 
 If $m_0\le p_*$ there is nothing to do. Otherwise let $K$ be the
 least integer with $m_0q^K\le p_*$. At most $K$ rounds can run.
-We want to bound two sums. The part of the work that scans the
-remaining terms is proportional to $\sum_t p_t/\rho_t^3$.
-The cost of an operation whose price is independent of $p_t$ is
-multiplied by $\sum_t 1/\rho_t^3$.
+Recall the two vertex functions from \cref{sec:estimates}.
+Deleting half the edges halves the work of scanning them. It does
+nothing to reduce the cost of computing the two functions, since
+we keep using the same reference graph. Suppose a probe costs
+$p_t+M$ in round $t$, suppressing factors common to all rounds.
+By \cref{thm:color} we have to pay for
+\[
+   \underbrace{\sum_t p_t/\rho_t^3}_{\text{scans}}
+   \quad+\quad
+   \underbrace{M\sum_t 1/\rho_t^3}_{\text{work on the reference graph}} .
+\]
+If we split the allowed error equally, even the very first scan
+term can cost order $m_0K^3/a^3$. We would like to keep the factor
+depending on $K$ confined to the second sum.
 
 For the scans, try adding $a q^{\beta t}$ times a small constant to
 the compulsory tolerance $64\sqrt{d/p_t}$. The error allowance
@@ -966,8 +1007,8 @@ success event is unnecessary for each adaptive right-hand side.
 Set $a=\eps/4$, $d=n$, $p_*=C_0n/a^2$. Return if at most $p_*$
 edges remain.
 \item If more than $n\log n/\eps^2$ edges remain, sample with
-$\delta=\eps/8$ as in \cref{sec:preprocess}. Let $L$ be the resulting
-Laplacian and $m_0$ its edge count. Return this graph if $m_0\le p_*$.
+$\delta=\eps/8$ as in \cref{sec:preprocess}. Let $L$ be the Laplacian
+after this step, whether or not we sampled, and $m_0$ its edge count. Return this graph if $m_0\le p_*$.
 \item Construct $W,D$ for $L$ and fix $R=DW/8$. Let $q=1-\gamma/2$,
 $K=\min\{j:m_0q^j\le p_*\}$ and $t=0$. Choose even
 $\ell=\Theta(\log n)$ as above.

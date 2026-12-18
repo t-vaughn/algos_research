@@ -26,7 +26,7 @@
 \setlength{\abovedisplayshortskip}{4pt plus 2pt minus 1pt}
 
 An edge arrives. We may give it any nonnegative weight. How many
-emph{earlier} edges must we reweight to keep a spectral sparsifier?
+\emph{earlier} edges must we reweight to keep a spectral sparsifier?
 Deleting an edge counts as one change, as does bringing back an edge
 whose weight was zero. The number of old weights changed at an arrival
 is its \emph{recourse}.
@@ -73,15 +73,20 @@ add at most one new edge in the same step. The total drops by at least
 $1-1/q$, too much for both totals to lie in $[1-\eps,1+\eps]$ when
 $2\eps<1-1/q$.
 
-The fix is easy. Each time we add a new edge, reduce the old weight
+For this bundle there is a simple schedule. Each time we add a new edge, reduce the old weight
 by $1/q$. We edit the same edge $q$ times, yet the whole transition
 takes only $2q$ edits. What would be expensive is to divide
 \emph{every} weight into many small pieces.
 
-In general, at the halfway point we want to have removed about half the old
-Laplacian and added half the new one. We can cut some edges in two
-to do this, then repeat within each half. How many extra pieces
-does this create over the entire recursion?
+For general matrices, interpolating between old and new weights
+keeps the approximation throughout, but even one interpolation step
+can touch every term. We only need to track the interpolation in
+\emph{sum}. At the halfway point, for instance, we want to have
+removed about half the old matrix and added about half the new one.
+Try to put each term entirely in the first half or entirely in the
+second. Split only the terms we cannot place this way. Then repeat
+within each half. How many extra pieces can we afford over the
+entire recursion?
 
 \begin{lemma}\label{order}
 Let $S$ be the sum of $p$ positive semidefinite terms of order $d$.
@@ -105,7 +110,9 @@ within $\eta$. Identify each list with its sum. Apply Lemma~\ref{order}
 to each list separately. For each group in order, remove its pieces
 of $A$ one at a time, then add its pieces of $B$ one at a time.
 If a term occurs in both lists, publish the sum of its remaining old
-weight and its newly added weight.
+weight and its newly added weight. The two edits on an arrival
+are simply the next two in this order. They can both be removals,
+or the last addition in one group and the first removal in the next.
 
 After $l$ groups put $u=l/2^J$. Throughout the next group the amount
 removed is within $\eta A$ of $uA$ and the amount added is within
@@ -175,6 +182,7 @@ In either case we pay at most one copy of $E$ in either direction,
 then continue in just one child.
 
 \paragraph{Choosing the allowances.}
+A split turns one piece into two, so it adds exactly one edit.
 If node sums at depth $j$ are $O(2^{-j})S$, the two costs of this
 level, up to constants, are
 \[
@@ -223,13 +231,19 @@ and the sum of their inverse traces at most its initial value $2d/t$.
 While more than half the terms are unsigned, sum
 $\tr(A(X_+^{-1}+X_-^{-1}))$ over them. Their sum as matrices is at
 most $I$, so the total is at most $2d/t$. Some unsigned $A$ therefore
-has score at most $4d/(pt)=t$. For either slack $X$,
+has score at most $4d/(pt)$. We want this upper bound to be
+at most the allowance $t$, which explains the choice
+$t=2\sqrt{d/p}$. For either slack $X$,
 the eigenvalues $q$ of $X^{-1/2}AX^{-1/2}$ lie in $[0,t]$. Since
 $1+tq-q>0$ and
 \[
        \tfrac12\big((1+tq+q)^{-1}+(1+tq-q)^{-1}\big)\le1,
 \]
 the average of the two possible new inverses is at most $X^{-1}$.
+Indeed the scalar inequality, after clearing the positive
+denominators, says $q^2\le tq(1+tq)$, which follows from $q\le t$.
+Diagonalize $X^{-1/2}AX^{-1/2}$ to apply it and conjugate back by
+$X^{-1/2}$.
 The two slacks get opposite signs, but each sees both choices in
 the average. Choose the sign for which the sum of inverse traces
 does not increase. Finally $P\preceq I$, so positivity of the slacks
@@ -320,9 +334,11 @@ at least $n/12-2^{t-i}r_i/6$ edges at time $t$.
 
 How long does a matching stay expensive? At age $t-i$ a single
 increase can exempt at most $2^{t-i}$ edges from the count.
-Look back $l$ phases. We gain $nl/12$ edges at each observation
-time, and any one increase costs us at most
-$(1+2+\cdots+2^{l-1})/6$ over \emph{all} those times.
+At each time $t\ge l$, count only the last $l$ matchings. Their
+lower bounds start at $nl/12$ in total. An edge of matching $i$
+can lower this count only at times $i,i+1,\ldots,i+l-1$, by at most
+$1/6,2/6,\ldots,2^{l-1}/6$, respectively. Charging an increase even
+before it happens lets us use this same sum for every edge.
 We can therefore afford $2^l$ of order $k$, the number of phases.
 Put $l=\lfloor\log_2 k\rfloor$. Sum over the last $l$ matchings
 and then over $t=l,\ldots,k$. Since $\sum_i r_i\le s$, this gives
@@ -405,8 +421,9 @@ combine parallel edges exactly on one representative per pair.
 Henceforth $\eta=\eps/4>1/(4\sqrt n)$ and $d=n$.
 
 \paragraph{Keeping a private summary.}
-A fresh static sparsifier must still approximate the original
-prefix. Repeatedly sparsifying the last published answer together
+The public graph is allowed error $\eps$, but the starting
+list of the next transition needs error $\eta=\eps/4$. Moreover
+its error must be measured against the entire original prefix. Repeatedly sparsifying the last published answer together
 with the latest block would charge another error at every rebuild.
 Instead, store one summary for each nonzero bit of the number of
 completed blocks. When two summaries represent the same number of
@@ -469,9 +486,11 @@ matrices $r_e A_e$ and set
 \[
                     x_e\gets x_e\pm r_e z_e .
 \]
-Either global sign stays in the interval. One sign finishes at
-least $p/8$ indices, since each $z_e=-1$ can reach an endpoint
-with one of the signs. Choose it. The change on the left is bounded
+Either global sign stays in the interval. For example, if $x_e=3/5$ and $z_e=-1$, the two choices give
+$1/5$ and $1$. At $x_e=-3/5$ it is the opposite choice that
+finishes the edge. We must use one sign for the whole vector to keep
+the matrix bound. Since at least $p/4$ entries have $z_e=-1$,
+one of the two choices finishes at least $p/8$ indices. Use it. The change on the left is bounded
 in both directions by $(C_1/2)\sqrt{n/p}\,S$. Reading the calls
 backwards again gives $O(\sqrt{n/b_j})S$ total error and at most
 $b_j$ split edges. The smallest $b_j$ is $\Omega(Cn/\sqrt\eta)$,

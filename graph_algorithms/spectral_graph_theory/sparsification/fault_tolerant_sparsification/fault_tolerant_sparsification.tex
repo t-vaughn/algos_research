@@ -37,12 +37,19 @@ The multiplier $z_i$ is chosen before we know $F$.
 
 There are two dangers. A deletion could remove nearly all the
 original mass in some direction. Or it could remove a term to which
-the sparsifier gave a very large weight. Write $R$ for the sum of the terms we decide to sparsify,
-keeping all others exactly. If the error on $R$ is at most
-$\eps R/2$ in either direction and the error on each term is at
-most $\eps R/(2f)$ for $f>0$, deleting $f$ terms costs at most
-the other half of the budget. This works provided $R$ is still
-dominated by the true sum \emph{after} any $f$ deletions.
+the sparsifier gave a very large weight. To separate these issues,
+keep some terms at their original weights. Write $R$ for the sum of
+the others and $G_F$ for the true sum after the deletions. If
+$E_i=(z_i-1)A_i$, the error after deletion is exactly
+\[
+                  \sum_i E_i-\sum_{i\in F}E_i .
+\]
+We can spend half the error budget on each sum. It suffices to
+bound the first by $\eps R/2$ in either direction and each $E_i$
+by $\eps R/(2f)$ when $f>0$. The catch is that these bounds use
+one fixed matrix $R$, whereas the guarantee is relative to $G_F$.
+Which terms should we keep exactly so that $R\preceq G_F$ for
+every $F$?
 
 \section{Keeping a reference sum valid after deletions}
 From any list we can select at most $2d$ terms whose sum dominates
@@ -62,13 +69,15 @@ eigenvalues of $S^{-1/2}AS^{-1/2}$. For any unselected $B$,
 Thus $B\preceq S'\preceq S$. This is a determinant exchange proof
 of the spectral spanner property.
 
-Select and set aside $2f$ such lists in succession, giving each
-selected term its original weight. Stop if all terms are exhausted.
-Write $R$ for the remaining sum and $G_F$ for the full sum after
-deletions. At least $f$ disjoint selected lists survive intact.
-Each dominates any one missing term of $R$. Assign a different
-intact list to each such term. Together with the surviving terms of
-$R$ this proves
+Set aside one such list, remove it from consideration and repeat
+until we have $f$ lists or run out of terms. Give all selected terms
+their original weights. If we run out, $R=0$ and we are done.
+Otherwise each list dominates every term remaining in $R$.
+
+Suppose $q$ deletions hit $R$. At most $f-q$ lists are damaged,
+so at least $q$ survive intact. Assign a different intact list to
+each missing term. Adding these lists to the surviving terms of $R$
+proves
 \[
                          R\preceq G_F .
 \]
@@ -78,10 +87,15 @@ errors in the fixed metric of $R$.
 \section{Limiting the error on an individual term}
 Work on the image of $R$, whitened to identity. Use the same
 symbols for the whitened remaining terms. Set
-$\tau=\eps/(4\max(1,f))$. Whenever a current term has operator
-norm greater than $\tau$, freeze it permanently. While more than
-$K=C d/\eps^2$ unfrozen terms remain, use a partial signing on
-those $p$ terms. Delete the negative terms, double the positive
+$\tau=\eps/(4\max(1,f))$. Even a term of negligible initial
+weight can reach norm $2\tau$ by repeated doublings. This is why
+we set the threshold at half the allowance for one deletion.
+Before each round freeze every term whose current
+norm exceeds $\tau$. Keep its current weight for the rest of the
+algorithm. The test is just whether $\tau I$ minus the term is
+positive semidefinite. While more than
+$K=C d/\eps^2$ positive-weight unfrozen terms remain, use a partial
+signing on those $p$ terms. Delete the negative terms, double the positive
 terms and keep the unsigned terms. Choose the global sign to
 delete at least $p/4$.
 
@@ -128,9 +142,10 @@ Hadamard's inequality on the total sum therefore bounds any
 determinant by $(md)^r\prod h_j^2$. Exchange a term whenever
 this more than doubles the determinant. After $O(r\log(2md))$
 exchanges none is possible. Now the same argument gives
-$B\preceq3S$ since $\det(S'+B)\le 2\det S$. Take $4f$ lists
-instead of $2f$ and assign three intact lists to each missing term.
-All other steps are unchanged.
+$B\preceq3S$ since $\det(S'+B)\le 2\det S\le4\det S'$ implies
+$\tr((S')^{-1}B)\le3$. Take $3f$ lists in place of $f$.
+If $q$ missing terms belong to $R$, then at least $2f+q\ge3q$
+lists survive. Assign three to each missing term.
 
 \section{Why the bound is sharp}
 Take the unweighted clique and let $d=n-1$. At a vertex with $k$

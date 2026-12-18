@@ -51,9 +51,16 @@ The input entries are integers of magnitude polynomial in $n+m$.
 \section{Sharing and recovering block products}
 
 Computing each requested dot product separately costs $O(wd)$.
-To share work we modify the construction of Karingula and
-Lovett~\cite{KL26}. First split the middle dimension into four
-parts. For a block product $C=UV$ with $R$ block rows and $S$
+The saving in \eqref{eq:selected_entry_bound} is easiest to see
+when the requested entries are numerous but still a small fraction
+of the matrix. For example, if $n=m$, $w=n^2/\sqrt d$ and
+$\tau=1/8$, the second term is $n^2/d^{1/8}$. We can spend less
+than the cost of writing down the whole matrix, provided we can
+also afford the first term for preparing the inputs.
+
+To share work across requests we modify the construction of
+Karingula and Lovett~\cite{KL26}. First split the middle dimension
+into four parts. For a block product $C=UV$ with $R$ block rows and $S$
 block columns, we need
 \[
            C_{r,c}=\sum_{\ell=1}^4 U_{r,\ell}V_{\ell,c}.
@@ -63,11 +70,12 @@ block, and still recover a single entry cheaply?
 
 Suppose we add several left factors together, do the same on
 the right and multiply the sums. Each output gets its intended
-product along with all the cross terms. We can afford one private
-multiplication per output to remove them, provided the shared
-products cost very little per output. This suggests giving each
-output a fixed number of products while making the number of
-outputs using each product arbitrarily large.
+product along with all the cross terms. Subtracting those terms
+separately would wipe out the saving. Instead we will arrange
+that, after adding a few shared products for one output, all its
+unwanted terms factor as a \emph{single} product. We can afford
+one such private correction per output if enough outputs reuse
+each shared product.
 
 \paragraph{The grid and its output addresses.}
 Consider the $k$-dimensional grid $[9]^k$. We use nine slots so
@@ -77,16 +85,18 @@ one row and one column of checksums. Regard each coordinate line
 block, and each grid point as a shared multiplication. Every line has
 nine points, but every point belongs to $k$ lines. Hence
 $k9^{k-1}$ outputs use just $9^k$ shared products, or $9/k$ per
-output. For $k=2$, these are the rows, columns, and intersections of a
-$9\times9$ grid. Increasing the dimension increases the number of outputs
-that can reuse the product at any point.
+output. For $k=2$, for example, the $18$ outputs are the rows and
+columns of a $9\times9$ grid, and each of the $81$ products
+serves its row and column. Increasing $k$ lets more outputs
+reuse the product at any point while each output still reads
+just nine products.
 
 To make this incidence pattern compatible with matrix multiplication,
 regard each grid coordinate as a pair in $[3]^2$ and write
 \[
 z=((a_1,b_1),\ldots,(a_k,b_k)),\qquad a_h,b_h\in[3].
 \]
-A line in direction $h$ fixes all pairs except $(a_h,b_h)$; let
+A line in direction $h$ fixes all pairs except $(a_h,b_h)$. Let
 $a_{-h}$ and $b_{-h}$ denote the tuples of the remaining first and
 second coordinates. Assign that line the output-matrix address
 \begin{equation}\label{eq:selected_line_address}
@@ -99,10 +109,10 @@ coordinate lines. The nine points on a line, obtained by varying
 $(a_h,b_h)=(i,j)$, will provide the nine terms indexed by
 $(i,j)\in[3]^2$.
 
-The asymmetric labeling is deliberate: a left input belongs to a matrix
-row, governed by the $a$-coordinates, while a right input belongs to a
-matrix column, governed by the $b$-coordinates. This is what will make
-the interference from other lines manageable.
+The important choice is to keep the $a$-coordinates in the row
+address and the $b$-coordinates in the column address. When we
+move along a line by changing just one $a$-coordinate, all
+column addresses stay fixed. That will let us cancel cross terms.
 
 \paragraph{What we multiply at a grid point.}
 We will encode the four left blocks of each row $r$ in a $3\times3$
@@ -113,7 +123,7 @@ matrix row $r$, and $Q_c$ only on matrix column $c$.
 
 At a grid point $z$, one line passes in each direction $h$. That line
 uses entry $(a_h,b_h)$ from the two tables associated with its output.
-We pool all $k$ contributions into a single smaller matrix product:
+We pool all $k$ contributions into a single smaller matrix product.
 \begin{equation}\label{eq:selected_grid_product}
 \begin{aligned}
 A_z&=\sum_{h=1}^kP_{(h,a_{-h})}(a_h,b_h),\\
@@ -146,18 +156,16 @@ $z^{ij}$ for its point with $(a_h,b_h)=(i,j)$. Our line contributes
 $P_r(i,j)$ and $Q_c(i,j)$ there. For every other direction
 $\ell\ne h$, its table position $(a_\ell,b_\ell)$ stays fixed as
 $(i,j)$ varies. Its left table is indexed by $(\ell,a_{-\ell})$,
-which can change with $i$ but not $j$; its right table is indexed by
+which can change only with $i$. Its right table is indexed by
 $b_{-\ell}$, which can change with $j$ but not $i$. Summing all
 foreign contributions gives
 \begin{equation}\label{eq:selected_error_form}
 A_{z^{ij}}=P_r(i,j)+x_i,\qquad
 B_{z^{ij}}=Q_c(i,j)+y_j
 \end{equation}
-for some blocks $x_i,y_j$. Thus the entire interference is
-\emph{separable}: the unwanted left factors depend only on the first
-coordinate of the slot and the unwanted right factors only on the
-second. We next choose the padding so that this special interference
-can be removed with one correction product.
+for some blocks $x_i,y_j$. In particular, a whole column of the
+left table is multiplied by the same unwanted right factor $y_j$.
+This tells us how to pad it.
 
 \paragraph{Checksums and the decoder.}
 To recover $C_{r,c}$, we want the mixed terms to vanish when the nine
@@ -210,15 +218,15 @@ For our fixed line, expand the nine shared products. By
 The two mixed sums vanish, and the remaining interference factors
 as one product. The zero borders give $x_i=A_{z^{i3}}$ and
 $y_j=B_{z^{3j}}$, so this last product can be formed from the
-same pooled input factors. Subtracting it recovers our output:
+same pooled input factors. Subtracting it recovers our output.
 \begin{equation}\label{eq:selected_grid_decoder}
 C_{r,c}=\sum_{i,j\in[3]}W_{z^{ij}}
 -\Bigl(\sum_{i=1}^3A_{z^{i3}}\Bigr)
  \Bigl(\sum_{j=1}^3B_{z^{3j}}\Bigr).
 \end{equation}
 The identity holds for every output line. Each uses nine grid-point
-products and one private correction; the grid-point products are
-computed only once for all lines through their points. Thus the full
+products and one private correction. We compute each grid-point
+product once for all lines through its point. Thus the full
 $R\times S$ block product uses
 \begin{equation}\label{eq:selected_child_count}
 T=\underbrace{9^k}_{\text{shared}}+
@@ -246,9 +254,11 @@ request these entries, merging identical requests to a shared child.
 For example, two output lines through $z$ may both request local
 entry $(i,j)$. They send just one request for $W_z(i,j)$, but
 each still needs its own private correction. If their local
-positions differ, both requests to $W_z$ survive. At middle dimension one, the remaining requests
-are scalar multiplications, and the decoder reconstructs the answers
-on the way back up.
+positions differ, both requests to $W_z$ survive. Sort the requests
+by child and local position to merge duplicates, keeping a pointer
+from every use to the surviving request. At middle dimension one
+we multiply the two indicated scalars per request. On the way
+back up, each parent follows its ten pointers to apply the decoder.
 
 \paragraph{Measuring how much sharing survives.}
 Consider a subproblem with $z$ requested scalar entries among $s$
@@ -257,7 +267,7 @@ matrix, so together they have $s$ possible positions and receive
 exactly $z$ requests. A request can reach nine shared children, but
 there are only $9^k$ shared child matrices, each with $s/(RS)$
 positions. Thus the shared children have a total of $(9/k)s$
-possible positions and receive at most $9z$ requests:
+possible positions and receive at most $9z$ requests.
 \[
 \begin{array}{c|cc}
 &\text{requests}&\text{possible positions}\\\hline
@@ -289,19 +299,21 @@ Consequently, writing $\Phi_j$ for the potential at depth $j$,
 \Phi_{j+1}\le\left(1+\frac9{\sqrt{k}}\right)\Phi_j,
 \qquad \Phi_0=\sqrt{NMw}.
 \end{equation}
-The factor tends to one as $k$ grows, precisely because the potential
-captures the reuse that a naive request count would miss.
-With $t=\log_4 D$ levels, the leaf multiplications and the work of
-reconstructing requested entries take
+At each level we create at most ten records per distinct request
+before sorting. Thus $\sum_{j=0}^t\Phi_j$ pays, up to logarithmic
+factors, for sending requests down, doing the leaf multiplications
+and reconstructing answers. With $t=\log_4 D$ levels this costs
 \[
 \widetilde O\!\left(\sqrt{NMw}
        \left(1+\frac9{\sqrt{k}}\right)^t\right).
 \]
 
 \paragraph{Preparing the smaller matrices.}
-The potential bounds the multiplication and reconstruction work, not
-the cost of constructing child inputs. Every child input entry is a
-signed sum of $O(k)$ parent entries. We prepare the inputs of
+We still need to construct the child inputs. Each pooled entry
+sums $k$ terms, each involving at most two parent entries.
+A private correction sums only three such pooled entries on
+either side. Thus every child input entry is a signed sum of
+$O(k)$ parent entries. We prepare the inputs of
 \emph{all} children, including those without requested entries.
 This cost gives the additive term in the theorem.
 
@@ -330,9 +342,9 @@ preparing all child inputs costs $O_k((N+M)D^\kappa)$.
 
 \Needspace{12\baselineskip}
 \paragraph{Choosing the parameters.}
-The two bounds explain the parameter choice: larger $k$ reduces the
-cost of following requests but increases the cost of preparing the
-child matrices. Choose
+Increasing $k$ reduces the cost of following requests but
+increases the cost of preparing the child matrices. We need
+only bring the growth per level down to $4^\tau$. Choose
 \[
 k=\max\left\{4,\left\lceil
 \left(\frac9{4^\tau-1}\right)^2\right\rceil\right\}.
@@ -349,16 +361,53 @@ $d^\kappa\le\min\{n,m\}$ keeps the padded dimensions at
 $N=O_k(n)$ and $M=O_k(m)$. Each level introduces only $O(k)$
 additions per entry, so the intermediate integers still have
 $O_k(\log(n+m))$ bits. Combining the two costs proves
-\eqref{eq:selected_entry_bound}; the case $d=1$ is immediate.
+\eqref{eq:selected_entry_bound}. The case $d=1$ is immediate.
 
-\paragraph{Improved constants.}
-The same idea works with $q\times q$ checksum tables, starting from
-$(q-1)^2$ products. The grid then has side length $q^2$, and each
-recursion level reduces the middle dimension by a factor of
-$(q-1)^2$. Taking $q=4$ instead of $q=3$ slightly improves the
-parameters: in the regime $n=m=N$ and $w=N^2/\sqrt d$,
-optimizing them increases the exponent saving from approximately
-$0.0001816$ to $0.0002050$. We use $q=3$ for simpler notation.
+\section{The saving for a square output}
+Return to $n=m=L$ and $w=\lfloor L^2/\sqrt d\rfloor$. The
+geometric mean gave equal weight to the two columns of the
+request table. In this regime we can save more by giving extra
+weight to the bound on possible positions.
+
+Allow a $q\times q$ checksum table with $q=3$ or $4$.
+Split the middle dimension into $B=(q-1)^2$ parts. Fill the
+leading square of each table in the same order and complete the
+columns of the left table and the rows of the right table as in
+\eqref{eq:selected_checksum_tables}. Keep the other borders zero.
+The decoder uses $q^2$ shared products and one correction.
+The grid now gives
+\[
+ R=kq^{k-1},\quad S=q^{k-1},\quad T=(k+q^2)q^{2k-2},\quad
+ \kappa=\left\lceil\log_B\big((k+q^2)q^{k-1}\big)\right\rceil.
+\]
+The preparation bound follows as before with $B$ in place of four.
+
+Use $\sum_v z_v^{1-\theta}s_v^\theta$ for $0<\theta<1$.
+By H\"older's inequality, the private children still contribute
+at most their parent's term. The shared children contribute at most
+\[
+ (q^2z)^{1-\theta}(q^2s/k)^\theta
+ =\frac{q^2}{k^\theta}z^{1-\theta}s^\theta .
+\]
+At the root the potential is $O_{q,k}(L^2/d^{(1-\theta)/2})$,
+and it grows by at most $1+q^2/k^\theta$ per level. Hence the
+total time is
+\[
+ \widetilde O_{q,k}(Ld^\kappa+L^2/d^\beta),\qquad
+ \beta=\frac{1-\theta}{2}-\log_B(1+q^2/k^\theta).
+\]
+For $\beta>0$ balance the terms by taking
+$d=\lfloor L^{1/(\kappa+\beta)}\rfloor$, which ensures
+$d^\kappa\le L$. The resulting exponent of $L$ is $2-\eta$,
+where $\eta=\beta/(\kappa+\beta)$. For example, these choices
+give the following savings, rounded in the last two columns.
+\begin{center}
+\begin{tabular}{rrrrrr}
+$q$ & $k$ & $\theta$ & $\kappa$ & $\beta$ & $\eta$\\ \hline
+3 & 403 & 0.70555 & 323 & 0.05865645 & 0.0001816\\
+4 & 445 & 0.70315 & 283 & 0.05801796 & 0.0002050
+\end{tabular}
+\end{center}
 
 \section*{AI Methodology}
 

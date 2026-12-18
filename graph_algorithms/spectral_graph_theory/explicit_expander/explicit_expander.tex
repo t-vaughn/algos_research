@@ -40,8 +40,11 @@ at least $1/13$. For powers of two the conductance is at least $1/10$.
 
 \section{The construction}
 Gabber and Galil~\cite{GG} use permutations of pairs of residues.
-We use ten involutions on binary words. We want a coin toss to randomize
-a low bit, and a shift to carry this randomness to higher bits.
+We want to randomize a low bit with a coin toss and shift that
+randomness to higher bits. A shift alone loses the highest bit and
+cannot be reversed. Instead, keep one word unchanged and XOR its
+shifted copy into the other words. Applying this operation twice
+restores every word. Thus we can use it to define undirected edges.
 
 Start with $N=16^k$ vertices, where $k\ge1$. A vertex is a list of
 five $k$-bit words $x_0,\ldots,x_4$ with XOR zero, so any four
@@ -66,6 +69,9 @@ the step? For $j>0$ the answer is $x_{1,j}\oplus x_{0,j-1}$, the
 parity of two input bits, one a column lower. For $j=0$ it is
 $x_{1,0}\oplus b$, where $b$ is one for heads and zero for tails.
 The low bit is therefore uniform for every starting vertex.
+This says little about several bits together. For example, the same
+coin flips both neighbors of the source on heads, so their low-bit
+parity is completely unchanged.
 
 Following a single bit backwards has already led us to two bits.
 Following a parity is easier. Each selected bit contributes a parity,
@@ -108,6 +114,7 @@ one. Since the move is its own inverse, it also raises it by at most one.
 word as the source halves the factor or gives zero. The other three
 choices leave $j$ unchanged. The two copies cancel, and column $j+1$
 can only toggle $x_{i,j}$, so it cannot erase both selected bits.
+If it adds a third bit, complementing the selection leaves two.
 \end{itemize}
 This also explains the choice of $2^j$. With a weight $a^j$ for $a>1$ the two
 cases give factors at most $(4/a+a)/5$ and $(2/a+3)/5$.
@@ -141,8 +148,12 @@ $16^k\ge N$. Retain the first $\log_2 N$ bits of the four free words,
 reading column by column from low to high. Even in a partially
 retained column, a bit changes only according to the complete
 column below it. Thus every move is well defined on these shorter
-labels, and the low column still distinguishes the moves. Each
-move pairs the completions of one label bijectively with the
+labels. For instance, when $N=32$ we keep column zero and
+$x_{0,1}$. Even if the source is $x_4$, we can update $x_{0,1}$
+using just the XOR of the four retained low bits. The low column
+still distinguishes all ten moves.
+
+Each move pairs the completions of one label bijectively with the
 completions of its neighbor. Lifting a set by taking all completions
 therefore multiplies both its size and its edge boundary by $16^k/N$.
 Thus $|\partial S|\ge |S|$ for $|S|\le N/2$, giving conductance at
@@ -169,8 +180,12 @@ on this side, and each old vertex has at most two new neighbors.
 Thus this side has volume at most $10m+2m+b\le13b$, as desired.
 
 Storing the four free words separately lets us compute each neighbor
-in constant time on a word RAM with $\Theta(\log n)$-bit words. Listing
-the edges and subdividing the chosen ones therefore takes $O(n)$ time.
+in constant time on a word RAM with $\Theta(\log n)$-bit words.
+Number the vertices by concatenating the retained portions of the
+four words. For each move, list an edge only at its smaller endpoint.
+For the two chosen moves replace the first $n-N$ edges so listed by
+two-edge paths, assigning new labels consecutively. This takes $O(n)$
+time.
 
 \Needspace{11\baselineskip}
 \section*{AI Methodology}

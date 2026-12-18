@@ -43,7 +43,9 @@ Consider the game
  \min_{x\in\boxset}\max_{y\in\Delta_d}\Phi(x,y),\qquad
  \Phi(x,y)=x^\top Ay+c^\top x-b^\top y,
 \]
-where $\Delta_d$ is the set of distributions on $d$ columns.
+where $A\in\mathbb R^{n\times d}$ and $\Delta_d$ is the set of
+distributions on the $d$ columns. We count scalar arithmetic and
+exponentials at unit cost.
 Write $L=\|A\|_{1\to1}=\max_j\sum_i|A_{ij}|$.
 For distributions $p,q$ with $q>0$ write $\psi(p)=\sum_j p_j\log p_j$
 with $0\log 0=0$, and let $D_\psi$ denote relative entropy,
@@ -88,15 +90,22 @@ Our first goal is the weaker bound with $r(u,p)$ on the right.
 It suffices to keep $\min J_t\ge0$. We will recover the final entropy
 term by maximizing over $p$ once, after the last step.
 
-The last two payoffs cancel at $(x_t,y_t)$. If $(x_t,y_t)$ minimized $J_t$, we would have
+What would make the minimum nondecreasing? At the new pair
+$(x_t,y_t)$, the two payoffs we just added cancel. This gives us
+one point where $J_t$ is at least the old minimum. If we could make
+that point a minimizer of $J_t$, we would have
 \begin{equation}\label{eq:ideal}
  \min J_t=J_t(x_t,y_t)=J_{t-1}(x_t,y_t)\ge\min J_{t-1}.
 \end{equation}
 Since $J_0=r\ge0$, this would suffice. The difficulty is that $J_t$ depends on the pair we are trying to compute.
 
-Start with $y_0=\pi$. To choose $x_t$, substitute $q=y_{t-1}$ for $y_t$ in both the new payoff
-and the regularizer. Once we have $x_t$, the only unknown term of $J_t(x_t,p)$ is $\Phi(x_t,y_t)$,
-which is constant in $p$. Thus we can minimize over the simplex exactly. Our two updates are
+We only have to guess one of the two decisions. Start with
+$y_0=\pi$ and predict that the column player will repeat $q=y_{t-1}$.
+Use this guess to minimize over the box, both in the new payoff and
+in the regularizer. Now look at $J_t(x_t,p)$. The only term still
+involving the unknown $y_t$ is $\Phi(x_t,y_t)$, constant in $p$.
+So we can compute the true simplex minimizer in one pass, with no
+iteration between the two players. Our updates are
 \begin{equation}\label{eq:step}
  x_t\in\arg\min_{u\in\boxset}\bigl(J_{t-1}(u,q)+\Phi(u,q)\bigr),\qquad
  y_t=\arg\min_{p\in\Delta_d} J_t(x_t,p).
@@ -110,7 +119,8 @@ $\ip{A(y-q)}{h}=\sum_{i,j}A_{ij}(y_j-q_j)h_i$.
 The bound in~\eqref{eq:gap} suggests using relative entropy on the simplex. Since $(s\log s)''=1/s$,
 the quadratic term of $D_\psi(y,q)$ around $q>0$ is $\tfrac12\sum_j(y_j-q_j)^2/q_j$.
 Splitting each product to match these weights tells us which quadratic to use on the box.
-Write $B_{ij}=|A_{ij}|$. By QM--GM and $\sum_i B_{ij}\le1$, we obtain
+Write $B_{ij}=|A_{ij}|$. Using $ab\le a^2+b^2/4$ with $a=|y_j-q_j|/\sqrt{q_j}$
+and $b=\sqrt{q_j}|h_i|$, and then $\sum_i B_{ij}\le1$, gives
 \begin{equation}\label{eq:split}
  |\ip{A(y-q)}{h}|
  \le\sum_{i,j}B_{ij}\left(\frac{(y_j-q_j)^2}{q_j}+\frac{q_jh_i^2}{4}\right)
@@ -123,7 +133,9 @@ This leads to a variant of Sherman's regularizer~\cite{She17}. With squares take
  a(u)=\tfrac14 B^\top u^2,\qquad
  r(u,p)=\tfrac14\sum_i(Bp)_iu_i^2+8D_\psi(p,\pi)=\ip{p}{a(u)}+8D_\psi(p,\pi).
 \end{equation}
-Here $0\le a_j(u)\le\tfrac14\sum_i B_{ij}\le\tfrac14$ on the box. When $y_j$ is much larger than $q_j$,
+Here $0\le a_j(u)\le\tfrac14\sum_i B_{ij}\le\tfrac14$ on the box.
+The entropy coefficient will pay for two changes of distribution,
+from the prediction $q$ to $y$ and from $y$ to the test point $p$. When $y_j$ is much larger than $q_j$,
 entropy need not control $(y_j-q_j)^2/q_j$. We will see that the change in the quadratic supplies the missing weight.
 
 \paragraph{Computing the updates.}
@@ -158,8 +170,14 @@ of~\eqref{eq:gap} and maximize that side over $p$. Only the column payoffs and e
  \rho=\arg\max_{p\in\Delta_d}\bigl(\ip{A^\top X_T-Tb}{p}-8D_\psi(p,\pi)\bigr),\qquad
  \rho_j\propto\pi_j\exp\left(\frac{(A^\top X_T-Tb)_j}{8}\right).
 \end{equation}
-The average $\bar y$ uses $y_T$ from~\eqref{eq:updates}. Each step takes two passes over the nonzeros of $A$,
-one for the products with $A,B$ and one for those with $A^\top,B^\top$, plus $O(n+d)$ work.
+In particular, the last step produces \emph{two} distributions
+from the same column scores. Subtract $a(x_T)$ before exponentiating
+to get $y_T$ for the average, and use the uncorrected scores for
+$\rho$. Each step takes two passes over the nonzeros of $A$. In the
+first, compute $A(Y_{t-1}+q)$ and $Bq$. Set $X_t=X_{t-1}+x_t$ before
+the second pass, which computes $A^\top X_t$ and $B^\top x_t^2$.
+Only after normalizing $y_t$ do we set $Y_t=Y_{t-1}+y_t$.
+Both sums start at zero. The remaining work is $O(n+d)$ per step.
 
 \section{Paying for the prediction error}\label{sec:analysis}
 
@@ -204,7 +222,9 @@ Put $v_i=|h_i|/2$. Since $|p_j-q_j|\le d_j+e_j$, entry $(i,j)$ contributes at mo
 \[
  B_{ij}\left(-q_jv_i^2+2d_jv_i+\tfrac14(d_j+e_j)|u_i^2-x_i^2|\right).
 \]
-To get the denominators in~\eqref{eq:entropy} when we apply QM--GM, we want weight $m_j$ on $v_i^2$.
+To see what is missing, maximize $a v-m_jv^2$ in $v$.
+The answer $a^2/(4m_j)$ has exactly the denominator
+in~\eqref{eq:entropy}. So we want weight $m_j$ on $v_i^2$.
 We are short by at most $d_j+e_j$, since $q_j+d_j\ge y_j$ and $y_j+e_j\ge p_j$.
 
 This is where we use the box constraint. The points $u_i$ and $x_i$ are $2v_i$ apart in $[-1,1]$,
@@ -213,12 +233,15 @@ so their midpoint lies in $[-1+v_i,1-v_i]$. Thus
  \tfrac14|u_i^2-x_i^2|=v_i\left|\frac{u_i+x_i}{2}\right|\le v_i-v_i^2.
 \]
 Multiplying $-v_i^2$ by $d_j+e_j$ supplies the missing weight. The expression in parentheses is at most
-\begin{align*}
+\[
+\begin{aligned}
  -q_jv_i^2+2d_jv_i+(d_j+e_j)(v_i-v_i^2)
  &=(3d_j+e_j)v_i-(q_j+d_j+e_j)v_i^2\\
  &\le (3d_j+e_j)v_i-m_jv_i^2.
-\end{align*}
-Split the quadratic in proportion to the linear coefficients $3$ and $1$. By QM--GM as in~\eqref{eq:split},
+\end{aligned}
+\]
+Split the quadratic in proportion to the linear coefficients $3$ and $1$.
+Maximizing the two quadratics separately gives
 \[
  (3d_j+e_j)v_i-m_jv_i^2
  =3\left(d_jv_i-\frac{m_jv_i^2}{4}\right)
@@ -233,8 +256,10 @@ Summing over entries and using $\sum_iB_{ij}\le1$ and~\eqref{eq:entropy} gives
 \end{equation}
 
 \paragraph{Carrying the entropy forward.}
-Only $2D_\psi(p,y)$ of the gain in~\eqref{eq:gain} is used in~\eqref{eq:loss}. The remaining
-$6D_\psi(p,y)$ covers the next prediction error when $p=y_{t+1}$. Combining the two bounds gives
+This accounts for the coefficient $8$ in the regularizer.
+The current step uses $2D_\psi(p,y)$ of the gain in~\eqref{eq:gain}.
+The next step will need $6D_\psi(y_{t+1},y_t)$, and we can reserve
+exactly that amount by evaluating the current bound at $p=y_{t+1}$. Combining the two bounds gives
 \begin{align*}
  J_t(u,p)&\ge J_{t-1}(x,y)+8D_\psi(p,y)-6D_\psi(y,q)-2D_\psi(p,y),\\
  J_t(u,p)-6D_\psi(p,y_t)&\ge J_{t-1}(x_t,y_t)-6D_\psi(y_t,y_{t-1}).

@@ -49,11 +49,18 @@ For every $|f|\le a$ there exists $|h|\le(1+\eps)w$ with
 \]
 \end{theorem}
 
-Use $(1+\eps)w$ as tomorrow's fixed totals. For a circulation $q$,
-$M_q(x,y)+M_q(y,x)=E_q(x,y)$, by expanding and cancelling the
-divergence terms. Thus the flow part of the directed error is the
-antisymmetric part of $M_{h-f}$, and the total error is at most
-$3\eps\sqrt{E_a(x)E_a(y)}$ by polarization in the energy norm.
+Fix $W=(1+\eps)w$ today. Tomorrow use arc weights $(W_e+h_e)/2$
+and $(W_e-h_e)/2$. The extra factor $1+\eps$ guarantees that both
+are nonnegative. To see what happens to the directed Laplacian,
+put $q=h-f$. This is a circulation, so expanding gives
+$M_q(x,y)+M_q(y,x)=E_q(x,y)$, with the terms containing $\divg q$
+cancelling. The change in the directed form is therefore
+\[
+ \tfrac12(E_W-E_a)(x,y)+\tfrac12\bigl(M_q(x,y)-M_q(y,x)\bigr).
+\]
+The first term is at most $(2\eps+\eps^2)/2$ in the energy norm,
+by the spectral guarantee on $w$. The second costs at most $\eps$.
+Thus the total error is at most $3\eps\sqrt{E_a(x)E_a(y)}$.
 Every Eulerian orientation gets an Eulerian representative. Even an
 edge directed entirely one way in the input may carry weight in the
 other direction in the output. Section~\ref{box} treats directed graphs where we must keep the
@@ -65,8 +72,14 @@ range. The proof is existential.
 Take any prices $z_e$ for flow on the edges. The largest value
 $\sum f_e z_e$ over $|f|\le a$ is $\sum a_e|z_e|$. This simple
 calculation lets us remove the unknown flow from the problem.
-The prices we need come from taking linear combinations of the
-requirements on the answer.
+For example, ask only to preserve the divergence. Multiplying
+the divergence equations by vertex prices $s_u$ and adding gives
+$\sum_e f_e(s_u-s_v)$. Maximizing over all orientations gives
+$\sum_e a_e|s_u-s_v|$. For indicator prices this is just a cut.
+If a cut loses too much capacity, directing every crossing edge out
+of it gives a flow we cannot represent. We also have to handle
+linear combinations of the divergence equations with the other
+requirements. Each such combination gives one price per edge.
 
 Choose vertex prices $s$, measurement prices $\lambda\in\R^k$ and
 any finite list of pairs $x_j,y_j$ of vertex vectors. Write
@@ -75,7 +88,13 @@ any finite list of pairs $x_j,y_j$ of vertex vectors. Write
  \quad P_a=\sum_e a_e|z_e|,\quad
  D_a=\tfrac12\sum_j(E_a(x_j)+E_a(y_j)).
 \]
-We will find $w$ of support $O((n+k)/\alpha^2)$ such that
+Rescaling $x_j$ and $y_j$ inversely leaves $z_e$ unchanged.
+If both energies are positive, we can make them equal, at which
+point their arithmetic mean is their original geometric mean.
+If either vanishes, we can make the arithmetic mean arbitrarily
+small. Thus we may use $\eps D_a$ as the error allowance for
+this sum of bilinear tests. The two sets
+of equalities carry no error. We will find $w$ of support $O((n+k)/\alpha^2)$ such that
 \begin{equation}\label{price}
  \max\left\{\left|\sum_e(w_e-a_e)z_e\right|,\left|\sum_e(w_e-a_e)|z_e|\right|\right\}\le\alpha(P_a+D_a)
  \qquad\text{for every such choice.}
@@ -88,7 +107,9 @@ bound with error $3\alpha$. For the flow bound observe that
                 \le (1+\eps)P_w+\eps D_a .
 \]
 The right side is the best value attainable in the output box plus
-the allowed error on the bilinear tests.
+the allowed error on the bilinear tests. So far the maximizing
+output flow can depend on the prices. We need \emph{one} output
+flow that works for every test.
 
 Indeed, first ask for the two equalities and finitely many inequalities
 $M_{f-h}(x,y)\le\eps(E_a(x)+E_a(y))/2$.
@@ -143,14 +164,21 @@ symmetric convex test can only increase when $g$ is replaced by $Dg$.
 Passing from $Dv$ to $D|v|$ preserves each variance and increases all
 pairwise covariances. Slepian's inequality therefore gives
 $\gamma(C_t)\ge e^{-h_0}$, first for finite lists and then by density.
-It matters that this is a one-sided test. The set need not be centered.
+It matters that this is a one-sided test. If we added the
+negatives of all the tests, the covariance between one test and
+the negative of another would move in the wrong direction.
+To get a two-sided bound, we will instead find a large symmetric
+set inside a translate of $C_t$. We need the translation itself
+to have small inner product with every $D|v|$.
 
 \paragraph{Keeping the center small.}
 Let $b(t)=\E[g\mid g\in C_t]$. Jensen's inequality gives
 $u^\top b(t)\le h_0+\norm u_2^2/2$ for every $u$ by the Gaussian
 exponential moment. Taking $u=b(t)$ gives $\norm{b(t)}_2^2\le2h_0$.
 A few large coordinates could still spoil the bound for a price
-concentrated on one edge. Put $r=8\sqrt{h_0/p}$ and choose $t$ by
+concentrated on one edge. Since $\norm v_1\le1$, it would suffice
+to have $\norm{Db(t)}_\infty$ small. Shrinking the offending
+coordinates changes the conditional mean, so choose the two together. Put $r=8\sqrt{h_0/p}$ and choose $t$ by
 Brouwer's fixed point theorem so that
 \[
                  t_i=\frac r{\max(r,|b_i(t)|)} .
@@ -194,8 +222,12 @@ the point by $D$. At least $p/4-p/32$ endpoints remain.
 We first set aside the $k$ extra measurements. The graph supplies
 many independent Gaussian inputs, one per selected edge. We will
 split each random input vector into a circulation with small matrix
-norm and a remainder small on every edge. The circulation pays for
-the bilinear tests and the remainder pays for the absolute prices.
+norm and a remainder small on every edge. The circulation kills the unrestricted vertex prices. Its matrix
+norm controls the bilinear tests, and the coordinatewise bound
+on the remainder lets us charge it to $P_a$. Why keep a remainder
+at all? A Gaussian input is almost surely not a circulation. Asking
+for exact conservation of the input would generally leave a set of
+Gaussian measure zero.
 
 Use the nested effective resistance partition of Peng, Sachdeva,
 Zhang and Zhao~\cite[Definition~2.1 and Proposition~4.3]{PSZZ}.
@@ -307,7 +339,10 @@ can go directly to Section~\ref{finish}.
 
 \section{Preserving extra measurements}
 
-The additional requirement on the circulation is $LTg=0$. Simply
+The extra measurements come with unrestricted prices $\lambda$.
+Even a tiny nonzero $LTg$ cannot be bounded in terms of $D_a$,
+which makes no charge at all for $\lambda$. We would like the
+circulation to satisfy $LTg=0$. Simply
 conditioning on these equations would put the Gaussian on a subspace
 of measure zero. Instead we let the input move a small distance in
 each coordinate before imposing the equations.
@@ -326,6 +361,14 @@ of $(a_e z_e)$ at cost $\norm h_\infty P_a$. Thus the Gaussian bound
 holds for the price vectors multiplied by $D^{1/2}$.
 
 \paragraph{Choosing the diagonal.}
+Consider first removing the orthogonal projection onto the row
+space of $C$. Its expected squared length is only $\ell$, but the
+entire projection could be supported on $\ell$ coordinates.
+For instance, an equation forcing the first coordinate to zero
+would require correcting a whole standard Gaussian there.
+We can afford to shrink a few coordinates before projecting, since
+we only need a constant fraction of the coloring at endpoints.
+
 Let $c_i$ be the columns of $C$ and $\beta=32\ell/p$. Minimize
 \[
         \log\det(CDC^\top)+\beta\sum_i 1/d_i,
@@ -379,6 +422,7 @@ Use $a'=(I-U^\top U)h'$. With conditional probability at least
 $e^{-2\ell}\gamma(Q)$ we have $v=D^{1/2}(g-h')\in Q$.
 Since $Uh'=Ug$, this proves~\eqref{shift} with $h=D^{1/2}h'$.
 
+\Needspace{8\baselineskip}
 \section{Finishing the sparsification}\label{finish}
 
 Apply Lemma~\ref{abs} to the scaled price vectors, using $D=I$
@@ -436,6 +480,12 @@ most $\eps n$, hence squared Frobenius norm at most $\eps^2 n^3$.
 The off-diagonal entries give $\sum w_e^2=O(n^2+\eps^2 n^3)$,
 whereas the degrees give $\sum w_e=\Omega(n^2)$. Apply Cauchy--Schwarz.
 
+To make each extra measurement expensive, we will ask for exact
+flow conservation on a second graph drawn on the same \emph{edge
+labels}. All cuts of this graph will need enough capacity to route
+a worst-case orientation. One cut of the original graph will bound
+the total capacity we can spend.
+
 For $k\ge n$ put $r=\lceil1/\eps^2\rceil$. We may assume $n\ge4r$,
 since otherwise the clique suffices. Take
 \[
@@ -455,6 +505,7 @@ its measured divergences requires the same net flow across that cut.
 On the other hand, testing the physical bipartition gives
 $\sum W_e\le(1+\eps)^2br^2$.
 
+\Needspace{14\baselineskip}
 Within the copies write $D_{ij}=W_{ij}-1$ and
 $\Delta=\sum D_{ij}\le3\eps br^2$. For all signs $x_i,y_j$ on the
 two sides, the cut bound gives $\sum D_{ij}x_i y_j\le\Delta$.

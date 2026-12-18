@@ -78,6 +78,15 @@ in danger. If those rows all live on the same $100$ coordinates, we might
 get stuck as soon as we fix the other $9{,}900$ signs. We need to control
 the number of endangered rows \emph{on every subset of the free coordinates}.
 
+Here is the connection between this counting problem and the walk.
+Give each endangered row one unit of mass to divide among the
+coordinates it still uses. If we could keep the mass at each coordinate
+below one, we would have the desired count on every subset. Requiring
+this of a particular division is stringent. Even a single popular
+coordinate could accumulate too much mass. We will instead test
+each subset by how much of each row's mass it contains, giving less
+weight to rows with only a small fraction there.
+
 To decide when a row is in danger, first ask how much its sum
 could still change. Write $x$ for the current point. Once a coordinate
 is within $1/(4n)$ of a sign, freeze it at its current value until the
@@ -113,7 +122,11 @@ Later we will use the decrease to pay for its fluctuations.
 There is a problem if $|a_j|\gg r$. The coefficient of $h_j$ can then be much
 larger than $|a_j|$. Split $a_j$ into its part $u_j$ of magnitude at most $r$
 and the excess. Use the variance estimate on the first part. For the excess
-just take the worst possible sign. Explicitly, put
+just take the worst possible sign. For instance, if $a_j=3r$,
+we estimate the variance for $r$ and charge $2r(1-x_j)$ for the
+remaining $2r$. When $x_j$ increases, this last charge falls by
+exactly the increase in the excess part of the row sum. Thus the
+excess disappears from the linear term. In general put
 \[
  u_j=\sgn(a_j)\min\{|a_j|,r\},\qquad
  p_j(r)=\frac{u_j^2}{2r}(1-x_j^2)+|a_j-u_j|-(a_j-u_j)x_j.
@@ -158,8 +171,10 @@ writing $X=\sgn(a_j)x_j$ gives
              p_j(r)=|a_j|(1-X)-\tfrac r2(1-X)^2.
 \]
 In either case $-p_j'(r)\le2u_j^2/r^2$. Until we reach the desired scale,
-the sum of these bounds is at most $128$. This explains the extra $128r$
-in our definition of slack,
+the sum of these bounds is at most $128$. Thus lowering $r$ to $r'$ can
+raise the prediction by at most $128(r-r')$. If we set aside $128r$
+now, we can pay for this increase and still have $128r'$ left.
+Define the slack by
 \begin{equation}\label{eq:slack}
                  t=63-b-\sum_j p_j(r)-128r .
 \end{equation}
@@ -187,6 +202,14 @@ Thus a protected row has weight at least four. On entry the weight is
 at most $4(16/23)^4<1$.
 
 \subsection{Why a matrix counts rows locally}
+
+Return to the example of $200$ endangered rows on $100$ free
+coordinates. For a set $S$, put $a_i(S)=\sum_{j\in S} z_{ij}$.
+Each of those $200$ rows has $a_i(S)=1$ on this particular set.
+Squaring these fractions still counts all $200$ rows in full, but
+a row with only a tenth of its mass on $S$ now counts for just a
+hundredth. The benefit is that we can test the resulting quadratic
+form with matrix products.
 
 Index the signed small rows still in use by $i$. Let $Z$ be the matrix whose
 $i$th row is $\sqrt{w_i}z_i\T$. For a subset $S$ of active coordinates,
@@ -227,8 +250,16 @@ during a step with the active set and scales fixed.
 
 The indicators $\one_S$ suggest testing $v\T Mv$ for every $v\ge0$.
 A test can put most of its mass on a few coordinates if that is where
-the endangered rows concentrate. To combine all these tests in one
-quantity, recall that for $M\prec I$ the inverse potential of Anand and Chen~\cite{AC}
+the endangered rows concentrate. How could we detect that some such test is about to fail?
+If $u$ is a nonnegative unit vector with $u\T Mu=1-\delta$,
+then along the ray $v=tu$ we have
+\[
+ 2\one\T v+v\T Mv-\norm v^2=2t\one\T u-\delta t^2 .
+\]
+For $\delta>0$ its maximum is $(\one\T u)^2/\delta$. Thus even a
+test concentrated on a tiny set can make this maximum large.
+
+For $M\prec I$ the inverse potential of Anand and Chen~\cite{AC}
 has the variational description
 \[
  \one\T(I-M)^{-1}\one
@@ -239,9 +270,12 @@ very long when an eigenvalue is close to one. We make just one change.
 Replace the square in the penalty by a slightly higher power.
 With a penalty of degree $p>2$, the fixed point equation becomes
 $v=(\one+Mv)^{1/(p-1)}$. The exponent below one contracts
-multiplicative errors even if $\norm M$ is close to one. We want
-$p$ close enough to two that a large eigenvalue still forces a
-large value of the test.
+multiplicative errors even if $\norm M$ is close to one. How close to two must $p$ be? On a single coordinate with
+$M_{jj}=1.01$, the fixed point must have
+$v_j^{p-2}\ge1.01$. With $p-2$ a small constant times $1/\log n$,
+even this small excess forces a polynomially large coordinate.
+It takes only $O(\log n)$ iterations to halve the logarithm of
+our multiplicative error.
 
 Choose $k$ minimal with $L=2^k-1\ge C_0\log(2n)$ for a large absolute
 constant $C_0$. Put $p=2+1/L$ and define
@@ -393,7 +427,8 @@ We will spend some of this margin on changes in the test vector.
 
 \subsection{What if a different test becomes worse?}\label{sec:averages}
 
-If $f=Cy$, the first-order change in $Mv$ is $\alpha\sqrt\tau\,Z\T f$.
+Keep the protected weights fixed as before. If $f=Cy$, the
+first-order change in $Mv$ is $\alpha\sqrt\tau\,Z\T f$.
 Indeed each term $w_i z_i z_i\T v$ changes to first order by the
 fraction $\alpha g_i\T h$. The maximizer responds to this change. To
 see how, linearize its equation $v^{p-1}=\one+Mv$. The derivative on
@@ -455,7 +490,14 @@ only uses products with $P$, so it never finds the eigenspaces in~\eqref{eq:rank
 
 \subsection{The algorithm}\label{sec:algorithm}
 
-Use step size $\alpha=c_0L^{-3/2}$ for a small absolute constant $c_0$.
+How small a step do we need? The exponent $p=2+1/L$ gives the
+test an extra curvature of order $1/L$ beyond the quadratic
+penalty. We will use this to absorb a change of order $1/L$ in
+$M$ (Section~\ref{sec:change}). For one row the first-order relative change in weight
+has standard deviation at most $\alpha$. Controlling the largest
+change over all rows costs another factor $\sqrt L$.
+We therefore take
+$\alpha=c_0 L^{-3/2}$ for a small absolute constant $c_0$.
 Start a trial at $x^0$ with all tracked deviations zero. Discard original
 rows of $\ell_1$ norm at most one as in Section~\ref{sec:test}.
 \begin{enumerate}
@@ -466,9 +508,11 @@ Form $Z$ and the diagonal $B$ in~\eqref{eq:M}. Iterate~\eqref{eq:iterate}
 and compute $V,\tau$ from~\eqref{eq:V}.
 \item Form $J,S,C$ and the operator $P$ from~\eqref{eq:P}. Draw $y$ by
 Lemma~\ref{lem:dir} and put $h=Sy$.
-If $\norm y_\infty>\sqrt L$ or any $|g_i\T h|>\sqrt L$, skip this move.
+If $\norm y_\infty>\sqrt L$ or any $|g_i\T h|>\sqrt L$, count
+one move and return to step 1 with $x$ and all deviations unchanged.
 \item Otherwise take $x\gets x+\alpha h$ and update the tracked deviations
-as in Section~\ref{sec:direction}. Return to step 1.
+as in Section~\ref{sec:direction}, using the protection decisions
+from \emph{before} the move. Count one move and return to step 1.
 \end{enumerate}
 Restart with independent signs if the final check fails, if some $V_{jj}>1.01$
 in step 2, or if we use up the budget of $\lceil C_1\log(2n)/\alpha^2\rceil$
@@ -546,9 +590,11 @@ against $b_j^2-y_j^2$. We can enforce
  \eps\big(\norm{p+uy_j}^2-\norm p^2\big)
              =2y_j(b_j-y_j)=b_j^2-y_j^2-(b_j-y_j)^2 .
 \]
-The middle expression vanishes at $y_j=0$, just as the increase
-in $\norm p^2$ does. This lets us cancel $2y_j$ after expanding the
-square and leaves a linear rule
+Why keep the extra square $(b_j-y_j)^2$? Charging the entire
+difference $b_j^2-y_j^2$ would leave a quadratic equation in
+$y_j$. Subtracting the square leaves $2y_j(b_j-y_j)$, and the
+change in $\norm p^2$ also has a factor $y_j$. Cancel it to get
+the linear rule
 \begin{equation}\label{eq:scan}
     y_j=\frac{b_j-\eps u\T p}{1+\eps\norm u^2/2},
                     \qquad p\gets p+uy_j .
@@ -819,8 +865,11 @@ and $F\ge s$. This gives
 for absolute constants $c,C>0$. Here and below $s$ on the right is the
 number active at the start of the step.
 
-Although $s$ changes, along every trajectory we have
-$\sum_{\rm steps}\Delta Q/s=O(\log(2n))$. To see this, consider a single
+It is tempting to telescope the changes in $Q$ and divide by the
+number of active coordinates. But the last few coordinates get much
+more weight than the first ones to freeze, and a move can decrease
+$Q$. We claim that even on a single trajectory
+$\sum_{\rm steps}\Delta Q/s\le O(\log(2n))$. Consider a single
 coordinate up to its freezing time or the end of the trial. For the
 nondecreasing multipliers $a_t=1/s_t$, summation by parts gives
 \[
@@ -893,8 +942,10 @@ $O(L^4)$ steps of a trial total $O(NL^5\log L)$.
 It remains to count the $O(L\log L)$ iterations of~\eqref{eq:iterate} per
 step. Each takes $O(N)$ work for the matrix product. The entrywise power
 has exponent $1/(p-1)=1-2^{-k}$, so $k=O(\log L)$ square roots and one
-division suffice per active coordinate. We can afford these extra operations
-because most coordinates freeze early.
+division suffice per active coordinate. Charging every coordinate
+for all $O(L^4)$ steps would give $O(nL^5\log^2 L)$ work for the
+roots alone, one factor of $\log L$ too many on a sparse input.
+We need to count the number of steps each coordinate is active.
 
 In detail, repeat the proof of~\eqref{eq:time} with $s\log(1+F/s)$ in
 place of $\log(1+F)$. For fixed $s$ the derivative in $F$ is $s/(s+F)$.

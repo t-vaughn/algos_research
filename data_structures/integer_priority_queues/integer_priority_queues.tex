@@ -43,7 +43,9 @@ takes $O(\log\log\min\{n,U\})$ time. All bounds are worst case.
 We give a simpler construction of Thorup's queue~\cite{Thorup}.
 Take logarithms to be at least one. We use multiplication and the position of
 the most significant set bit. Break ties internally by item identifier,
-simulating a constant number of words as one. We first prove the bound in terms of $n$.
+simulating a constant number of words as one. An item keeps its
+identifier when its priority decreases. Ignore a decrease to the
+same priority. We first prove the bound in terms of $n$.
 
 Suppose we set aside the $8b$ smallest keys and let $p$ be the largest
 of them. When should we start looking for their replacements? An
@@ -59,8 +61,14 @@ scan for the minimum.
 
 An insertion goes directly to the level containing the new key. A
 decrease erases the old key and inserts the new one, so it affects
-at most two levels. On a deletion we can afford to work at every
-level. We count each of these three operations as one update.
+at most two levels even when the new key jumps past several
+boundaries. On a deletion we can afford to work at every level.
+Count each of these three operations as one update.
+
+First imagine doing the maintenance at a boundary all at once.
+Section~\ref{sec:time} schedules the same work in the background.
+We keep the bottom level current throughout, so a minimum query
+never has to wait for a boundary to move.
 
 \proofstep{When do we move a boundary?}
 Every $b_i$ updates check the right boundary of $L_i$. Write $b=b_i$.
@@ -87,7 +95,10 @@ giving both size bounds and the transfer bound. The upper bound also
 holds for a last level, which starts with at most $4b$ keys. Thus a
 successor that runs out of keys must be last.
 
-A move to the left requires $P_i<7b$. Just after the preceding move
+A decrease can shrink $L_i$ even if nothing is deleted, for
+example when a new minimum leaves this level for $L_0$. This is
+why we counted the whole prefix. Such a decrease leaves $P_i$
+unchanged. A move to the left requires $P_i<7b$. Just after the preceding move
 $P_i\ge8b$, and only a deletion can reduce it while the boundary stays
 fixed. There is always a preceding move since the boundary is created
 by a move to the right.
@@ -155,9 +166,13 @@ this endpoint, so all blocks already ended belong on the left. Continue
 until $E\ge k$. At least $k$ keys precede this endpoint, so all blocks
 yet to start belong on the right. At the first event $E\ge k-r^3$, and at
 the second $S\le k+r^2+r^3$. This leaves only $O(r^3)$ keys undecided.
-If $a$ keys are already on the left, sort the undecided keys and cut
-just after the $(k-a)$th. Clip the intervals at this separator and join
-adjacent blocks that fit. The two sorts take $O(r^3\log r)$ time.
+The only lists we open are those that started by the second
+event and had not ended by the first. If $a$ keys are already on
+the left, sort these undecided keys and cut just after the $(k-a)$th.
+Split any straddling lists, keeping each cell in its old row. The
+other lists move intact. Clip the intervals at the separator and
+join adjacent blocks that fit. The two sorts take $O(r^3\log r)$ time.
+An empty prefix or suffix needs no search.
 
 \section{Preparing a refill}\label{sec:front}
 
@@ -167,8 +182,11 @@ Choose a sufficiently large constant power of two $r_0$ and set
  b_i=r_i^5,\qquad T_i=r_i^4 .
 \]
 We can now insert or erase $T_i$ keys at scale $b_i$ in $O(T_i)$
-time. The difficulty with moving keys to the left is that both the
-number of rows and the block capacity decrease.
+time. Moving to the right is cheap because the receiving level
+allows longer blocks and more rows. In the other direction a single
+block might exceed the new capacity, and a whole row might have no
+place to go. We will put the next refill into the smaller format
+\emph{before} the boundary moves.
 
 For $i>0$, keep the smallest keys of $L_i$ in a collection of scale
 $b_{i-1}$, called its \emph{front}. The front holds at most $4b_{i-1}$
@@ -226,7 +244,10 @@ When the rear is empty, extend the front interval to the end of the
 level. Since $T_i=o(b_{i-1})$, even before trimming the front holds
 $O(b_{i-1})$ keys. Each step takes $O(T_i)$ time by Section~\ref{sec:rows}.
 At a check, finish any partial batches at both levels, using the
-full allowance in step 3 even for a short batch.
+full allowance in step 3 even for a short batch. In step 3 we
+reinsert the extracted cells into a shortest row of the smaller
+collection, assigning their new row numbers. This is the only
+transfer that has to rebuild blocks at a smaller scale.
 
 \begin{lemma}\label{lem:front}
 Just before $L_i$ takes keys from $L_{i+1}$, the front of
@@ -254,7 +275,10 @@ check. The initial deficit was at most $4b$, so it is now zero.
 To move keys to the left across boundary $i$, cut the requested prefix
 from the front of $L_{i+1}$ and append it to the rear of $L_i$.
 To move keys to the right, prepend a suffix of the rear of $L_i$ to
-the front of $L_{i+1}$ and spill any excess into its rear. Every cut and concatenation
+the front of $L_{i+1}$ and spill any excess into its rear.
+For example, if that front already holds $4b_i$ keys, place the
+incoming suffix before the old front. As many keys spill from the
+far end as arrived at the near end. Every cut and concatenation
 preserves or increases scale. At $L_0$ we can process keys individually.
 Including unfinished batches, a check at boundary $i$ costs
 $O(T_{i+1})$ time.
@@ -285,8 +309,11 @@ the new separator, replace the two intervals in the fusion node by their
 union. Log edits and deletion units for the pair in order. For example,
 an insertion between the old and new separators belongs on the
 opposite side from the one the old separator would indicate.
-Once the new separator is known, replay the log against it at
-constant cost per unit. Process
+Until we know the new separator, locating the affected \emph{pair}
+suffices. Each logged edit includes its key, so we can decide
+during replay which level receives it. A deletion unit for both
+levels goes to both regardless of the edited key. Once the new
+separator is known, replay the log at constant cost per unit. Process
 up to two logged events per new event and per reserved slot. Once the
 log empties, expose the new intervals. Only the outside boundaries
 must stay fixed. This also works when creating or dropping the last level.
@@ -306,8 +333,11 @@ $\log r_i=\Theta(1.1^i)$, the entire check lasts
   O(4^i T_{i+1}) = O\bigl(4^i r_{i-1}^{4\cdot 1.1^2}\bigr)
   = o(b_{i-1}) \quad \text{updates}.
 \]
-The start times for boundaries $i-1$ and $i$ differ by at least
-$b_{i-1}/3$, as seen by reducing modulo $b_{i-1}$. Thus checks sharing
+Why stagger the checks by half a period? Modulo $b_{i-1}$, a
+start at $i$ has residue $2^i$ because $b_i/2$ is a multiple
+of $b_{i-1}$. A start at $i-1$ has residue $b_{i-1}/2+2^{i-1}$.
+Even across a wrap the two starts differ by at least $b_{i-1}/3$
+for large enough $r_0$. Thus checks sharing
 a level never overlap. The clock may wrap modulo $2^{2w}$ for word
 length $w$ since active periods are powers of two of size $O(n^{1.1})$.
 Skip zero and absent levels.
@@ -340,8 +370,11 @@ if present and on a decrease either decrease the key or insert the
 missing item. Scan the lists in increasing priority order, adding
 missing items to the new queue until the scan ends or reaches $4U$
 visits. Insert at list heads and advance the cursor if its next item
-is removed. No item is visited twice since moves are to smaller
-priorities. The scan takes constant work per update.
+is removed. A visited item can move only to a strictly earlier list,
+so it is never visited twice. An unvisited item might jump behind
+the cursor, but its decrease then inserts it in the new queue.
+Scanning at most $U$ list heads and $4U$ cells takes constant work
+per update over the epoch.
 
 At the end of the epoch switch to the new queue. An omitted item was unchanged and unvisited,
 so we saw $4U$ distinct items of at most its priority. At least $2U$

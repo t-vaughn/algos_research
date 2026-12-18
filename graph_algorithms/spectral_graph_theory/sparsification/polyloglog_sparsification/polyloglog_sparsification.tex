@@ -3,7 +3,7 @@
 \usepackage{lmodern,microtype}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm,mathtools}
-\usepackage{xcolor,caption,enumitem,float,titlesec}
+\usepackage{xcolor,caption,enumitem,float,titlesec,needspace}
 \floatstyle{ruled}
 \newfloat{algorithm}{htbp}{loa}
 \floatname{algorithm}{Algorithm}
@@ -66,7 +66,26 @@ Let $H=\sum_e a_e a_e^\top$ be the Laplacian for one walk, where $a_e$ is the in
  m_e=H^{-1/2}a_e,\qquad \sum_e m_e m_e^\top=I,\qquad
  W=\frac1R\sum_e c_e m_e m_e^\top .
 \]
-The counters $c_e$ give multipliers $1+c_e/k$ with relative error $R\|W\|/k$. We keep $\|W\|$ bounded while $R$ grows by a constant factor.
+The counters $c_e$ give multipliers $1+c_e/k$. The change in the
+normalized Laplacian is $(R/k)W$, so our relative error is
+$R\|W\|/k$.
+
+How long should the walk run? Every move adds one in expectation
+to the squared counter of the edge that moves. An edge has room
+for at most $k^2$ such moves in expectation. After $q=16k^2$ steps
+we can therefore charge most unfinished edges to pauses. The
+second question is how much error these steps can cost. If moving
+edges have $\|m_e\|\le u$, the variance matrix of one unscaled
+step is at most
+\[
+ \sum_{e\text{ moving}}(m_e m_e^\top)^2
+ \preceq u^2\sum_e m_e m_e^\top=u^2 I .
+\]
+This suggests the scale $\sqrt q\,u$ for the cumulative change.
+Taking $R$ of this order, we need to keep $\|W\|$ bounded by a
+constant. Paying an extra $\sqrt{\log n}$ here would cost a
+logarithmic factor in the edge count. This is the reason to pause
+edges even \emph{after} they pass the initial length test.
 
 \begin{algorithm}[H]
 \caption{One attempt with step threshold $u$ and endpoints $\pm k$}
@@ -87,7 +106,14 @@ Take $h=C\lceil\log_2(2n+m)\rceil$, $b=\lceil64\log_2 h\rceil$ and $A=2^{12}$. H
 \[
               \sum_{j=0}^b\|W^j m_e\|^2
 \]
-reaches a small constant times $u^2$. These powers detect edges that could make the sum of scores grow. A separate norm test amplifies large errors. We use twice as many powers in the proof. At the beginning of a phase
+reaches a small constant times $u^2$. In an eigenvector of $W$ with eigenvalue $\lambda$, the squared
+component of $m_e$ is counted with weight
+$1+\lambda^2+\cdots+\lambda^{2b}$. Thus an edge pointing into a
+direction of large error is likely to pause. The sum of these
+scores is exactly $\sum_{j=0}^b\tr W^{2j}$. Keeping this sum of
+order $r$ limits the number of pauses, but by itself would only
+give $\|W\|=O(r^{1/(2b)})$. A separate test detects the large
+eigenvalues. We use twice as many powers in the proof. At the beginning of a phase
 the score is just $\|m_e\|^2$. The identity $\sum_e\|m_e\|^2=r$
 already bounds how many edges can fail the length test. To get
 the same count later, we will bound the sum of the scores in expectation.
@@ -101,13 +127,24 @@ than $u$ passes. A failed projection guarantee will mean a miss
 in~\eqref{hard}. In the analysis stop at the first failed length or projection guarantee or norm bound, counting zero thereafter.
 
 \paragraph{Choosing the error.}
+At rank $n$, a pause bound of order $n/u^2$ leaves a constant
+fraction of $p$ edges free to move once $u$ is a large enough
+multiple of $\sqrt{n/p}$. This would give the right total error,
+but on a dense graph it asks for very high accuracy in the first,
+most expensive phase. We can afford to increase $u$ by a multiple
+of $\eps/i^2$ in phase $i$, since these increases sum to $O(\eps)$.
+
 Discard loops and merge parallel edges. Return this graph for bounded $n$ or $\eps\le n^{-1/2}$. In phase $i=1,2,\ldots$ with $p$ edges left, stop if $p\le n/(\alpha\eps)^2$. Otherwise put
 \[
  \rho=\sqrt{n/p}+\alpha\eps/i^2,\qquad N=p\rho^2,\qquad
  u=C_0\rho,\qquad
  k=\left\lceil\max\{\sqrt b,\min(\sqrt h,1/\rho)\}\right\rceil .
 \]
-Use large $C_0$ and small $\alpha$. This choice satisfies the hypotheses above. Each phase deletes a quarter at relative error $O(\rho)$. Then $\sum_i\rho_i=O(\alpha\eps)$ by summing the first term geometrically backwards and the second forwards, so the errors compose to at most $\eps$.
+Use large $C_0$ and small $\alpha$. To see the choice of $k$,
+recall that $q=16k^2$. We need $k\ge\sqrt b$ and either enough
+steps to make $\sqrt q\,u\ge1$ or $q\ge h$. The cheaper of the
+last two options explains the minimum. The ceiling changes $q$
+by at most a constant factor. Each phase deletes a quarter at relative error $O(\rho)$. Then $\sum_i\rho_i=O(\alpha\eps)$ by summing the first term geometrically backwards and the second forwards, so the errors compose to at most $\eps$.
 
 \paragraph{Preparing the graph.}
 We want to pack many probes into one word. Large degrees, long paths and
@@ -148,6 +185,11 @@ The initial length test costs $O(pw^2)$ for $O(w)$ corrections on $O(w)$ words. 
 \]
 For $\eps\ge1/h$ use $w=O(b)$ and $q=O(b+i^4/\eps^2)$. For $\eps<1/h$ use $q=O(h)$ and $w=O(b+\log(1/\eps))$.
 
+In both cases the step costs over all phases are bounded by
+\[
+ O\left(\sum_{i\ge1}m(3/4)^{i-1} b(b+i^4/\eps^2)\right)
+       =O\big(mb(b+\eps^{-2})\big).
+\]
 The initial length test fits this bound because
 $w^2=O(b(b+\eps^{-2}))$. Restart from scratch on overflow or at a large constant times the budget. A union bound to this cutoff excludes first failures with high probability, and Markov gives constant completion probability. For $m\le n^4$ we have $h=O(\log n)$. Otherwise merging leaves at most $n^2$ edges, so even the remaining work with table setup is $O((n^2+\sqrt{2n+m})\operatorname{polylog}(2n+m))=O(m)$.
 
@@ -158,6 +200,12 @@ Put
  F(W)=\tr\sum_{j=0}^{2b} W^{2j},\qquad
  D(x)=\frac1{\max\{1/b,1-|x|\}},\qquad P=\mathbf1_{\{|W|\ge2A\}}.
 \]
+The two tests have different obligations. A single large eigenvalue
+can violate the norm guarantee, so we will insist on detecting
+every edge with appreciable projection there. For the trace, we
+will bound the \emph{total} damage from missed edges. This allows
+a much larger miss probability on each edge.
+
 The clipped score $m_e^\top D(W)m_e$ counts a direction at most $b$ times, even if the power sum there is enormous. We use it for the trace. The norm needs a separate guarantee on the projection $P$. Given the past, for each edge with $\|m_e\|\le u$,
 \begin{align}
  \|Pm_e\|>u/h^2 &\implies \Pr[\text{pass}]\le e^{-\Omega(h)},\label{hard}\\
@@ -166,7 +214,14 @@ The clipped score $m_e^\top D(W)m_e$ counts a direction at most $b$ times, even 
 The expected number paused by this test is $O((F(W)+N)/u^2)$. Only~\eqref{hard} needs a union bound over edges.
 
 \paragraph{The norm.}
-Given the movers, write $Y=R^{-1}\sum_{e\text{ moving}}\xi_e m_e m_e^\top$ and $W'=(W+Y)/(1+1/q)$. For two contractions with columns $p_i,v_i$ of length at most $a,d$, multiplication by $\sum_i\xi_i p_i v_i^\top$ on vector polynomials of sign degree at most $l$ has root mean square gain at most
+Given the movers, write $Y=R^{-1}\sum_{e\text{ moving}}\xi_e m_e m_e^\top$ and $W'=(W+Y)/(1+1/q)$. On the large eigenspace $P$
+the rescaling gives us room for a change of order $1/q$. Between
+$P$ and its complement a change of order $1/\sqrt q$ will suffice,
+since we have constant room on the complement. The second estimate
+is the subtle one. Only the $P$ end of each summand is tiny. We
+need the moment loss $\sqrt h$ to multiply the \emph{shorter} end.
+
+For two contractions with columns $p_i,v_i$ of length at most $a,d$, multiplication by $\sum_i\xi_i p_i v_i^\top$ on vector polynomials of sign degree at most $l$ has root mean square gain at most
 \[
                  a+d+2\sqrt l\min(a,d).
 \]
@@ -224,6 +279,14 @@ On success $\|\nabla F(W')\|_F\le\sqrt r\,h^{O(1)}$. The tangent inequality ther
 \section{One estimate for all powers}\label{trace}
 
 To prove~\eqref{idealtrace}, write $Y=Y_0$, $A'=W+Y$. Use $\langle x,y\rangle=\E x^\top y$ and its norm.
+Expanding $\tr(W+Y)^{2j}$ separately for each $j$ gives many
+products with several copies of the \emph{same} random matrix $Y$.
+We will bound their sum without treating successive factors as
+independent. Add one eigendirection at a time and charge the
+increase to the scaling down of its old contribution
+$\lambda^{2j}$. Directions with small $|\lambda|$ must come first,
+so all earlier directions obey the same bound.
+
 Insert the eigenvectors of $W$ in order of increasing absolute eigenvalue,
 compressing matrices and columns to the span so far.
 For a new eigenvector $v$ with eigenvalue $\lambda$, put
@@ -239,7 +302,11 @@ of the signs we claim
 \end{equation}
 
 \paragraph{Summing the powers.}
-Run $d x_t=f_t+A'x_{t-1}$ from $x_{-1}=0$ to time $8b$,
+A single impulse $f$ produces all powers of $A'/d$ in succession.
+To sum their squared norms, inject the same impulse every other
+step and pair the output with $f$ again at each injection.
+The gap between injections is then even, so symmetry turns the
+pairing into a square. Run $d x_t=f_t+A'x_{t-1}$ from $x_{-1}=0$ to time $8b$,
 with $f_t=f$ at even times and zero otherwise. By symmetry,
 \[
  d\sum_t\langle f_t,x_t\rangle
@@ -254,7 +321,9 @@ time $t$ by $e^{(1-t/(4b))l}$. The rescaled recursion is
  dX_t=F_t+(W_*+Y_t)X_{t-1},\qquad
  W_*|_l=e^{-l/(4b)}W,\qquad D_*|_l=D_l .
 \]
-A block of $Y$ from degree $l$ to $l\pm1$ gains the factor
+Thus higher degrees get a larger gap $D_l$ even if $W$ is close
+to $dI$. The price of changing the degree in one multiplication
+is bounded. A block of $Y$ from degree $l$ to $l\pm1$ gains the factor
 $e^{-l/(4b)\pm(1-t/(4b))}\le e$. There are no other blocks.
 
 We claim $\|D_*^{-1/2}Y_t D_*^{-1/2}\|\le1/2$ on the degrees used.
@@ -269,9 +338,17 @@ $|W_*|=dI-D_*$, bounding each cross term by half the two squares gives
 \[
  \tfrac12\sum_t\|D_*^{1/2}X_t\|^2\le\sum_t\langle F_t,X_t\rangle .
 \]
-Cauchy--Schwarz bounds the left side by $O(b\langle f,D_0^{-1} f\rangle)$.
-Only degree one pairs with $f$, and its scaling stays between $1/e$ and $e$.
-Apply Cauchy--Schwarz to the original pairing to get~\eqref{powers}.
+Write $S_*=\sum_t\|D_*^{1/2}X_t\|^2$. Cauchy--Schwarz bounds
+the right side by
+$\sqrt{S_*}\,(\sum_t\|D_*^{-1/2}F_t\|^2)^{1/2}$.
+The inputs have degree one, where the rescaling stays between
+$1/e$ and $e$ and $D_1^{-1}\preceq D_0^{-1}$. Thus
+$S_*=O(b\langle f,D_0^{-1} f\rangle)$. Only degree one
+contributes to the original pairing $\sum_t\langle f_t,x_t\rangle$,
+so another application of Cauchy--Schwarz gives the same bound
+for that pairing. Each of the first $2b+1$ squared norms in its
+expansion has coefficient at least $2b+1$, and $d=O(1)$.
+This proves~\eqref{powers}.
 
 \paragraph{The new row.}
 Set $y=Yv$, $x=2y-v(v^\top y)$. By independence and the clipped score,
@@ -293,6 +370,7 @@ a constant factor. For $|\lambda|<1$ both sums with the constant term
 are of order $D(\lambda)^2$. Now $(1+1/q)^{-2j}\le1-j/(2q)$ and
 $u^2/R^2\le1/(K^2q)$ leave at most $1/q$ per direction.
 
+\Needspace{11\baselineskip}
 \section{Two tests with shared solves}\label{simple}
 
 There is a large difference between the two failure probabilities we
@@ -318,7 +396,10 @@ across all lanes. Every estimate below is conditional on the graph
 and the walk so far.
 
 \paragraph{The trace test.}
-For an independent edge input $g$ we want potentials with
+With exact solves, the vector of readings at level $j$ would be
+$Bz_j=J^\top W^jJg$. Since $JJ^\top=I$ on the image, its row
+for edge $e$ has squared length $\|W^jm_e\|^2$, exactly the term
+in the score. For an independent edge input $g$ we want potentials with
 $Hz_0=B^\top g$ and $Hz_j=Mz_{j-1}$, $1\le j\le b$.
 Start every $z_j$ at a separate random guess $v_j$, obtained by
 summing independent inputs along the prepared forest paths from
@@ -335,8 +416,10 @@ exceeds $cu^2$, for small $c$ and large $C'$. The independent
 one-time length test uses just $j=0$ with $\Theta(h)$ probes.
 
 \paragraph{Why a shared map cannot hide a direction.}
-For now use exact arithmetic. Fix all correction maps, even very
-inaccurate ones. If the guesses already solve the desired ungrounded
+If an unlucky map suppresses a direction, repeating the probe with
+the same map might miss that direction every time. The independent
+starting guesses prevent this. For now use exact arithmetic. Fix
+all correction maps, even very inaccurate ones. If the guesses already solve the desired ungrounded
 equations, every residual in~\eqref{sweep} vanishes. Indeed this
 is why the term $\eta^2v_j$ is present. Prescribe these guesses as
 linear functions of $g$, setting the potential to zero at the root of
@@ -384,9 +467,14 @@ At each of $b$ successive steps replace
 \end{equation}
 Use the same $\mathcal N$ for all shifts at each step. Pause if the average
 squared final reading $a_e^\top x$ exceeds $cu^2$.
-The reason for the shift is that if $Mx=sHx$, the correction
-multiplies a zero residual. The step then multiplies $x$ by $s/64$
-exactly.
+Ideally we would choose $s$ to be the eigenvalue we want to
+detect. If $Mx=sHx$, the correction multiplies a zero residual. The step then multiplies $x$ by $s/64$
+exactly. Of course we do not know this eigenvalue, and a nearby
+shift might give a poor approximation if the shared solver is
+unlucky. Fix the correction maps. In exact arithmetic the row
+taking the starting potential to the final reading is a polynomial
+of degree at most $b$ in the shift. If its norm is large at one
+unknown point, it cannot be tiny on most of our grid.
 
 More precisely, in $H$ coordinates the product has factors
 $(sI+H^{1/2}\mathcal N H^{1/2}(W-sI))/64$. Let $p(s)$ be the row obtained by

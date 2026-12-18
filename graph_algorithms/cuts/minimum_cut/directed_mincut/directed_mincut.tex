@@ -68,9 +68,9 @@ has no incoming arc and gives a zero cut. Otherwise fix a root $r$ and put
                    w(\delta^-(S)).
 \]
 We first find this \emph{rooted} minimum cut. The global minimum cut is
-the smaller of the rooted minima in $G$ and its reversal: a minimum-cut
-side either avoids $r$, or its complement avoids $r$ in the reversed
-graph. If some vertex is unreachable from $r$, the unreachable set is a
+the smaller of the rooted minima in $G$ and its reversal. If a
+minimum-cut side contains $r$, take its complement and reverse the
+arcs. Exactly the same arcs now enter a side avoiding $r$. If some vertex is unreachable from $r$, the unreachable set is a
 zero cut. Otherwise, fix an \emph{$r$-arborescence} $T$, a spanning tree
 directed away from $r$. In this rooted problem discard arcs entering
 $r$, since they enter no eligible side.
@@ -85,7 +85,9 @@ whereas every $r$-arborescence $T$ satisfies
 $\mathbf1_T(\delta^-(S^*))\ge1$. In particular, no distribution on
 arborescences can have inclusion probabilities bounded by $q$.
 
-How close to these marginals do we have to get? Count tree arcs
+How can we exploit this impossibility when $L$ exceeds $\lambda$
+by only one? Trying to distinguish $\lambda/L$ from one by sampling
+could cost a factor depending on $\lambda$. Instead count tree arcs
 entering $S^*$ in excess of the mandatory first one. If we could
 move the marginals halfway toward $q$, the expected excess would
 at least halve, since $q$ puts less than one unit on the cut.
@@ -108,8 +110,9 @@ actually produces some cut below $L$.
 Suppose we could sample another arborescence with edge marginals at
 most $q$. We could average it with $T$, but obtaining that second
 tree would amount to constructing the fractional arborescence packing
-we wanted to avoid. The average only depends on the \emph{union}
-of the two trees. So choose $n-1$ arcs $F$ that may fail to form
+we wanted to avoid. But to sample one of two trees uniformly, all that matters for
+the marginal of an arc is \emph{how many copies} of it the two
+trees use in total. So choose $n-1$ arcs $F$ that may fail to form
 a tree on their own, and require that $T+F$ can be repartitioned
 into two $r$-arborescences. Here $+$ retains both copies of any
 common arc. Choosing one of these two trees uniformly gives
@@ -149,6 +152,19 @@ that the $n-1$ selected arcs supply the missing connectivity.
 The assignment is a perfect matching between the selected incoming
 arcs and the edges of $T$, with allowed pair $(e,f)$ whenever
 $f\in P_T(e)$.
+
+For example, take $T$ to be the path $r\to a\to b\to c$ and let
+$F$ consist of $c\to a$, $a\to c$ and $r\to b$. The first two arcs
+form a cycle, but we can assign them to $ab$ and $bc$, respectively,
+and assign $r\to b$ to $ra$. In one repartition we have the trees
+\[
+ \{r\to a,\ a\to b,\ a\to c\}
+ \quad\text{and}\quad
+ \{r\to b,\ b\to c,\ c\to a\}.
+\]
+Replacing $ab$ by $c\to a$ in $T$ alone would leave $b$ with no
+incoming arc. The assignment only requires $ab$ to be on the
+\emph{undirected} path from $c$ to $a$.
 
 \section{A capacitated exchange matching}
 To enforce the marginal bounds, fractionalize this matching. Give
@@ -206,10 +222,11 @@ $r$-arborescences. They use all $2(n-1)$ arcs of $T+F$.
 \end{proof}
 
 \paragraph{What if the matching is infeasible?}
-This is where the tree-path restriction pays a second dividend:
-a failed auxiliary flow already identifies an original rooted cut
-below $L$. To see why, consider any set $J\subseteq E(T)$ of tree-edge
-demands. Let
+A shortage of supply for $|J|$ tree edges suggests exactly
+$|J|$ candidate cuts. Delete those edges from $T$. Each resulting
+component except the root component needs one unit of incoming
+capacity, and every arc entering it could serve a demand in $J$.
+We first read the deficient set $J$ from the flow computation. Let
 \[
  E_J=\{e\in E:P_T(e)\cap J\ne\varnothing\},\qquad
  b_v(J)=\min\left\{1,
@@ -269,10 +286,11 @@ $x_{vf}=\sum_e\gamma(v,e,f)$. Each nonroot vertex supplies one unit
 and each tree edge receives one, so $x$ is a fractional perfect
 matching. Sample an integral perfect matching preserving its pair
 marginals $\Pr[(v,f)\text{ matched}]=x_{vf}$, by randomized
-bipartite matching rounding. Round a copy of $x$. For each matched
-pair $(v,f)$, draw its arc label $e$ with probability
-$\gamma(v,e,f)/x_{vf}$ using the \emph{original} fractional value
-$x_{vf}$.
+bipartite matching rounding. Several original arcs may have
+contributed to the same pair. Save the fractional values $x_{vf}$
+before rounding, then for each matched pair $(v,f)$ choose its
+arc $e$ with probability
+$\gamma(v,e,f)/x_{vf}$.
 Thus, for every original arc $e=(u,v)$,
 \[
  \Pr[e\in F]=\sum_{f:x_{vf}>0}x_{vf}\frac{\gamma(v,e,f)}{x_{vf}}
@@ -284,9 +302,10 @@ perfect matching.
 The rounded matching still satisfies the demand constraints, so
 \cref{lem:dmc_double_connectivity} applies, even though its
 individual selected arcs may exceed the original fractional
-capacities. Partition $T+F$ into two arborescences using
-Edmonds' disjoint branching theorem, and choose one uniformly. We do this in $O(n \log n)$ time by Tarjan's two-arborescence algorithm. Then
-\cref{eq:dmc_tree_average} gives exactly the desired update:
+capacities. Use Tarjan's two-arborescence algorithm to partition the
+$2(n-1)$ arcs of $T+F$ in $O(n\log n)$ time, and choose one
+tree uniformly. Substituting the marginals in
+\cref{eq:dmc_tree_average} gives our update
 \begin{equation}
  \mathbb E[\mathbf1_{T'}\mid T]
              \le\tfrac12(\mathbf1_T+q).
@@ -353,8 +372,8 @@ Every $X_t$ is a positive integer. When a flow-or-mix step succeeds,
  \le\tfrac12(X_t-1).
  \label{eq:dmc_excess_contraction}
 \end{equation}
-In fact, when $X_t=1$, the next flow
-\emph{must} fail: \cref{lem:dmc_double_connectivity} would give
+Once $X_t=1$ the next flow \emph{must} fail.
+Otherwise \cref{lem:dmc_double_connectivity} would give
 $h(\delta^-(S^*))\ge1$, but the capacities allow at most $c<1$.
 Thus every successful step occurs while $X_t-1\ge1$.
 
@@ -391,8 +410,8 @@ is given in \cref{alg:dmc_rooted}.
 
 \begin{proof}[Proof of \cref{thm:dmc_almost_linear}]
 A failed flow always gives a genuine cut below $L$ by
-\cref{lem:dmc_flow_or_cut}. A test can err only by raising $a$
-above $\lambda$. Conditional on the previous answers, we have
+\cref{lem:dmc_flow_or_cut}. Surviving all the exchanges is weaker evidence. It tells
+us to raise $a$, and this is the only way we can err. Conditional on the previous answers, we have
 fixed $L$ and the new test uses fresh randomness. Thus the bound
 $\varepsilon/h$ applies even though the earlier tests chose $L$.
 A union bound gives probability at least $1-\varepsilon$ that all

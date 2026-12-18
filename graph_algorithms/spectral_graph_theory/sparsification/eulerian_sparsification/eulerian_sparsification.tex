@@ -90,19 +90,29 @@ or $1-x_e$ then makes many weights small. We can afford to reserve
 a spanning forest throughout. Once we shrink these weights further,
 the forest can absorb the imbalance of deleting them outright.
 
-If a linear functional $g$ rewards a change, its best direction in
-the cube is $\sgn(g)$. This can have a large imbalance. Suppose we
-can apply a map $P$ from a larger cube to circulations, so that
-$W^{-1}P$ has small infinity norm. We can take
+Suppose a linear functional $g$ rewards relative changes. Its
+favorite direction in the cube is $\sgn(g)$, which can have a
+large imbalance. We could project the resulting flow onto
+circulations, but how much reward would the projection destroy?
+
+Instead choose the signs \emph{knowing} that we will project.
+Let $P$ send a vector $u$ of choices to a circulation. The absolute
+change is $Pu$, the relative change is $Tu=W^{-1}Pu$, and the
+reward is
 \[
-                   P\sgn(P^\top W^{-1}g).
+             g^\top Tu=(T^\top g)^\top u.
 \]
-This maximizes the reward for the relative changes over the image of
-the larger cube. For comparison it suffices to exhibit any point in the image
-with high reward and small spectral error. Only the computed
-step needs to stay inside the relative-change cube. We also need every possible step to have small spectral
-cost, since a bound on the derivative alone does not control a
-finite step.
+So $u=\sgn(T^\top g)$ maximizes the reward among all choices
+in the input cube. We will use this observation with the negative
+gradient of an objective that also penalizes spectral error.
+
+The map has two jobs. To take a finite step we need bounds on the
+size and spectral cost of \emph{every} output. Losing logarithms
+here only means taking shorter steps. To prove progress we need
+\emph{one} output with high reward and spectral error
+$O(\sqrt{n/p})$. Losing logarithms there would cost us extra arcs
+in the final sparsifier. We build the fast map first and then show
+that its image contains this more accurate direction.
 
 \paragraph{A projection on an expander.}
 Let $C$ be a connected unweighted graph of conductance at least
@@ -186,8 +196,12 @@ Our comparison direction must avoid it in the error.
 
 \section{A good direction in the image}
 
-Fix a simple oriented graph of $p$ arcs with weights $w$. Draw a
-standard Gaussian $g\in\R^p$ once. In a step, let $A$ consist of
+We can now specify the reward. Fix a simple oriented graph of $p$
+arcs with weights $w$. Draw a standard Gaussian $g\in\R^p$ once.
+The walk will try to increase $g^\top x$. Each time a coordinate
+nears an endpoint we stop changing it, so the available arcs, and
+hence the map, depend on the very same $g$. The following guarantee
+must survive all those choices. In a step, let $A$ consist of
 all but at most $\eta p$ arcs, and build $P,T$ on $A$ with $v=w|_A$.
 In the next lemma extend relative changes by zero to the full graph.
 
@@ -223,7 +237,10 @@ diameter $O(n/q)$ in its remaining unweighted graph. Record every
 piece $K_i$ with its fresh arcs $F_i$, those of weight below $2b_i$.
 Remove the fresh arcs and continue. Omit records with no fresh arcs.
 Index records by $i$, using the same $b_i$ for all records from one
-round. The scale at least doubles between rounds.
+round. The scale at least doubles between rounds. An arc participates in
+only one fresh set, but can help carry the circulation for many
+lighter sets. This distinction is why we project on the entire
+piece even though the input is supported on its fresh arcs.
 
 Here is why the splits can discard at most $q/2$ arcs in total.
 Fix $\beta=q/n$ and masses $\mu_v=1+\deg_F(v)/\beta$, of total
@@ -307,7 +324,13 @@ to different thresholds. Since $Q_C$ fixes these circulations,
 $Tu=D_*y$ after extension by zero.
 
 It remains to find $y$ giving a large reward with small matrix
-and copy norms. Write $\dil(A)=\left(\begin{smallmatrix}0&A\\A^\top&0\end{smallmatrix}\right)$.
+and copy norms. If we could simply set $y=g|_F$, the expected
+reward would be $\Tr D_*\ge q/8$. We will impose the norm bounds
+by moving this Gaussian to the nearest feasible point. It suffices
+that the move be short compared with $\sqrt q$ on average. This
+is why a feasible set of exponentially small measure can suffice.
+
+Write $\dil(A)=\left(\begin{smallmatrix}0&A\\A^\top&0\end{smallmatrix}\right)$.
 For fixed small $\delta>0$, consider the convex body
 \[
  \mathcal B=\{y:\ \N y_2\le2\sqrt q,\quad
@@ -414,7 +437,8 @@ in the cube put
 \]
 where $\ell=2k$ is the smallest even integer at least
 $\max\{4,\log_2(2m_0)\}$. The large power lets the largest singular
-value dominate up to a constant factor. If $\Psi(x)\le\Psi(0)=0$,
+value dominate up to a constant factor. The logarithm keeps the derivative bounded even when this power
+is large. If $\Psi(x)\le\Psi(0)=0$,
 then $\log\N{X(x)}\le\Phi(X(x))\le 2$. Thus as long as we decrease
 $\Psi$ and maintain balance, $\mathcal E(Wx)\le4e^2\rho$ by
 \eqref{eq:norm}.
@@ -454,7 +478,12 @@ $R L(w)R^\top\preceq8I$. Thus
  \N r_1\ge \lambda:=\gamma/(2H).
 \]
 Choose $A$ to ensure the last inequality on the derivative.
-The lift is only used to prove this lower bound.
+This is where we save the cost of finding the witness. Whatever
+the current $x$, the penalty can oppose the witness by at most
+$16C/A$, and its reward is at least $\gamma$. The signs in the
+input cube achieve at least the same first-order decrease after
+dividing the witness by $H$. We never construct the resistance
+partition during the walk.
 
 Suppose we estimate $Zr$ by $\widehat r$ with
 $\N{\widehat r-Zr}_1\le\lambda Z/4$. Set
@@ -489,6 +518,12 @@ unfrozen arcs with capacities $w_e$. Writing $X=X(x)$, we need
   Zr=\rho^{-1}Q^\top t-\frac{Z}{p}T^\top g,\qquad
   t_j=\Tr X^{2k-1}\dil(a_jd_j^\top).
 \]
+One application of the trace identity
+$\E\,\xi^\top D\xi=\Tr D$ would let us put all $2k-1$ powers
+of $X$ on one side of each arc matrix. But a second-moment bound
+would then involve $4k-2$ powers. We control the trace only through
+degree $2k$. Split the exponent as $a+b=2k-1$ and require
+$2a,2b\le2k$. This forces the two consecutive powers, up to order.
 For a fresh standard Gaussian $\xi\in\R^{2m_0}$ compute
 $u=X^{k-1}\xi$ and $v=X^k\xi$. Then
 \[
@@ -501,8 +536,9 @@ inner products with $a_j,d_j$, first apply $R^\top$ to each half of
 $u,v$, then compute one degree-weighted mean per piece and read the
 endpoints of each copy. Thus one sample costs $\sO(m_0+n)$.
 
-The two powers have been chosen so their second moments use only
-powers $\ell-2$ and $\ell$. Write $u=(u_1,u_2)$ and $v=(v_1,v_2)$
+We need the sum of the coordinate errors. Bounding each one by
+the worst case would introduce the number of copies. Instead
+sum the variances of the two factors separately. Write $u=(u_1,u_2)$ and $v=(v_1,v_2)$
 in halves. For the first term in the bilinear form,
 \begin{align*}
  \sum_j \sqrt{\E[(a_j^\top u_1)^2(d_j^\top v_2)^2]}
@@ -585,6 +621,12 @@ all other arcs of $I$ even after they are set aside. Use
        \left(\log\frac{v_e}{s w_e}+H_0\frac{v_e}{s w_e}\right),
        \qquad H_0=1+\left\lceil\log_2\frac{2\max_e w_e}{h}\right\rceil.
 \]
+A growing arc pays for its increase through the linear term, but
+the curvature of the logarithm is unchanged. In particular, an
+arc reaching eight times its initial upper bound costs at least
+$8H_0$, whereas one shrinking all the way to the lower threshold
+can save at most $H_0$ below zero.
+
 On active arcs choose $d$ as in \eqref{eq:long} and set
 $v_e\gets v_e(1\pm d_e/2)$, with the common sign for which the
 linear term in the Taylor expansion of $\mathcal P$ is nonpositive.
@@ -775,6 +817,7 @@ At the author's request, OpenAI's GPT-6 developed the algorithm and
 analysis and wrote this paper. The algorithm builds on the
 existence argument of~\cite{PSZZ} and sign descent~\cite{SD}.
 
+\Needspace{10\baselineskip}
 \bibliographystyle{alpha}
 \bibliography{references}
 \end{document}

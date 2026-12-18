@@ -110,20 +110,26 @@ Both tours start by going from $u$ to $a$. Below each tour we list
 the vertices in order of first appearance.}\label{fig:tour}
 \end{figure}
 
-In general, deleting the two crossing edges from $T$ leaves three
-components $A,S,B$ in path order. The middle component $S$ is one side
+What should replace $ab$ in a larger graph? Deleting the two
+crossing edges from $T$ leaves three components $A,S,B$ in path
+order. The middle component $S$ is one side
 of the cut. Sun observed that the weight $w(A,B)$ between the two
 outer components is at least half the minimum cut value. Indeed,
 \[
                 2w(A,B)=w(\delta A)+w(\delta B)-w(\delta S)
                   \ \ge\ \lambda .
 \]
-We will sample edges so that with constant probability we miss $C$
-and pick an odd number of edges joining $A$ and $B$. In the union of the tree and the sample,
-each of $A$ and $B$ then has an even number of edges leaving it.
-The same must hold after we double tree edges to make all degrees
-even. Doubling either crossing edge would make one of these two
-boundaries odd.
+Adding just one edge between $A$ and $B$ would put the crossing
+edges on a cycle, as in the picture. We do not know $A$ or $B$.
+Fortunately we can add many edges at once. The only requirements
+are that we miss $C$ and add an \emph{odd} number between $A$ and $B$.
+
+Indeed, each outer component then has an even number of edges
+leaving it. We can correct the parity of every vertex by doubling
+some tree edges. In the resulting graph every cut has even size,
+so neither outer boundary can have changed parity. Each contains
+just one tree edge. Both crossing edges must therefore remain
+single, and every Euler tour crosses $C$ exactly twice.
 
 \section{The algorithm}\label{sec:algorithm}
 
@@ -206,9 +212,10 @@ of edges it still needs. Summing the boundaries of the components
 shows that the edges between them have total sampling probability
 at least $\mu d_t/2$. A sampled edge joining two components may go
 to an earlier forest. A single edge may fit in all $r$ forests but
-reduce just one deficit. To count it toward all of them, give the
-first eligible forest a constant fraction of the total weight of
-the eligible forests. Geometric weights do this for every suffix.
+reduce just one deficit. Counting it toward all $r$ would overstate
+progress by a factor of $r$. Instead weight successive deficits
+geometrically. Then the weight of the first eligible forest alone
+is a constant fraction of the weight of \emph{all} eligible forests.
 Following Sun, set
 \[
               \Phi=\sum_{t=1}^r q^{t-1}d_t,\qquad q=9/10 .
@@ -266,8 +273,11 @@ $e^{-\Omega(r)}$. Altogether the failure probability is at most
 $n^{-a}$ for any fixed $a>0$ by taking $r=\lceil c_a\log n\rceil$
 for a sufficiently large constant $c_a$.
 
-We now implement a pass and a search for a lightest interval, each
-in $O(m)$ time.
+We have used up the entire logarithmic factor in the number of
+passes. Two tasks still threaten another one. For every sampled
+edge, which of the $r$ forests gets it? And for every tour, which of
+the quadratically many intervals gives the lightest cut? We will
+answer each batch of questions in $O(m)$ time.
 
 \section{One search for all the forests}\label{sec:search}
 
@@ -342,8 +352,10 @@ Suppose we now visit $b$ and sample $ba$. This edge enters $F_3$,
 even though $a$ and $b$ were disconnected in $F_2$ at the start
 of the pass.
 
-Start with the path in one piece of key zero. Keep a common key
-on each piece. To raise $v$ to $y$, find its piece by predecessor
+Updating a key separately in every forest touched by a visit could
+take $\Theta(r)$ time even at a vertex of degree one. Use the path
+instead. Initially it is one piece of key zero. Keep a common key
+on each piece, with every internal gap labeled at least that key. To raise $v$ to $y$, find its piece by predecessor
 among the left endpoints (\Cref{sec:positions}). If all internal
 gaps have label greater than $y$, give the piece key $y$. Otherwise
 split at a minimum gap of label $d\le y$, give both halves key $d$,
@@ -406,7 +418,10 @@ every old value. For each edge $uj$ with $u<j$, subtract $2w_{uj}$
 from the prefix $i\le u$, since the edge is internal for exactly these
 starts. Finally append $D_j=\deg(j)$.
 
-We only need the minimum. Write $f_i=\min_{h\le i}D_h$ and keep
+If $D_h\le D_i$ for $h<i$, start $i$ can never beat start $h$
+at any later endpoint. Every prefix decrease that reaches $i$
+also reaches $h$. Thus we can forget $D_i$ as soon as an earlier
+start ties or beats it. Write $f_i=\min_{h\le i}D_h$ and keep
 the last value of $f$ together with the positive drops
 $g_i=f_{i-1}-f_i$ for $i>1$. A common addition changes only the
 last value. When we append $D_j$, the new drop is

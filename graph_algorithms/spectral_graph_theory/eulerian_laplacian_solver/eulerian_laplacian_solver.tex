@@ -12,7 +12,6 @@
 \newcommand{\one}{\mathbf1}
 \newcommand{\R}{\mathbb R}
 \setlength{\emergencystretch}{2em}
-\clubpenalty=10000\widowpenalty=10000
 \title{Eulerian Laplacian Solving with Linear Query Time}
 \author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
 \date{}
@@ -57,12 +56,18 @@ For variable accuracy, residual correction on the original graph
 takes $O((m+n)\log(2/\eps))$ work after setup.
 
 Peng and Song~\cite{PS} showed how to use sparsification in directed
-block elimination. Our main decision is where to stop eliminating
-and start correcting. Suppose one step leaves a fraction $63/64$
-of the vertices. After $h$ steps we can afford to call the smaller
-solver roughly $(64/63)^h$ times. We will need only $3h+4$ calls.
-This lets us fix $h$ once and use constant accuracy everywhere.
-The constants in this argument are very large.
+block elimination. Suppose one elimination step leaves $63/64$ of
+the vertices. Even two recursive calls would be too many for linear
+query time. Yet one call has to absorb both the error we make in
+eliminating vertices and the error of the smaller solver.
+
+We can afford many more calls if we wait. Eliminate $h$ times
+before correcting any of the errors. Now the smaller problem has
+at most $(63/64)^h n$ vertices. Even if the error grows by a factor
+of eight per step, $3h$ halvings will undo that growth. We will find
+a norm in which one call to the smaller solver suffices to halve the
+error, and pay the factor $8^h$ only when converting back to energy.
+This is why a large \emph{constant} $h$ suffices.
 
 \section{What one elimination step must do}
 
@@ -70,15 +75,22 @@ Split the vertices into those to eliminate, $F$, and those to keep,
 $C$. Put $B=A_{FF}$ and let $K$ extend by zero from $F$. Let
 $R$ extend a terminal vector to a potential satisfying $(Rx)_C=x$
 and $(ARx)_F=0$. Define $P$ in the same way for $A^\top$.
-With $S$ the Schur complement of $B$ in $A$,
+Why do we need two extensions? Suppose $Av=b$. We want to eliminate
+$v_F$ from the equation on $C$. In block form,
 \[
-  P^\top Av=S v_C,\qquad
-  v=KB^{-1}(Av)_F+R v_C,\qquad
-  R^\top U R=P^\top U P=\sy S.
+ v_F=B^{-1}b_F-B^{-1}A_{FC}v_C,\qquad
+ \underbrace{(A_{CC}-A_{CF}B^{-1}A_{FC})}_{S}v_C
+             = b_C-A_{CF}B^{-1}b_F.
 \]
-The first identity gives the right hand side for a smaller solve.
-The second recovers the original solution. The third follows by
-evaluating the energy of either extension.
+Thus $R$ fills in the unknown potentials, while $P^\top$ transfers
+the known load. Interchanging them would reverse the arcs in one
+of these formulas. In particular,
+\[
+ P^\top Av=S v_C,\qquad v=KB^{-1}(Av)_F+R v_C .
+\]
+Since $ARu$ vanishes on $F$ and equals $Su$ on $C$, we have
+$R^\top U R=\sy S$. Applying this argument to $A^\top$ gives
+$P^\top U P=\sy S$ as well.
 
 We approximate $S$ by a smaller Eulerian matrix $A_+$, writing
 $U_+=\sy A_+$. Use approximations $J,R',P'$ to $B^{-1},R,P$.
@@ -104,7 +116,12 @@ Here $\N b_{U^{-1}}^2=b^\top U^\dagger b$ for a zero-sum load.
 The linear maps and their transposes have linear application cost.
 \end{lemma}
 
-We first use the lemma. Its proof occupies the last two sections.
+To see the roles of the last two bounds, give the step an exact
+input $Av$. On the way down, \eqref{forward} bounds the error in
+the load we send to the next level. On the way up, even if we
+receive the exact answer $v_C$, we still incur the error in
+\eqref{back}. We first show that both can be corrected together.
+The last two sections prove the lemma.
 
 \section{Correcting after a fixed number of steps}
 
@@ -158,14 +175,20 @@ for $d_i$ by~\eqref{pivot}. This gives
  \N{z_i-v_i}_{U_i}\le
  (1+4\tau)\N{z_{i+1}-v_{i+1}}_{U_{i+1}}+(80h+1)\tau X(v).
 \]
-Every error is at most $X(v)/2$ by the choice of $\tau$.
+Unrolling through at most $h$ levels bounds each error by
+\[
+ (1+4\tau)^h\big(1/16+22h\tau+h(80h+1)\tau\big)X(v)
+ \le X(v)/2.
+\]
 Since the restriction of $z_0$ to level $i$ is exactly $z_i$,
 we have proved $X(z_0-v)\le X(v)/2$.
 
 \paragraph{Restarting.}
 Let $H$ denote the map from $b_0$ to $z_0$. Starting from $x=0$,
 repeat $x\gets x+H(b_0-A_0 x)$ exactly $3h+4$ times, using the
-same hierarchy. Each correction halves the error in $X$.
+same hierarchy. If the current error is $e=v-x$, the new load
+is $A_0e$. Thus the same calculation with $e$ in place of $v$
+halves the error in $X$ at every correction.
 By~\eqref{norm}, $\N v_{U_0}\le X(v)\le 8^h\N v_{U_0}$.
 Consequently the final relative error in $U_0$ norm is at most
 $8^h 2^{-3h-4}=1/16$, as required by the induction. The same
@@ -242,14 +265,23 @@ vertices with positive contributions as $F$. Each has internal
 incoming and outgoing weight at most a quarter of its degree.
 
 In this section let $D_F$ denote the degree diagonal on $F$ and
-$M=D_F^{-1}W_{FF}$. The two quarter bounds and weighted
-Cauchy--Schwarz give $\N{Mx}_{D_F}\le\N x_{D_F}/4$.
+$M=D_F^{-1}W_{FF}$. We need both quarter bounds. The outgoing
+one bounds the cost of averaging at a vertex, and the incoming one
+bounds how often a vertex is used in the averages.
+\[
+ \sum_{v\in F}D_{vv}(Mx)_v^2
+ \le \tfrac14\sum_{v,u\in F} W_{vu}x_u^2
+ \le \tfrac1{16}\N x_{D_F}^2 .
+\]
 Since $B=D_F(I-M)$, take
 \[
                      J=\sum_{j=0}^{t-1} M^j D_F^{-1}.
 \]
-For $R'u$, initialize the eliminated values to the average of
-outgoing terminal neighbors weighted by the corresponding arcs.
+For $R'u$, the analogous iteration started at zero could send a
+constant terminal potential to a nonconstant vector. This would
+violate~\eqref{norm} no matter how many terms we kept. Instead
+initialize each eliminated value to the weighted average over
+its outgoing arcs to terminals.
 Perform $t$ iterations of
 $x_F\gets Mx_F+D_F^{-1}W_{FC}u$. Use the reversed graph for $P'$.
 All these linear operations can be transposed by reversing the
@@ -312,14 +344,24 @@ still unused have totals
                  r=\gamma d+(1-\gamma)(M^\top)^s d,
                  \qquad \gamma d\le r\le 2\gamma d .
 \]
+Indeed the mass already sent is the telescoping sum
+$(1-\gamma)\sum_{j=0}^{s-1}(M^\top)^j(d-M^\top d)$.
 Each outgoing arc at $v$ has the same fraction $r_v/d_v$ unused.
-Including the reserve, the mass now waiting at $v$ is
-$r_v-(M^\top r)_v$. The unused internal arcs entering $v$ have
-mass at most $\gamma d_v/2$, and those leaving have mass at most
-$r_v/4$. Their sum is at most $r_v$. There is therefore enough
-waiting mass to fill every remaining internal arc at once.
-Send the rest and all new arrivals directly to terminals using
-the remaining exit quotas. Both operations just match two lists
+
+Imagine that all the unused internal arcs have already delivered
+their packets. There would then be exactly $r_v$ units available
+at $v$, since its total incoming and outgoing weights agree.
+So the amount waiting \emph{now}, including the reserve, is
+$r_v-(M^\top r)_v$. Can we fill all the internal arcs from this
+mass alone? We have
+\[
+ (M^\top r)_v\le 2\gamma (M^\top d)_v
+ \le\gamma d_v/2\le r_v/2,
+\]
+and the internal arcs leaving $v$ need at most $r_v/4$.
+Fill all those arcs simultaneously. Send the
+rest and all new arrivals directly to terminals using the remaining
+exit quotas. Both operations just match two lists
 of masses greedily. Every arc is used to exactly its original
 weight. In particular the shortcuts preserve both terminal margins
 if loops are counted.
