@@ -1,0 +1,568 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{needspace}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\N}[1]{\lVert #1\rVert}
+\newcommand{\softO}{\widetilde O}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\title{Incremental Spectral Sparsification}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Incremental Spectral Sparsification},pdfauthor={Trevor Vaughn}}
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{4pt plus 2pt minus 1pt}
+
+An edge arrives. We may give it any nonnegative weight. How many
+emph{earlier} edges must we reweight to keep a spectral sparsifier?
+Deleting an edge counts as one change, as does bringing back an edge
+whose weight was zero. The number of old weights changed at an arrival
+is its \emph{recourse}.
+
+Write $X\approx_\eta Y$ if $(1-\eta)Y\preceq X\preceq(1+\eta)Y$.
+An edge $uv$ of weight $w$ contributes the matrix
+$w(e_u-e_v)(e_u-e_v)^\top$ to the Laplacian. We can allow any
+positive semidefinite matrix in its place.
+
+\begin{theorem}\label{main}
+Let $A_1,A_2,\ldots$ be positive semidefinite matrices of order $d$
+arriving one at a time. For $0<\eps\le1/2$, a deterministic algorithm
+maintains nonnegative weights satisfying
+\[
+       \sum_{i=1}^t w_i A_i\approx_\eps\sum_{i=1}^t A_i,
+       \qquad |\{i:w_i>0\}|=O(d/\eps^2).
+\]
+On arrival $t$ it changes at most two of $w_1,\ldots,w_{t-1}$.
+The stream may be adaptive. The algorithm may store the history and
+uses polynomially many real arithmetic operations and square roots
+in $t,d$ and $1/\eps$ per arrival.
+\end{theorem}
+
+For graphs, two changes are necessary even with the whole stream
+known in advance. With one change, a weighted hypercube forces
+$\Omega(n\log\log n)$ edges at accuracy $1/2$. For unweighted inputs
+one change suffices. We prove both statements in Sections~\ref{weighted}
+and~\ref{unit}. Section~\ref{implementation} gives a randomized
+implementation with two changes and polylogarithmic worst-case update
+time for polynomially bounded integer weights.
+
+\section{Replacing one sparsifier by another}\label{replace}
+
+Rebuild a sparsifier every $L$ arrivals and keep the newest block
+exactly. If the sparsifier has at most $K$ terms, a rebuild costs
+at most $L+2K$ changes. For $L\ge 2K$ we can afford this many
+changes during the next block. Can we make them two at a time?
+
+Suppose a bundle of parallel edges has total weight one. The old
+sparsifier puts all the weight on one edge. The new one puts weight
+$1/q$ on each of $q$ other edges. If we change each weight just once,
+then when we delete the old edge we can
+add at most one new edge in the same step. The total drops by at least
+$1-1/q$, too much for both totals to lie in $[1-\eps,1+\eps]$ when
+$2\eps<1-1/q$.
+
+The fix is easy. Each time we add a new edge, reduce the old weight
+by $1/q$. We edit the same edge $q$ times, yet the whole transition
+takes only $2q$ edits. What would be expensive is to divide
+\emph{every} weight into many small pieces.
+
+In general, at the halfway point we want to have removed about half the old
+Laplacian and added half the new one. We can cut some edges in two
+to do this, then repeat within each half. How many extra pieces
+does this create over the entire recursion?
+
+\begin{lemma}\label{order}
+Let $S$ be the sum of $p$ positive semidefinite terms of order $d$.
+For $0<\eta\le1/4$ put $K=Cd/\eta^2$ for a sufficiently large
+absolute constant $C$, and $J=\lceil\log_2(8/\eta)\rceil$.
+We can divide the terms into $2^J$ ordered groups using at most
+$p+4K$ pieces. Each piece is a nonnegative fraction of one term.
+After $l$ whole groups and any part of the next, the sum $Q$ taken
+so far satisfies
+\[
+           -\eta S\preceq Q-\frac{l}{2^J}S\preceq \eta S .
+\]
+\end{lemma}
+
+The groups match by the fraction of the sum they represent.
+They need not contain the same number of pieces.
+
+\paragraph{The transition.}
+Let $A$ and $B$ be weighted lists whose sums both approximate $H$
+within $\eta$. Identify each list with its sum. Apply Lemma~\ref{order}
+to each list separately. For each group in order, remove its pieces
+of $A$ one at a time, then add its pieces of $B$ one at a time.
+If a term occurs in both lists, publish the sum of its remaining old
+weight and its newly added weight.
+
+After $l$ groups put $u=l/2^J$. Throughout the next group the amount
+removed is within $\eta A$ of $uA$ and the amount added is within
+$\eta B$ of $uB$. Thus the current sum differs from
+\[
+                      A-uA+uB=(1-u)A+uB
+\]
+by at most $\eta(A+B)$ in either direction. The convex combination
+already approximates $H$ within $\eta$, so the relative error is at
+most $\eta+2\eta(1+\eta)\le4\eta$. We may stop after \emph{any}
+edit, even halfway through the removals.
+
+\paragraph{Two edits per arrival.}
+Set $\eta=\eps/4$. We will also show that a static $\eta$-sparsifier
+uses at most $K$ terms. At the end of a block, $A$ consists of the
+installed sparsifier of all earlier blocks and the $L$ terms of the
+just completed block. Take $B$ to be a fresh static sparsifier of
+the entire prefix. For the first block the installed list is empty.
+The number of edits is at most
+\[
+              |A|+|B|+8K\le L+10K .
+\]
+One edit per arrival pays for removing the last block. The other
+must pay for both static lists and every extra piece. Thus we take
+$L=\lceil10K\rceil$.
+
+During the next block, keep each arrival exactly and perform the
+next two edits, or as many as remain. Adding the same positive
+semidefinite sum to both sides preserves a relative approximation.
+Hence every prefix is correct, including the last one if the stream
+stops mid-transition. At most $2K+2L$ terms are present, and by the
+next boundary $B$ is installed. This proves Theorem~\ref{main}
+once we give the two static constructions.
+
+\section{How often must we split a term?}\label{divide}
+
+\begin{lemma}\label{split}
+For a list of $p$ terms with sum $S$ and any real $b\ge1$,
+we can divide it into two lists with sums
+$S/2\pm E$ where
+\[
+       -8\sqrt{d/b}\,S\preceq E\preceq8\sqrt{d/b}\,S.
+\]
+At most $b$ terms are split between the two lists. Every other
+term goes entirely to one list.
+\end{lemma}
+
+First we derive Lemma~\ref{order} from this halving rule. We then
+prove the rule and the static sparsification bound together.
+
+\begin{proof}[Proof of Lemma~\ref{order}]
+Halve the list recursively to depth $J$ and read the leaves from
+left to right. Suppose we allow $b_j$ splits at each node of depth
+$j$, starting with $j=0$ at the root. There are $2^j$ nodes at this
+depth, but a prefix cuts through at most one of them.
+
+To see exactly what this saves, let a node of sum $T$ have children
+of sums $T/2+E$ and $T/2-E$. Take a prefix comprising a fraction $u$
+of its leaves. If $u\le1/2$, the prefix takes a fraction $2u$ of
+the left child. Its target there is $2u(T/2+E)=uT+2uE$.
+If $u\ge1/2$, it takes all of the left child and a fraction $2u-1$
+of the right, with target
+\[
+            T/2+E+(2u-1)(T/2-E)=uT+2(1-u)E .
+\]
+In either case we pay at most one copy of $E$ in either direction,
+then continue in just one child.
+
+\paragraph{Choosing the allowances.}
+If node sums at depth $j$ are $O(2^{-j})S$, the two costs of this
+level, up to constants, are
+\[
+  \underbrace{2^j b_j}_{\text{extra pieces}}
+  \qquad\text{and}\qquad
+  \underbrace{2^{-j}\sqrt{d/b_j}}_{\text{prefix error relative to }S}.
+\]
+For $b_j=K2^{-cj}$ the first decreases if $c>1$ and the second
+decreases if $c<2$. Take $c=3/2$. All $b_j\ge1$ and
+$\sum_{j<J}2^j b_j<4K$.
+
+\paragraph{Checking the node sums.}
+A child is at most $(1+a_j)T/2$ where
+$a_j=16\sqrt{d/K}\,2^{3j/4}$. Since $2^J<16/\eta$,
+\[
+    \sum_{j<J}a_j=O(\eta^{1/4}/\sqrt C).
+\]
+For large enough $C$ the product of the $1+a_j$ is at most two.
+Thus every node sum is at most $2\cdot2^{-j}S$, as required.
+At a leaf boundary the total relative error along the path is at most
+\[
+            16\sqrt{d/K}\sum_{j\ge0}2^{-j/4}\le\eta/2 .
+\]
+Even a whole leaf contributes at most $2^{1-J}S\preceq(\eta/4)S$.
+This covers every intermediate edit within a leaf.
+\end{proof}
+
+\paragraph{A partial signing.}
+We use the partial signing argument of~\cite[Section~1]{linear_size_sparsification}. If $p$ positive
+semidefinite matrices sum to at most $I_d$, we can sign at least
+half of them, leaving the rest zero, with signed sum of norm at most
+$4\sqrt{d/p}$.
+
+To see why a signing helps, start with half of each term on each
+side. A sign moves the whole term to one side. A zero leaves it
+split. Thus the error on the left is half the signed sum, and
+the only terms we still need to work on are the zeros.
+
+Here is the signing argument. Put $t=2\sqrt{d/p}$ and maintain
+$X_\pm=t(I+P)\pm Z$, where $P$ is the sum of signed terms ignoring
+their signs and $Z$ is their signed sum. Signing $A$ changes $Z$ by
+$\pm A$. Allowing the upper and lower bounds on $Z$ to move out by
+$tA$ gives us room to absorb this change. We keep both slacks positive
+and the sum of their inverse traces at most its initial value $2d/t$.
+
+While more than half the terms are unsigned, sum
+$\tr(A(X_+^{-1}+X_-^{-1}))$ over them. Their sum as matrices is at
+most $I$, so the total is at most $2d/t$. Some unsigned $A$ therefore
+has score at most $4d/(pt)=t$. For either slack $X$,
+the eigenvalues $q$ of $X^{-1/2}AX^{-1/2}$ lie in $[0,t]$. Since
+$1+tq-q>0$ and
+\[
+       \tfrac12\big((1+tq+q)^{-1}+(1+tq-q)^{-1}\big)\le1,
+\]
+the average of the two possible new inverses is at most $X^{-1}$.
+The two slacks get opposite signs, but each sees both choices in
+the average. Choose the sign for which the sum of inverse traces
+does not increase. Finally $P\preceq I$, so positivity of the slacks
+gives $-2tI\preceq Z\preceq2tI$.
+
+\begin{proof}[Proof of Lemma~\ref{split}]
+Whiten on the image of $S$ so the sum is identity. Repeatedly apply
+the partial signing to the unsigned terms while their number exceeds
+$b$. Send each newly signed term to the indicated list. Divide the
+remaining terms equally. Reading the calls backwards, their sizes
+exceed $b,2b,4b,\ldots$. The discrepancy from half is at most
+$2\sqrt{d/b}\sum_{i\ge0}2^{-i/2}<8\sqrt{d/b}$.
+Undo the whitening. Ordinary elimination and Cholesky factorization
+on the image suffice, including for singular sums.
+\end{proof}
+
+
+\paragraph{A static sparsifier.}
+Whiten the current sum afresh at each round. While the list has
+$p>K$ terms, use the same partial signing. Reverse all signs if
+necessary so at least a quarter are negative. Delete those terms,
+double the positive ones and leave the unsigned ones alone.
+The change, in the whitened coordinates, is exactly the signed sum, so the relative error is at
+most $4\sqrt{d/p}$. Reading the rounds backwards, the list sizes
+grow by at least $4/3$ each time. The errors therefore sum to
+$O(\sqrt{d/K})$, and for large enough $C$ the product of the
+approximation factors lies in $[1-\eta,1+\eta]$.
+
+\section{Why weighted graphs need two changes}\label{weighted}
+
+\begin{theorem}\label{lower}
+For every sufficiently large power of two $n$ there is a fixed
+insertion sequence on a simple graph with integer weights at most
+$n^2$ such that every sequence of $(1\pm1/2)$ spectral sparsifiers
+making at most one old weight change per insertion has
+$\Omega(n\log\log n)$ edges at some prefix. This holds even with
+advance knowledge of the stream.
+\end{theorem}
+
+The construction has to do two things at once. Each edge must be
+indispensable when it arrives, so the only way to keep the support
+small is to spend almost every edit on a deletion. Yet many old edges
+must remain indispensable unless we spend edits increasing other
+weights. We make each new matching much heavier than all preceding
+ones. To see an old matching again, contract the heavier ones.
+
+\begin{proof}
+Write $n=2^k$ and label vertices by $k$ bits. In phase $i=1,\ldots,k$
+insert the matching that flips bit $i$, one edge at a time, each of
+weight $w_i=4^i$. Write $G$ for the current Laplacian and $S$ for
+its approximation. We will use
+\[
+    |x^\top(S-G)y|\le\tfrac12\sqrt{x^\top Gx}\sqrt{y^\top Gy},
+\]
+which follows by whitening on the image of $G$.
+
+\paragraph{Every new edge must appear.}
+Immediately after inserting $uv$ in phase $i$, both endpoints
+have degree $d_i=\sum_{a\le i}w_a<4w_i/3$. Taking the two vertex
+indicators shows that the published weight on $uv$ differs from
+$w_i$ by at most $d_i/2$. It must therefore be positive and below
+$2w_i$. With only one old weight change per arrival, support can
+never decrease. Every time we increase an old weight, we forgo
+deleting an edge, so support grows by at least one. Thus if the
+final support is $s$, at most $s$ arrivals ever increase an old
+weight, counting reappearances as increases.
+
+\paragraph{Old matchings still matter.}
+At the end of phase $t$, fix $i\le t$. Partition the vertices
+by fixing every bit except $i+1,\ldots,t$. Each part has
+$h=2^{t-i}$ vertices. Pair the parts differing in bit $i$.
+Between the two parts of a pair there are exactly $h$ edges,
+all from matching $i$. Each part has boundary weight $h d_i$,
+since the heavier matchings are internal. Applying the bilinear
+bound to the two part indicators shows that their published
+crossing weight is at least
+\[
+                    h w_i-h d_i/2\ge h w_i/3 .
+\]
+Call a pair exceptional if any of its $h$ edges has had its weight
+increased after arrival. Each other pair needs at least $h/6$
+edges still present, by the bound at insertion.
+
+Let $r_i$ count distinct edges of matching $i$ ever increased
+after arrival, even if the increase is still in the future.
+At most $r_i$ pairs are exceptional, so matching $i$ contributes
+at least $n/12-2^{t-i}r_i/6$ edges at time $t$.
+
+How long does a matching stay expensive? At age $t-i$ a single
+increase can exempt at most $2^{t-i}$ edges from the count.
+Look back $l$ phases. We gain $nl/12$ edges at each observation
+time, and any one increase costs us at most
+$(1+2+\cdots+2^{l-1})/6$ over \emph{all} those times.
+We can therefore afford $2^l$ of order $k$, the number of phases.
+Put $l=\lfloor\log_2 k\rfloor$. Sum over the last $l$ matchings
+and then over $t=l,\ldots,k$. Since $\sum_i r_i\le s$, this gives
+\[
+       (k-l+1)s\ge (k-l+1)nl/12-2^l s/6 .
+\]
+Since $2^l\le k$ and $k-l+1\ge k/2$, we get $s=\Omega(nl)=\Omega(n\log\log n)$.
+\end{proof}
+
+\paragraph{How often do we need the second edit?}
+The same input rules out using it only occasionally.
+If $s$ bounds support throughout and $E$ counts old edits beyond
+the first per insertion, then $\sum_i r_i\le s+E$. Indeed, among
+$m$ insertions there must be at least $m-s$ deletions, leaving at
+most $(m+E)-(m-s)$ edits for increases. The last display therefore holds with $s+E$ in its
+last term for every $1\le l\le k$. In particular, if $s\le Cn$,
+taking a fixed $l>12C$ forces $\Omega_C(n\log n)$ extra edits.
+
+\Needspace{21\baselineskip}
+\section{Why unweighted graphs need only one}\label{unit}
+
+\begin{theorem}
+For unweighted graph insertions a deterministic algorithm maintains
+$O(n/\eps^2)$ edges with at most one old weight change per arrival
+and polynomial arithmetic work. Parallel edges are allowed.
+\end{theorem}
+\begin{proof}
+The transition in Section~\ref{replace} spends most of its edits removing the
+previous block. We can afford one edit per step if we discard even
+a constant fraction of that block upon arrival.
+
+Use $\eta=\eps/4$ as before and take blocks of
+$L=\lceil Dn/\eta^2\rceil$ arrivals. Within each block start a fresh
+copy of the irrevocable algorithm of~\cite[Theorem~2]{online_sparsification}.
+This algorithm assigns each arriving edge a weight once and for all.
+On any prefix of $q\le L$ unweighted edges it achieves relative error $\eta$ and uses at most
+\[
+      O\!\left(\frac{n}{\eta^2}\log\left(1+\frac{q\eta^2}{n}\right)\right)\le L/2
+\]
+edges for sufficiently large $D$, since $\log(1+D)=o(D)$.
+
+At a boundary the installed static sparsifier and this completed
+block together approximate the full prefix within $\eta$, by
+addition. Transition to a fresh static sparsifier of that prefix
+as before. The cost is at most $L/2+10K\le L$, increasing $D$ if
+necessary. Perform one edit per subsequent arrival until done.
+Adding the next block's separate approximation preserves the
+$4\eta$ guarantee at each intermediate step. Support is at most
+$2K+L$.
+\end{proof}
+
+For fixed accuracy zero changes cannot suffice. The doubling
+cliques of~\cite[Section~3]{online_sparsification} force $\Omega(n\log n)$ retained
+edges even on a simple unweighted graph.
+
+\Needspace{13\baselineskip}
+\section{Polylogarithmic worst-case updates for graphs}\label{implementation}
+
+\begin{theorem}\label{fast}
+For $0<\eps\le1/2$ and an insertion stream of at most $n^{O(1)}$ undirected edges on
+$n$ vertices with polynomially bounded positive integer weights,
+there is a randomized algorithm with $O(n/\eps^2)$ published edges,
+at most two old weight changes per arrival and $\operatorname{polylog}(2n)$
+worst-case update time. With high probability every published graph is a
+$(1\pm\eps)$ spectral sparsifier of its prefix, even for adaptive arrivals. We use the arithmetic
+and word model of \emph{Spectral Sparsification with Polyloglog
+Overhead}~\cite{polyloglog_sparsification}.
+\end{theorem}
+
+The schedule gives us $L$ arrivals to execute a plan. Give ourselves
+another $L$ arrivals to \emph{compute} it. The extra block can stay
+in the graph exactly. We now need to do two jobs in $\softO(L)$
+work each, regardless of the length of the prefix. We must build a
+new sparsifier without rereading the stream, and we must divide both
+lists into groups without doing dense linear algebra.
+
+Let $T$ be a known polynomial upper bound on the stream length.
+Ignore loops. For $\eps\le n^{-1/2}$ simply
+combine parallel edges exactly on one representative per pair.
+Henceforth $\eta=\eps/4>1/(4\sqrt n)$ and $d=n$.
+
+\paragraph{Keeping a private summary.}
+A fresh static sparsifier must still approximate the original
+prefix. Repeatedly sparsifying the last published answer together
+with the latest block would charge another error at every rebuild.
+Instead, store one summary for each nonzero bit of the number of
+completed blocks. When two summaries represent the same number of
+blocks, merge them as in binary addition. Each input edge then
+passes through at most $\lceil\log_2(2T)\rceil$ merges. Compress at each merge to relative
+error $\eta/(8\lceil\log_2(2T)\rceil)$. Along each path the product
+error is at most $\eta/2$. At a boundary compress the union of
+current private blocks to error $\eta/4$ to obtain the next static list $B$, enlarging
+$C$ above if needed. The private summary uses
+$O(K\log^3(2T))$ weighted terms, since each of $O(\log(2T))$
+summaries has $O(K\log^2(2T))$ terms. This storage bound for the
+summaries applies to the deterministic matrix construction as well.
+Private merges never change a published weight.
+
+\Needspace{14\baselineskip}
+\paragraph{Two operations from the static algorithm.}
+For a simple graph of $p$ edges with polynomially bounded positive
+integer weights we use the following consequences of
+Sections~1 and~2 of~\cite{polyloglog_sparsification}, with high probability.
+\begin{enumerate}
+\item At any inverse polynomial accuracy $\theta$, obtain
+$O(n/\theta^2)$ edges with relative error $\theta$.
+\item For $p$ above a sufficiently large constant times $n$, obtain
+numbers $z_e\in[-1,1]$, at least a quarter equal to $-1$, with
+\[
+    -C_1\sqrt{n/p}\,G\preceq \sum_e z_e G_e
+                        \preceq C_1\sqrt{n/p}\,G,
+     \qquad G=\sum_e G_e ,
+\]
+where $G_e$ is the weighted edge Laplacian.
+\end{enumerate}
+Both operations cost $\softO(p+n)$ expected work. For the first,
+return the input unchanged if $\theta\le n^{-1/2}$ or if it already
+has at most $n/(\alpha\theta)^2$ edges, with $\alpha$ as below. For the second,
+run only the first phase at parameter $2\sqrt{n/p}/\alpha$, where
+$\alpha$ is the small constant in that paper. This forces the
+phase, gives $\rho=3\sqrt{n/p}$, and the output multipliers on the original edges are
+$1+z_e\in[0,2]$. For both work claims use the per-phase cost,
+\emph{before} its simplification in terms of accuracy. The walk
+length is $O(\log n)$, the word precision parameter is $O(\log n)$,
+and the number of edges decreases geometrically. Thus even small
+accuracies here incur only polylogarithmic overhead. An independent
+restart after a large constant multiple of the expected work bound
+and $O(\log n)$ attempts give a high-probability time cap by Markov's
+inequality, with a union bound on incorrect attempts. An exhausted
+cap counts as failure.
+
+\paragraph{A fast division of one node.}
+A static sparsifier alone gives no useful bound on the weight
+left for the other child. The first phase gives multipliers in
+$[0,2]$, so we can give one child the multiplier $1+z_e$ and the
+other $1-z_e$, each applied to half the edge. On the next call
+we can move only the weight still available on \emph{both} sides.
+
+First disregard rounding. For each edge matrix $A_e$ at a node of
+sum $S$, allocate $(1+x_e)A_e/2$ to the left and the rest to the
+right, starting at $x_e=0$. On the $p$ unfinished indices let
+$r_e=1-|x_e|$. While $p>b_j$ run the second operation on the
+matrices $r_e A_e$ and set
+\[
+                    x_e\gets x_e\pm r_e z_e .
+\]
+Either global sign stays in the interval. One sign finishes at
+least $p/8$ indices, since each $z_e=-1$ can reach an endpoint
+with one of the signs. Choose it. The change on the left is bounded
+in both directions by $(C_1/2)\sqrt{n/p}\,S$. Reading the calls
+backwards again gives $O(\sqrt{n/b_j})S$ total error and at most
+$b_j$ split edges. The smallest $b_j$ is $\Omega(Cn/\sqrt\eta)$,
+so every required call is large enough. Increasing the absolute
+constant $C$ absorbs the new error constant. There are $O(K)$
+edge records per level over a transition tree, and $O(\log n)$
+levels. Each node calling the routine has more than $n$ records,
+so the additive $n$ cost is affordable. Smaller nodes just divide
+all edges equally.
+
+Parallel edges in a list can be summed first. To recover the
+individual edits, distribute the ordered pieces of each aggregate
+over its original occurrences in list order, cutting a piece at
+an occurrence boundary if necessary. With $a$ occurrences and
+$b$ positive pieces of the aggregate this produces at most $a+b-1$
+edits. The overall bound of original list size plus $4K$ extra
+edits is unchanged. Sorting and this distribution take
+$\softO(K)$ work.
+
+\paragraph{Keeping the weights on a grid.}
+Use a common grid of mesh $g=n^{-20}$ and scale by $1/g$ for
+calls requiring integer weights. Round each static output down to
+this grid. In a node, store the actual left allocation on this grid,
+rounding down at initialization and after each move. Keep the
+complement exactly on the right. The update uses the smaller of
+the two allocations as its movable weight, exactly $r_e A_e/2$.
+Endpoints are grid points, so every finished index stays finished.
+For the sign call we may take the smaller allocations themselves
+as the edge weights, since common scaling has no effect. They
+are integers in units of $g$. Values can be rounded by binary search. Total weight at
+any successful static output is polynomial by the trace bound,
+and a split does not increase total weight. Impose polynomial
+caps and count violations as failures.
+
+\Needspace{13\baselineskip}
+To check rounding, let $H$ denote the true graph of the corresponding
+input block or prefix. Every represented edge has endpoints joined
+in $H$ by a path of at most $n$ edges of weight at least one.
+One unit edge Laplacian is therefore at most $nH$ by Cauchy--Schwarz
+along the path. Rounding one
+list of at most $n^2$ distinct edges costs at most $n^3gH$ in
+either direction. Static summaries acquire this additive error
+once per level on disjoint original blocks, whose Laplacians add.
+For a transition tree rooted at $S_0\approx_\eta H$, the bound on a
+node split becomes $O(\sqrt{n/b_j})S+O(n^3g\log n)H$ at node sum $S$.
+The second term counts initialization and all moves. Iterating the
+child upper bound along a path gives
+$S\preceq 2\cdot 2^{-j}S_0+O(j n^3g\log n)H$, since the factors
+$(1+a_j)/2$ are at most one after increasing $C$. The prefix
+estimate consequently loses at most $O(n^3g\log^3 n)H$.
+These errors fit by reserving half of the previous error budgets
+for rounding, increasing $C$ and $J$ by constant factors and an
+additive constant, respectively. Bounded $n$ can use exact storage.
+
+\Needspace{20\baselineskip}
+\paragraph{Planning one block ahead.}
+Build the private binary merge tree on whole blocks of length $L$.
+Use half the stated merge and final tolerances to leave room for
+rounding. Each block causes at most logarithmically many merges,
+each on $\softO(K)$ records. The private summaries therefore cost
+$\softO(K)$ work per block even on a carry through every level.
+
+Let $B_i$ be the new static answer through block $i$, with $B_0$
+empty. During block $i+1$ process the frozen block $i$, compute
+$B_i$, and plan the transition from $B_{i-1}$ plus block $i$ to
+$B_i$. During block $i+2$ execute that plan. The preceding transition has then finished, so the starting list
+is ready. For example, while block
+three arrives we replace block one by $B_1$. At the same time we
+plan how to replace $B_1$ and block two by $B_2$. We know $B_1$
+in full before we publish even the first edit that installs it.
+
+Every more recent block remains exact. The delay adds at most one
+extra block of support. The planner uses a saved copy of its input,
+independent of edits to the public list. It executes a fixed
+polylogarithmic budget of operations per arrival, enough for the
+capped $\softO(K)$ work over $L$ arrivals. Each published edit uses
+at most logarithmic dictionary time. Initialization can be lazy
+until the first full block. A plan that misses its deadline counts
+as failure and the algorithm may halt with a failure flag.
+
+Each random call uses fresh coins on an already fixed input,
+conditional on the past. The total number of calls is polynomial,
+so increasing the success exponent in the static algorithm suffices
+even for adaptive streams. This proves Theorem~\ref{fast}.
+
+\Needspace{15\baselineskip}
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 developed the algorithms
+and proofs and wrote this paper.
+
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}

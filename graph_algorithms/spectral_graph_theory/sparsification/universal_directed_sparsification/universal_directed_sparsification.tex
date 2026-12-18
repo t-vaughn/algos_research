@@ -1,0 +1,480 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,lmodern,microtype,xcolor,needspace}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\R}{\mathbb R}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\E}{\mathbb E}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\divg}{\operatorname{div}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000\widowpenalty=10000\displaywidowpenalty=10000
+\title{Universal Directed Sparsification}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\begin{document}
+\maketitle
+
+Suppose we have to sparsify a graph today and will learn the directions
+of its edges tomorrow. Even the total weight on each retained edge
+must be fixed today. Tomorrow we may divide that weight between the
+two directions however we like.
+
+Give each undirected edge a reference direction $e=uv$. With total
+weight $a_e$ and net flow $f_e$, the two arc weights are
+$(a_e+f_e)/2$ and $(a_e-f_e)/2$. Write $\divg f$ for outgoing minus
+incoming flow. Put
+\[
+ E_a(x)=\sum_{e=uv}a_e(x_u-x_v)^2,\qquad
+ M_f(x,y)=\sum_{e=uv}f_e x_u(y_u-y_v).
+\]
+The directed Laplacian form of this split is
+$\tfrac12 E_a(x,y)+M_f(x,y)-\tfrac12 E_f(x,y)$, where
+$E_w(x,y)=\sum w_e(x_u-x_v)(y_u-y_v)$.
+
+\begin{theorem}\label{main}
+Let $a$ be positive edge weights on $n$ vertices, $L$ any $k$ linear
+measurements of the edge flows, and $0<\eps<1/2$. We can choose
+nonnegative weights $w$ on $O((n+k)/\eps^2)$ edges such that
+$|E_w(x)-E_a(x)|\le\eps E_a(x)$ for all $x$.
+For every $|f|\le a$ there exists $|h|\le(1+\eps)w$ with
+\[
+ \divg h=\divg f,\qquad Lh=Lf,\qquad
+ |M_{h-f}(x,y)|\le\eps\sqrt{E_a(x)E_a(y)}\quad\text{for all }x,y .
+\]
+\end{theorem}
+
+Use $(1+\eps)w$ as tomorrow's fixed totals. For a circulation $q$,
+$M_q(x,y)+M_q(y,x)=E_q(x,y)$, by expanding and cancelling the
+divergence terms. Thus the flow part of the directed error is the
+antisymmetric part of $M_{h-f}$, and the total error is at most
+$3\eps\sqrt{E_a(x)E_a(y)}$ by polarization in the energy norm.
+Every Eulerian orientation gets an Eulerian representative. Even an
+edge directed entirely one way in the input may carry weight in the
+other direction in the output. Section~\ref{box} treats directed graphs where we must keep the
+original directions and the weights may vary within a prescribed
+range. The proof is existential.
+
+\section{What to preserve before the directions are known}
+
+Take any prices $z_e$ for flow on the edges. The largest value
+$\sum f_e z_e$ over $|f|\le a$ is $\sum a_e|z_e|$. This simple
+calculation lets us remove the unknown flow from the problem.
+The prices we need come from taking linear combinations of the
+requirements on the answer.
+
+Choose vertex prices $s$, measurement prices $\lambda\in\R^k$ and
+any finite list of pairs $x_j,y_j$ of vertex vectors. Write
+\[
+ z_e=s_u-s_v+(L^\top\lambda)_e+\sum_j x_j(u)(y_j(u)-y_j(v)),
+ \quad P_a=\sum_e a_e|z_e|,\quad
+ D_a=\tfrac12\sum_j(E_a(x_j)+E_a(y_j)).
+\]
+We will find $w$ of support $O((n+k)/\alpha^2)$ such that
+\begin{equation}\label{price}
+ \max\left\{\left|\sum_e(w_e-a_e)z_e\right|,\left|\sum_e(w_e-a_e)|z_e|\right|\right\}\le\alpha(P_a+D_a)
+ \qquad\text{for every such choice.}
+\end{equation}
+Use $\alpha=\eps/4$. With one pair $x=y$, $s_u=-x_u^2/2$ and
+$\lambda=0$, we get $z_e=(x_u-x_v)^2/2$. This proves the energy
+bound with error $3\alpha$. For the flow bound observe that
+\[
+ \sum_e f_e z_e\le P_a\le\frac{P_w+\alpha D_a}{1-\alpha}
+                \le (1+\eps)P_w+\eps D_a .
+\]
+The right side is the best value attainable in the output box plus
+the allowed error on the bilinear tests.
+
+Indeed, first ask for the two equalities and finitely many inequalities
+$M_{f-h}(x,y)\le\eps(E_a(x)+E_a(y))/2$.
+If infeasible in the box, linear separation gives a combination of the
+equalities and a nonnegative combination of the inequalities violated
+throughout the box. Absorb each nonnegative multiplier by scaling both
+vectors by its square root. This gives exactly a price contradicting
+the last display. By compactness of the box all the tests hold for one
+$h$. Negate $x$ for the other sign and replace $(x,y)$ by $(tx,y/t)$
+for $t>0$. Minimizing over $t$, with a limit for zero energy, proves
+Theorem~\ref{main}.
+
+\paragraph{One thinning step.}
+Use $a$ for the current weights and $m$ for their support size.
+We want multipliers $1+c_e$ in $[0,2]$, a constant fraction zero,
+with error $O(\sqrt{(n+k)/m})$ in~\eqref{price}.
+Normalize the prices by $P_a+D_a\le1$. The vectors $(a_ez_e)_e$
+then lie in the unit $\ell_1$ ball. We need a partial coloring
+whose dot product with the \emph{absolute values} of these vectors
+is small. Without the absolute values we could use the linear
+dependence on the edge weights to project a Gaussian onto circulations.
+We first show how to keep this advantage.
+
+\section{Passing from signed prices to absolute prices}
+
+We use a one-sided Gaussian comparison followed by centering, in
+the spirit of the $\ell_1$ sparsification argument of Reis and
+Rothvoss~\cite{RR}. Absolute values of vectors are coordinatewise.
+Write $\gamma$ for standard Gaussian measure.
+
+\begin{lemma}\label{abs}
+Let $T$ be a compact symmetric subset of the unit $\ell_1$ ball in
+$\R^p$. For $a_0>0$ and $0<h_0\le C_0p$ suppose
+\[
+ \Pr_g\{\sup_{v\in T}g^\top v\le a_0\}\ge e^{-h_0}.
+\]
+There exists $c\in[-1,1]^p$ with at least $7p/32$ entries at an
+endpoint and
+\[
+ \sup_{v\in T}\max\{|c^\top v|,\,|c^\top |v||\}\le O(a_0+\sqrt{h_0/p}).
+\]
+The constant depends only on $C_0$.
+\end{lemma}
+
+\begin{proof}
+For a diagonal matrix $D$ with entries $t_i\in[0,1]$ put
+\[
+ C_t=\{g:g^\top D|v|\le a_0\ \text{for all }v\in T\}.
+\]
+By Anderson's inequality the Gaussian probability of the original
+symmetric convex test can only increase when $g$ is replaced by $Dg$.
+Passing from $Dv$ to $D|v|$ preserves each variance and increases all
+pairwise covariances. Slepian's inequality therefore gives
+$\gamma(C_t)\ge e^{-h_0}$, first for finite lists and then by density.
+It matters that this is a one-sided test. The set need not be centered.
+
+\paragraph{Keeping the center small.}
+Let $b(t)=\E[g\mid g\in C_t]$. Jensen's inequality gives
+$u^\top b(t)\le h_0+\norm u_2^2/2$ for every $u$ by the Gaussian
+exponential moment. Taking $u=b(t)$ gives $\norm{b(t)}_2^2\le2h_0$.
+A few large coordinates could still spoil the bound for a price
+concentrated on one edge. Put $r=8\sqrt{h_0/p}$ and choose $t$ by
+Brouwer's fixed point theorem so that
+\[
+                 t_i=\frac r{\max(r,|b_i(t)|)} .
+\]
+The map is continuous by dominated convergence, since on each ray the
+supremum defining $C_t$ takes the positive value $a_0$ at most once.
+Thus at most $p/32$ entries shrink and $\norm{Db(t)}_\infty\le r$.
+
+\paragraph{Centering without losing much probability.}
+Write $C=C_t$, $b=b(t)$. For independent standard Gaussians $u,v$ set
+\[
+ q(u)=\Pr_v\{(u+v)/\sqrt2,\ (u-v)/\sqrt2\in C\}.
+\]
+The two rotated vectors are independent standard Gaussians, so the
+event has probability $\gamma(C)^2$. Conditional on the event, $u$
+has mean $\sqrt2 b$ and density $q/\gamma(C)^2$ relative to $\gamma$.
+By Pr\'ekopa's theorem $q$ is log concave. Jensen's inequality and
+nonnegativity of relative entropy give
+\[
+ \log q(\sqrt2 b)\ge
+ \int \log q\,\frac{q}{\gamma(C)^2}\,d\gamma
+ \ge \log\gamma(C)^2 .
+\]
+Hence with probability at least $e^{-2h_0}$ we have
+$b\pm v/\sqrt2\in C$. Since $|b^\top D|z||\le r$ for $z\in T$,
+the symmetric slabs $|v^\top D|z||\le\sqrt2(a_0+r)$ have at least
+this much joint measure. Intersect them with the original linear
+test $|v^\top Dz|\le a_0$ for all $z\in T$. By Gaussian
+correlation~\cite{Royen} the intersection has measure at least
+$e^{-3h_0}$.
+
+By the partial coloring theorem in~\cite[Proposition~3.9]{PSZZ},
+a symmetric convex set of Gaussian measure $e^{-O(p)}$ in $\R^p$
+contains, after constant dilation, a point of the cube with at least
+$p/4$ coordinates at endpoints. Apply this to the intersection and multiply
+the point by $D$. At least $p/4-p/32$ endpoints remain.
+\end{proof}
+
+\section{Obtaining the Gaussian bound from the graph}
+
+We first set aside the $k$ extra measurements. The graph supplies
+many independent Gaussian inputs, one per selected edge. We will
+split each random input vector into a circulation with small matrix
+norm and a remainder small on every edge. The circulation pays for
+the bilinear tests and the remainder pays for the absolute prices.
+
+Use the nested effective resistance partition of Peng, Sachdeva,
+Zhang and Zhao~\cite[Definition~2.1 and Proposition~4.3]{PSZZ}.
+Put $\rho=Cn/m$ for an absolute constant $C$. Each piece $K$ has
+unit-weight resistance diameter at most $\rho$ and a dyadic scale
+$b_K$. Every edge of $K$ has weight at least $b_K$. A subset $F_K$
+has weights below $2b_K$. These subsets are disjoint and cover
+$p\ge m/2$ edges. Pieces at one scale are edge disjoint, so
+$\sum_{K\ni e} b_K\le2a_e$. Parallel edges can be kept as distinct
+unit edges in the partition. If there are loops, apply the construction to the bipartite graph
+$uv\mapsto u_Lv_R$ on $2n$ vertices and identify the copies in every
+test.
+
+Let $g$ be a standard Gaussian on the $p$ selected edges and put
+$\xi_e=a_eg_e$ there and zero elsewhere. In each piece extend the
+input on $F_K$ by zero and project it orthogonally onto the space of
+circulations in $K$. Sum the projected vectors on the original edges
+to get $Tg$. We claim that on a symmetric convex set $Q$ of measure
+at least $e^{-O(n)}$,
+\begin{equation}\label{two}
+ |M_{Tg}(x,y)|\le O(\sqrt\rho)\sqrt{E_a(x)E_a(y)},\qquad
+ |\xi_e-(Tg)_e|\le O(\sqrt\rho)a_e .
+\end{equation}
+
+\paragraph{The matrix bound.}
+Let $R$ be the inverse square root of the undirected Laplacian on
+its image and zero on the kernel. For $e=uv$ in $K$, fix a root
+$o$ in $K$ and put $d_e=R(e_u-e_v)$, $\ell_e=R(e_u-e_o)$.
+Both squared norms are at most $\rho/b_K$ by resistance monotonicity.
+In the normalized matrix of the piece we may use $\ell_e d_e^\top$
+as the coefficient of its projected flow, since the root term cancels
+by conservation.
+
+Write the normalized matrix as $\sum_i g_i A_i$. For a unit vector $v$,
+\[
+ \sum_i\norm{A_i v}_2^2
+ \le\sum_K 4b_K^2\sum_{e\in K}\norm{\ell_e}_2^2(d_e^\top v)^2
+ \le 8\rho .
+\]
+Indeed, the array with columns $\ell_e(d_e^\top v)$ is multiplied
+on the right by a projection, a coordinate injection and a diagonal
+of norm at most $2b_K$. The last bound uses
+$\sum a_e d_ed_e^\top\preceq I$. The same calculation works with
+$\ell_e$ replaced by $d_e$. By the circulation identity the resulting
+coefficients are $A_i+A_i^\top$, so the transpose variance is also
+$O(\rho)$. Apply the matrix small ball theorem of Akbas and
+Sra~\cite[Theorem~1.4]{AS} to the symmetric dilation of order $2n$.
+After normalizing its variance to at most identity, the operator
+norm is bounded by a constant with probability at least $e^{-O(n)}$.
+This gives the first test in~\eqref{two}.
+
+\paragraph{The coordinate bound.}
+Imposing a separate constant-probability event for every edge could
+cost $e^{-O(m)}$. To obtain the smaller error in Lemma~\ref{abs}
+we need $e^{-O(n)}$. The discarded part is a gradient, so we can
+control all its coordinates by controlling a much smaller set of
+potential differences.
+
+Write $B$ for the incidence matrix of $K$ with one row per edge,
+$J$ for injection from $F_K$, and put
+\[
+ X=(B^\top B)^\dagger B^\top J\diag(a_e/b_K:e\in F_K).
+\]
+The discarded part is $b_K BXg_{F_K}$. View the rows $X_v$ as points.
+Then
+\[
+ \norm{X_v-X_u}_2^2\le4\rho,\qquad
+ \sum_{uv\in K}\norm{X_v-X_u}_2^2\le4\rho |F_K|.
+\]
+The first estimate follows from the resistance formula. For the second,
+$BX$ consists of scaled columns of the orthogonal projection onto
+gradients. Each unscaled column has squared length equal to the
+resistance of its edge.
+
+Suppose $M\ge2$ points are separated by $s\sqrt\rho$. Around each
+center place the function
+$(s\sqrt\rho/2-\text{distance to the center})_+$.
+Its energy on $K$ is at least $s^2/4$ by testing the center against
+another center and using the resistance diameter. The positive
+supports are disjoint. On each edge at most two functions change,
+each by at most the length of the edge in the drawing. Consequently
+$M\le O(\rho|F_K|/s^2)$.
+
+Start with one center and extend greedily to nested maximal separated
+sets at distances $2^{1-j}\sqrt\rho$ for $j=1,2,\ldots$, stopping
+when all distinct points occur. Link each new center to an old one
+within the preceding radius. There are $O(\rho|F_K|4^j)$ new links
+at level $j$. On a link require the absolute Gaussian increment
+to be at most $C'\sqrt{j+1}$ times the preceding radius. By the
+Gaussian tail bound the negative log probability per link is
+$O(16^{-j})$ for large enough $C'$. By Gaussian correlation~\cite{Royen}
+the costs add as upper bounds, even across levels. The total is
+\[
+             O\left(\sum_K\rho|F_K|\sum_{j\ge1}4^{-j}\right)=O(n).
+\]
+Along any chain the thresholds sum to $O(\sqrt\rho)$. Thus each
+piece contributes at most $O(b_K\sqrt\rho)$ per edge. Sum over
+scales and use Gaussian correlation once more to intersect with the
+matrix test. This proves~\eqref{two}.
+
+\paragraph{Prices without extra measurements.}
+Take the closure of the vectors $(a_ez_e)$ on the selected edges
+with $P_a+D_a\le1$. This is a compact symmetric set in the unit
+$\ell_1$ ball. For $g\in Q$ the value $\xi^\top z$ is small.
+Indeed $Tg$ annihilates the vertex prices, so its contribution is
+$O(\sqrt\rho)D_a$. The remainder costs $O(\sqrt\rho)P_a$.
+Lemma~\ref{abs} now gives error $O(\sqrt{n/m})$. For $k=0$ we
+can go directly to Section~\ref{finish}.
+
+\section{Preserving extra measurements}
+
+The additional requirement on the circulation is $LTg=0$. Simply
+conditioning on these equations would put the Gaussian on a subspace
+of measure zero. Instead we let the input move a small distance in
+each coordinate before imposing the equations.
+
+Let $C$ consist of $\ell\le k$ independent rows spanning the row
+space of $LT$. Assume $\ell>0$. We will find a diagonal $D$ with
+entries in $(0,1]$, all but $p/32$ equal to one, such that with
+probability $e^{-O(n+k)}$ or greater,
+\begin{equation}\label{shift}
+ D^{1/2}g=v+h,\qquad v\in Q,\quad Cv=0,\quad
+ \norm h_\infty\le O(\sqrt{k/p}).
+\end{equation}
+Apply the preceding price argument to $v$. Now $Tv$ also annihilates
+the measurement prices. Pair $h$ directly with the selected coordinates
+of $(a_e z_e)$ at cost $\norm h_\infty P_a$. Thus the Gaussian bound
+holds for the price vectors multiplied by $D^{1/2}$.
+
+\paragraph{Choosing the diagonal.}
+Let $c_i$ be the columns of $C$ and $\beta=32\ell/p$. Minimize
+\[
+        \log\det(CDC^\top)+\beta\sum_i 1/d_i,
+        \qquad D=\diag(d_i),\quad 0<d_i\le1 .
+\]
+The determinant is at least $\det(CC^\top)(\min d_i)^\ell$, so the
+minimum exists. With $Z=CDC^\top$, differentiation gives
+$d_i^2 c_i^\top Z^{-1}c_i\le\beta$, with equality if $d_i<1$.
+Write the columns of $U=Z^{-1/2}CD^{1/2}$ as
+$\sqrt{\lambda_i}u_i$ for unit vectors $u_i$, ignoring zero columns.
+Then $UU^\top=I$, $d_i\lambda_i\le\beta$ and $\sum_i\lambda_i=\ell$.
+Each shrunken coordinate has $\lambda_i\ge\beta$, so at most $p/32$
+shrink.
+
+\paragraph{Matching the projection of a Gaussian.}
+We want a short vector $h'$ with $Uh'=Ug$ and $D^{1/2}h'$ small in
+every coordinate. It suffices to represent $Ug=\sum_i\lambda_i u_i t_i$
+with $|t_i|\le2$, since then $h'_i=\sqrt{\lambda_i}t_i$ gives
+$\norm{h'}_2^2\le4\ell$ and $\norm{D^{1/2}h'}_\infty\le2\sqrt\beta$.
+
+The standard Gaussian $Ug$ admits such a representation with probability
+at least $2^{-\ell/2}$. To see this, put
+\[
+ \phi(t)=\int_0^t e^{-s^2/2}\,ds,\qquad
+ F(x)=\sum_i\lambda_i u_i\phi(u_i^\top x).
+\]
+The image of $F$ supplies the desired representations. Its derivative
+is positive definite and bounded by $I$, so $F$ is injective and
+$\norm{F(x)}_2\le\norm x_2$. By Cauchy--Binet,
+\[
+ \det DF(x)=\sum_{|S|=\ell}\det(U_S)^2
+       \exp\left(-\tfrac12\sum_{i\in S}(u_i^\top x)^2\right)
+ \ge e^{-\norm x_2^2/2}.
+\]
+Indeed the coefficients sum to one and the inclusion probability of
+$i$ is $\lambda_i$, by differentiating $\det(U\diag(t)U^\top)$ at
+$t=\mathbf1$. Apply Jensen and use $UU^\top=I$. Integrating the
+Gaussian density at $F(x)$ times the determinant gives at least
+$(2\pi)^{-\ell/2}\int_{\R^\ell} e^{-\norm x_2^2}\,dx=2^{-\ell/2}$.
+
+\paragraph{Returning to the graph constraints.}
+Condition on $Ug$ in this image, choosing $h'$ by $F^{-1}$.
+The orthogonal projection of $g$ onto $\ker U$ remains a standard
+Gaussian there. By Anderson's inequality the symmetric convex set
+$\{y\in\ker U:D^{1/2}y\in Q\}$ has measure at least $\gamma(Q)$,
+since the covariance after applying $D^{1/2}$ is at most $I$.
+Translating a symmetric set by $a'$ costs at most a factor
+$e^{-\norm{a'}_2^2/2}$ in the lower bound on its measure, by
+averaging the Gaussian densities for the two signs of the shift.
+Use $a'=(I-U^\top U)h'$. With conditional probability at least
+$e^{-2\ell}\gamma(Q)$ we have $v=D^{1/2}(g-h')\in Q$.
+Since $Uh'=Ug$, this proves~\eqref{shift} with $h=D^{1/2}h'$.
+
+\section{Finishing the sparsification}\label{finish}
+
+Apply Lemma~\ref{abs} to the scaled price vectors, using $D=I$
+if there are no independent measurements. Multiply the resulting
+coloring by $D^{1/2}$. At least $7p/32-p/32=3p/16$ coordinates
+remain at endpoints. Reverse the signs if needed to make at least
+half of these negative. Set the other, unselected coordinates to zero.
+Replace $a_e$ by $(1+c_e)a_e$ using this coloring. A constant
+fraction of edges disappear. By homogeneity the error in~\eqref{price}
+for this step is at most
+\[
+                 a_m(P_a+D_a),\qquad a_m=C'\sqrt{(n+k)/m}.
+\]
+Here scaling a price by $t>0$ scales its linear prices by $t$ and
+both vectors of each pair by $\sqrt t$.
+
+Stop at $m\le C''(n+k)/\alpha^2$. Reading the steps backwards,
+the support sizes grow geometrically, so $\sum_m a_m\le\alpha/4$
+for sufficiently large $C''$. The squared-drop test of Section~1
+bounds energy growth by $1+3a_m$. Thus $P_a+D_a$ grows by at most
+$1+4a_m$ per step, and the product of these factors is at most
+$e^\alpha$. Summing the errors proves~\eqref{price} relative to the
+original weights, as required.
+
+\section{Keeping the original arc directions}\label{box}
+
+Suppose each arc already has a direction and we know in advance that
+its eventual weight $F_e$ will lie in $[a_e,Ba_e]$ for some $B\ge1$.
+We can choose $w$ supported on $O(B^2(n+k)/\eps^2)$ original arcs
+so that every such $F$ has a representative $F'$ satisfying
+\[
+ (1-\eps)w\le F'\le(B+\eps)w,\qquad
+ \divg F'=\divg F,\qquad LF'=LF,\qquad
+ |M_{F'-F}(x,y)|\le\eps\sqrt{E_a(x)E_a(y)} .
+\]
+This is why we kept the signed price test in~\eqref{price}. The
+intervals now have nonzero centers. Write $c=(B+1)/2$, $d=(B-1)/2$
+and take $\alpha=\eps/(4B)$. For every price,
+\begin{align*}
+ \sum F_ez_e
+ &\le c\sum a_ez_e+dP_a\\
+ &\le c\sum w_ez_e+dP_w+B\alpha(P_a+D_a)\\
+ &\le c\sum w_ez_e+(d+\eps)P_w+\eps D_a .
+\end{align*}
+The last inequality uses $(1-\alpha)P_a\le P_w+\alpha D_a$.
+Separate as in Section~1. The output box now has nonnegative
+lower endpoints, so no reverse arcs are needed.
+
+\section{How many edges are necessary?}
+
+For simple undirected graphs the worst-case bound in Theorem~\ref{main}
+is $\Theta(\min\{n^2,(n+k)/\eps^2\})$. For the $n$ term take the
+unit clique. The difference of the Laplacians has operator norm at
+most $\eps n$, hence squared Frobenius norm at most $\eps^2 n^3$.
+The off-diagonal entries give $\sum w_e^2=O(n^2+\eps^2 n^3)$,
+whereas the degrees give $\sum w_e=\Omega(n^2)$. Apply Cauchy--Schwarz.
+
+For $k\ge n$ put $r=\lceil1/\eps^2\rceil$. We may assume $n\ge4r$,
+since otherwise the clique suffices. Take
+\[
+ b=\min\left\{\left\lfloor\frac{k}{2r}\right\rfloor,
+               \left\lfloor\frac{\lfloor n/2\rfloor^2}{r^2}\right\rfloor\right\}.
+\]
+Choose $br^2$ distinct edges across a balanced bipartition of the
+$n$ vertices and give each weight one. Label them bijectively by
+the edges of $b$ disjoint copies of $K_{r,r}$. The labels need not
+respect endpoints. As measurements take the $2br$ divergences in
+this second graph, orienting all its edges from left to right.
+
+Write $W=(1+\eps)w$ on the labels. Every cut of the second graph
+has at least its original capacity in $W$. Indeed send a unit across
+the cut on every crossing edge with the appropriate sign. Preserving
+its measured divergences requires the same net flow across that cut.
+On the other hand, testing the physical bipartition gives
+$\sum W_e\le(1+\eps)^2br^2$.
+
+Within the copies write $D_{ij}=W_{ij}-1$ and
+$\Delta=\sum D_{ij}\le3\eps br^2$. For all signs $x_i,y_j$ on the
+two sides, the cut bound gives $\sum D_{ij}x_i y_j\le\Delta$.
+Take independent random $x_i$ and optimize $y_j$. Khintchine's
+inequality yields
+\[
+ \sum_j\norm{D_{:j}}_2\le\sqrt2\Delta,\qquad
+ \sum_j\norm{W_{:j}}_2\le br\sqrt r+\sqrt2\Delta=O(\eps br^2).
+\]
+Each column has sum at least $r$ by the singleton cut. If it has
+$s_j$ nonzeros, its norm is at least $r/\sqrt{s_j}$. Jensen's
+inequality now gives $\sum_j s_j=\Omega(br/\eps^2)$, as claimed.
+
+\section*{AI Methodology}
+At the author's request, OpenAI's GPT-6 developed the argument and
+wrote this paper. The proof uses the resistance partition of Peng,
+Sachdeva, Zhang and Zhao, the matrix small ball theorem of Akbas
+and Sra, and ideas from the work of Reis and Rothvoss on
+$\ell_1$ sparsification.
+
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}

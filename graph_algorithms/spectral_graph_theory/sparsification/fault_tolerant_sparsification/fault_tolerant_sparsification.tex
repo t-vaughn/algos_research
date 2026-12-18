@@ -1,0 +1,173 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,lmodern,microtype,xcolor,needspace}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\clubpenalty=10000\widowpenalty=10000\displaywidowpenalty=10000
+\newtheorem{theorem}{Theorem}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\tr}{\operatorname{tr}}
+\title{Spectral Sparsification Under Edge Deletions}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\begin{document}
+\maketitle
+Can we prepare a sparsifier for the next $f$ deletions without knowing
+which edges will disappear? When an edge disappears we delete it from
+the sparsifier if present. All surviving weights stay fixed.
+
+\begin{theorem}
+Let $A_1,\ldots,A_m$ be positive semidefinite matrices of order $d$,
+$0<\eps\le1/2$ and $f\ge0$ an integer. There are nonnegative weights
+on $O(d/\eps^2+df/\eps)$ terms such that simultaneously for all
+$|F|\le f$,
+\[
+ (1-\eps)\sum_{i\notin F} A_i
+ \preceq\sum_{i\notin F} z_i A_i
+ \preceq(1+\eps)\sum_{i\notin F} A_i .
+\]
+The weights can be found deterministically in polynomially many
+real arithmetic operations, comparisons and square roots.
+For simple graphs on $n$ vertices the optimal worst-case support
+is $\Theta(\min\{n^2,n/\eps^2+nf/\eps\})$.
+\end{theorem}
+
+For an edge $uv$ of weight $w$ use $A_i=w(e_u-e_v)(e_u-e_v)^\top$.
+The multiplier $z_i$ is chosen before we know $F$.
+
+There are two dangers. A deletion could remove nearly all the
+original mass in some direction. Or it could remove a term to which
+the sparsifier gave a very large weight. Write $R$ for the sum of the terms we decide to sparsify,
+keeping all others exactly. If the error on $R$ is at most
+$\eps R/2$ in either direction and the error on each term is at
+most $\eps R/(2f)$ for $f>0$, deleting $f$ terms costs at most
+the other half of the budget. This works provided $R$ is still
+dominated by the true sum \emph{after} any $f$ deletions.
+
+\section{Keeping a reference sum valid after deletions}
+From any list we can select at most $2d$ terms whose sum dominates
+every term in the list. Take the entire list if shorter. Otherwise
+work on the image of the total and maximize the determinant of the
+sum $S$ of $2d$ selected terms. Some choice spans the image, since
+at most $d$ terms are needed to span it. The zero-rank case is trivial.
+
+Some selected $A$ has $\tr(S^{-1}A)\le1/2$ by averaging.
+Deleting it leaves $S'=S-A$ with determinant at least half as
+large, since $\prod(1-\lambda_i)\ge1-\sum\lambda_i$ for the
+eigenvalues of $S^{-1/2}AS^{-1/2}$. For any unselected $B$,
+\[
+ \det S\ge\det(S'+B)
+ \ge\det S'\,(1+\tr((S')^{-1}B)).
+\]
+Thus $B\preceq S'\preceq S$. This is a determinant exchange proof
+of the spectral spanner property.
+
+Select and set aside $2f$ such lists in succession, giving each
+selected term its original weight. Stop if all terms are exhausted.
+Write $R$ for the remaining sum and $G_F$ for the full sum after
+deletions. At least $f$ disjoint selected lists survive intact.
+Each dominates any one missing term of $R$. Assign a different
+intact list to each such term. Together with the surviving terms of
+$R$ this proves
+\[
+                         R\preceq G_F .
+\]
+This also holds when $f=0$. We can now measure all subsequent
+errors in the fixed metric of $R$.
+
+\section{Limiting the error on an individual term}
+Work on the image of $R$, whitened to identity. Use the same
+symbols for the whitened remaining terms. Set
+$\tau=\eps/(4\max(1,f))$. Whenever a current term has operator
+norm greater than $\tau$, freeze it permanently. While more than
+$K=C d/\eps^2$ unfrozen terms remain, use a partial signing on
+those $p$ terms. Delete the negative terms, double the positive
+terms and keep the unsigned terms. Choose the global sign to
+delete at least $p/4$.
+
+Here we use the elementary signing argument of
+\emph{Incremental Spectral Sparsification}~\cite[Section~2]{incremental_sparsification}. For positive semidefinite terms of sum at most $I$, one can sign
+at least half with signed sum of norm at most $4\sqrt{d/p}$.
+For completeness put $t=2\sqrt{d/p}$, $Z$ the signed sum and
+$P$ the unsigned sum of terms already signed. Keep
+$X_\pm=t(I+P)\pm Z$ positive and the sum of their inverse traces
+at most $2d/t$. While more than half are unsigned, some remaining
+$A$ satisfies $\tr((X_+^{-1}+X_-^{-1})A)\le4d/(pt)=t$.
+For either slack, every eigenvalue $q$ of $X^{-1/2}AX^{-1/2}$
+is in $[0,t]$. Both $1+(t\pm1)q$ are positive, and the average
+of their reciprocals is at most one. Averaging the two signs
+therefore preserves the inverse trace bound for some choice.
+Finally $P\preceq I$ gives the signing claim.
+
+As long as the total is at most $2I$, scaling the claim gives
+step error at most $8\sqrt{d/p}$. The active counts decrease by
+a factor at most $3/4$, so summing backwards over any prefix gives
+total error at most $\eps/2$ for large $C$. This also proves the
+assumed bound on the total by induction. Frozen terms have trace
+greater than $\tau$ and never change again, so there are at most
+$2d/\tau$ of them.
+
+An initially large term has zero error. Every other term starts at
+norm at most $\tau$ and ends at norm at most $2\tau$, since the
+first doubling past the threshold freezes it. Consequently
+$\|(z_i-1)A_i\|\le2\tau$ for each term. Removing any $f$ terms
+increases the error by at most $2f\tau\le\eps/2$. Undo whitening
+and use $R\preceq G_F$ to conclude. The following
+implementation needs only polynomially many arithmetic operations
+and square roots. We make no near-linear time claim.
+
+\paragraph{Avoiding determinant maximization.}
+For a list of total rank $r>0$, factor all terms into at most $md$
+rank-one columns in orthonormal image coordinates. Greedily pick
+$r$ columns by maximum distance to the span already chosen, then
+take their parent terms and pad to $2d$ terms if available.
+If the successive distances are $h_j$, this starting determinant
+is at least $\prod h_j^2$. In the resulting orthonormal frame
+every original column has $j$th entry at most $h_j$ in magnitude.
+Hadamard's inequality on the total sum therefore bounds any
+determinant by $(md)^r\prod h_j^2$. Exchange a term whenever
+this more than doubles the determinant. After $O(r\log(2md))$
+exchanges none is possible. Now the same argument gives
+$B\preceq3S$ since $\det(S'+B)\le 2\det S$. Take $4f$ lists
+instead of $2f$ and assign three intact lists to each missing term.
+All other steps are unchanged.
+
+\section{Why the bound is sharp}
+Take the unweighted clique and let $d=n-1$. At a vertex with $k$
+retained edges their total weight lies in $[(1-\eps)d,(1+\eps)d]$.
+Delete the heaviest $q=\min(k,f)$ of them. The remaining weight
+must be at least $(1-\eps)(d-q)$, so for $k\le d/4$,
+\[
+ q(1-\eps)d/k\le 2\eps d+(1-\eps)q
+ \quad\Longrightarrow\quad q/k\le 6\eps .
+\]
+Also $q=k$ is impossible in this case. Thus every vertex needs
+$\Omega(\min(d,f/\eps))$ incident edges.
+
+For the ordinary bound, the difference of the two Laplacians has
+operator norm at most $\eps n$ and squared Frobenius norm at most
+$\eps^2 n^3$. Looking at off-diagonal entries, the sum of squared
+published weights is $O(n^2+\eps^2 n^3)$. Their sum is
+$\Omega(n^2)$ by the degree bounds. Cauchy--Schwarz gives
+$\Omega(\min(n^2,n/\eps^2))$ edges. Combining proves the theorem.
+
+\Needspace{19\baselineskip}
+\paragraph{Why we must plan ahead.}
+Take two stars of $k$ leaves each, with spoke weight $D=12/\eps$,
+a center-to-center edge of weight $Dk$ and a unit matching between
+the leaves. Omitting the matching gives an $\eps$-sparsifier:
+bound each squared matching drop by three times the sum of the
+three squared drops along the star path. After deleting the center
+edge, the cut between stars needs matching weight at least
+$(1-\eps)k$. A leaf degree bounds every matching weight by
+$(1+\eps)(D+1)$. Thus at fixed accuracy this particular starting
+sparsifier requires $\Omega(k)$ insertions to repair. The theorem
+chooses a different starting sparsifier.
+
+\section*{AI Methodology}
+At the author's request, OpenAI's GPT-6 developed the argument
+and wrote this paper.
+
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}

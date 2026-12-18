@@ -1,0 +1,404 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,enumitem,needspace}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\softO}{\widetilde O}
+\newcommand{\wt}{\operatorname{wt}}
+\newcommand{\pr}{\mathbin{+_{\le t}}}
+\newcommand{\SSS}{\mathcal S}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\setlength{\emergencystretch}{1.5em}
+\title{Output-Sensitive Subset Sum}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Output-Sensitive Subset Sum}}
+\begin{document}
+\maketitle
+Let $X$ be a multiset of $n$ nonnegative integers and $t$ a nonnegative
+integer. Write $\SSS(X,t)$ for the set of distinct sums at most $t$
+of subsets of occurrences in $X$, including zero. Put $s=|\SSS(X,t)|$.
+Each input integer fits in one word. We work on a word RAM with
+$\Theta(\log(n+t+2))$-bit words and suppress factors polylogarithmic
+in $n+t+2$.
+
+\begin{theorem}\label{main}
+We can compute $\SSS(X,t)$ deterministically in time
+$\softO(n+s^{5/4})$.
+\end{theorem}
+
+Suppose we already know the sums $B$ attainable using some of the
+items. We have a new batch of items with distinct values forming a
+set $A$, and want to use at most one of them. We need to compute
+\[
+              A\pr B=\{a+b:a\in A,\ b\in B,\ a+b\le t\}.
+\]
+If every new item weighs at most $t/2$, we know something extra.
+Although the update uses only one new item, the final output contains
+the sum of \emph{any two distinct values} in $A$. This gives a second
+way to charge the work of the update.
+
+We first exploit these two kinds of sums in the rectangle algorithm
+of Bringmann and Nakos~\cite{BN}. Then we arrange the subset sum
+computation so that every expensive restricted addition is a
+one-item update. The other additions use unrestricted sparse
+convolution. The main issue is how to add a large number of light
+items to a partial sum already close to the target.
+
+\section{Charging an update to two kinds of sums}
+Let $A,B$ be sets of nonnegative integers. Suppose an unknown set of
+size at most $s$ contains $A\pr B$ and all $a+a'$ with $a,a'\in A$
+distinct. We will compute $A\pr B$ in $\softO(|A|+|B|+s^{5/4})$
+time. We can assume the inputs are nonempty and each value has a valid
+partner, by comparing with the opposite minimum. Then both sizes are
+at most $s$.
+
+Sort both sets increasingly. Try to compute the full sumset of the
+current rectangle by deterministic sparse nonnegative convolution
+\cite{BFN}, allowing enough time for an output of size at most a
+guess $g\ge s$. On success discard sums above $t$. On timeout we know the full sumset has more than $g$ values.
+Split the rows in half. Split the columns just after the last valid entry
+in the last row of the upper half, allowing an empty prefix.
+The upper left rectangle is valid, so compute its entire sumset.
+Ignore the invalid lower right rectangle and recurse on the other two.
+Handle a single row directly.
+
+At a given depth list the rectangles that timed out as $A_i\times B_i$
+in increasing row order. Their column sets occur in decreasing order.
+For $i<j$, every pair in $A_i\times B_j$ is valid because it lies in
+the upper left rectangle of the split separating them. Also $A_i+A_j$
+uses distinct items. Thus both kinds of sums belong to the same
+set of size at most $s$.
+
+\Needspace{13\baselineskip}
+\paragraph{How much can two rectangles share?}
+A value $z$ may have many representations $z\in A_i+A_j$ with $i<j$.
+We will space the row sets so that for each $j$ at most one
+such $i$ exists. List the pairs by increasing $j$. If $(k,l)$
+precedes $(i,j)$ then $k<l<j$.
+Adding any element of $B_j$ to $z$ can be studied using the
+two valid sumsets $A_k+B_j$ and $A_l+B_j$. Why should this limit the number of timeouts?
+Choose $X+Y$ uniformly among $g+1$ distinct full sums of the
+timed-out rectangle $A_j\times B_j$, fixing one representation
+per sum. Add a random $S\in A_i$. We can now describe $S+X+Y$
+in two ways. Given $S$ we still need $\log_2(g+1)$ bits to specify
+it. But if $S+X$ has an earlier representation, we can replace
+both summands by elements of earlier rows. Both of those rows
+combine cheaply with $B_j$. The next argument counts the information
+saved by having many such replacements to choose from.
+
+\begin{lemma}\label{overlap}
+At one depth there are $\softO(g^{1/4})$ timeouts.
+\end{lemma}
+\begin{proof}
+All logarithms are binary. Put $D=g+1$ and $h=\log D$.
+Each timeout has at least $D$ full sums. Group the row sets by
+the power of two $w$ for which their enclosing integer intervals
+have between $w$ and $2w-1$ points. Retain a largest group and
+then every fourth member, renumbering the resulting list from one.
+We lose only a logarithmic factor since the inputs were trimmed
+to $[0,t]$. Now every interval has diameter less than $2w$ and
+consecutive intervals have a gap of at least $3w$.
+Drop the last member if needed to leave an even number $R$. If $R<4$ the original list already has logarithmic size, so suppose $R\ge4$.
+
+For fixed $i+j$ the sets $A_i+B_j$ are disjoint, since as $i$
+increases both summands move to larger values. Hence
+\[
+       \sum_{j=1}^R C_j\le 2Rs,\qquad
+       C_j=\sum_{i<j}|A_i+B_j|.
+\]
+Consider $i$ in the first half and $j$ in the second half.
+There are $\Omega(R^2)$ pairs for which
+\[
+      C_j\le 32s,\quad |B_j|\le 64s/R,\quad |A_i+B_j|\le 128s/R.
+\]
+Indeed first exclude the columns with large $C_j$, use
+$C_j\ge(j-1)|B_j|$, and then exclude the large individual terms.
+
+\paragraph{Two budgets for a pair.}
+For an integer $z\in A_i+A_j$ let $r_{ij}(z)$ be the rank of
+$(i,j)$ in the list of all pairs $(k,l)$ with $k<l$ and
+$z\in A_k+A_l$, ordered by increasing $l$. For fixed $l$ the
+sets $A_k+A_l$ are disjoint by the spacing, so there are no ties.
+Put
+\[
+    U_{ij}=\sum_{z\in A_i+A_j}1/r_{ij}(z).
+\]
+Summing over pairs costs at most $s(1+\ln R)$ by the harmonic sum.
+This charges the first appearance of $z$ in full and divides the
+charge by the number of choices on each subsequent appearance.
+
+Let $I_i$ be the enclosing interval of $A_i$. Call a pair $k<l<j$
+eligible if $I_k+I_l$ meets $I_i+I_j$, and put
+\[
+       V_{ij}=\sum_{(k,l)\text{ eligible}}
+                    |A_k+B_j|\,|A_l+B_j|.
+\]
+For fixed $j,k,l$, the interval $I_k+I_l$ has diameter less than
+$4w$. The intervals $I_i+I_j$ are separated by at least $w$,
+so only a constant number can meet it. Thus
+$\sum_{i<j}V_{ij}=O(C_j^2)$ for each $j$.
+Over the columns with $C_j\le32s$ this costs $O(Rs^2)$.
+Averaging both budgets, fix a pair satisfying the three bounds
+above and also
+\[
+           U_{ij}=O(s\log(2R)/R^2),\qquad V_{ij}=O(s^2/R).
+\]
+
+\paragraph{Information in a representation.}
+Choose one representation for each of $D$ distinct sums in
+$A_j+B_j$ and let $(X,Y)$ be uniform on these pairs.
+Independently draw $S$ uniformly from $A_i$. Put
+$Z=S+X$, $T=Z+Y$, $K=|A_i+B_j|$.
+We will need $|A_j|\le O(|A_i|)$. Indeed the row sets at a
+fixed depth result from successive halvings of the original rows,
+so their cardinalities differ by at most one.
+Condition on whichever event $r_{ij}(Z)=1$ or $r_{ij}(Z)>1$
+has probability at least half. Until the end of the proof all
+entropies refer to this conditioned law.
+
+Conditioning costs at most one bit in the following estimates.
+The original triples were uniform, and for each $S,T$ there is at
+most one triple since $T-S$ specifies the diagonal pair. Thus
+\[
+     H(S,X,Y)\ge h+\log|A_i|-1,\qquad H(T\mid S)\ge h-1 .
+\]
+We claim that
+\begin{equation}\label{joint}
+                  H(Z,Y)\ge 2h-\log K-O(1).
+\end{equation}
+Indeed $T$ is determined by $X,S+Y$, so
+\begin{align*}
+ H(T)&=H(Z\mid Y)+I(Y;T)\\
+     &\le H(Z\mid Y)+H(X)+\log K-H(X,S+Y\mid Y)\\
+     &=H(Z,Y)+H(X)+\log K-H(S,X,Y).
+\end{align*}
+Now use $H(T)\ge h-1$ and $H(X)\le\log|A_j|$.
+
+If the chosen event is rank one, there are at most $U_{ij}$ possible
+values of $Z$. Hence $D^2\le O(K U_{ij}|B_j|)$ by~\eqref{joint}.
+Substitution yields $D^2\le O(s^3\log(2R)/R^4)$, which suffices.
+
+\paragraph{Choosing an earlier representation.}
+Otherwise choose $J=(k,l)$ uniformly among the $r_{ij}(Z)-1$
+earlier pairs representing $Z$. This uses only $Z$ and fresh
+randomness. For each $J$, choose any representation of $Z$ in
+$A_k+A_l$. We use the common-summand inequality of Nair,
+Namayandeh and Zhu~\cite[Theorem~2.1]{NNZ}. For arbitrary jointly
+distributed $Y,U,V$ with finite supports, it gives
+\[
+ H(Y)+H(Y+U+V)\le
+ \log|\operatorname{supp}(Y)+\operatorname{supp}(U)|
+ +\log|\operatorname{supp}(Y)+\operatorname{supp}(V)|.
+\]
+Apply this conditionally on each value of $J$ to $Y$ and the two
+parts of $Z$. Averaging and using the entropy bound by log total
+weight gives
+\[
+ H(J)+H(Y\mid J)+H(T\mid J)\le \log V_{ij}.
+\]
+Here and below we use $H(W)+\mathbb E\log c_W\le\log\sum_w c_w$
+for positive weights, by Jensen's inequality applied to
+$c_W/\Pr[W]$.
+
+For the reverse bound, $H(Y\mid J)\ge H(Y\mid Z)$ and
+\[
+ H(J)+H(T\mid J)=H(T)+H(J\mid T)
+        \ge h-1+H(J\mid Z)
+        \ge h-2+\mathbb E\log r_{ij}(Z).
+\]
+The first inequality uses conditional independence given $Z$.
+The weights $1/r_{ij}(z)$ give
+$\mathbb E\log r_{ij}(Z)\ge H(Z)-\log U_{ij}$.
+Together with~\eqref{joint} this proves
+\[
+ \log V_{ij}\ge 3h-\log K-\log U_{ij}-O(1).
+\]
+Consequently $D^3\le O(K U_{ij}V_{ij})=O(s^4\log(2R)/R^4)$.
+Since $s\le g<D$, both cases give the claimed bound.
+\end{proof}
+
+Each timeout creates at most three calls costing $\softO(g)$
+apiece. The depth is logarithmic. Thus the work after preprocessing
+is $\softO(g^{5/4})$. The guess can be local to the update. Start
+at the maximum trimmed input size, at least one, and double on
+exceeding the total time budget for that guess. Every completed
+attempt is correct and a guess at least $s$ suffices.
+
+\section{Adding one weight scale}
+Discard zeros and items above $t$. Handle all items above $t/2$
+first. At most one fits, so start the list of partial sums with zero
+and their distinct values. Process the remaining items in groups
+$[w,2w)$ for powers of two $w$, in decreasing order. Let $B$ be the
+current list and $Z$ the new group. We need all sums
+\[
+             y+z\le t,\qquad y\in B,\quad z\text{ a subset sum of }Z.
+\]
+Keep the original $B$ fixed while treating different ranges of the
+remaining capacity $t-y$. Take the union of the answers for those
+ranges. Throughout the algorithm put
+\[
+ L=64+\lceil\log_2(n+t+2)\rceil,\qquad r=L^2,\qquad b=L^{16}.
+\]
+
+\paragraph{When few items fit.}
+For $t-y<2bw$ any extension uses at most $2b$ occurrences. We can
+handle all these $y$ together. Number the occurrences of $Z$ from one.
+For each of the first $1+\binom{2b}{2}\lceil\log_2(n+2)\rceil$
+primes, color the occurrences by their index modulo that prime.
+Every set of at most $2b$ occurrences has distinct colors for some
+prime, since each nonzero pair difference has at most
+$\log_2(n+2)$ distinct prime factors. The number of primes and
+the largest prime are polylogarithmic by the standard bound
+$p_j=O(j\log(2j))$ on the $j$th prime.
+
+For each coloring start with the indicated partial sums. For each
+color take the set $A$ of its distinct item values and replace the
+running set $B'$ by $B'\cup(A\pr B')$. All resulting sums use
+distinct occurrences, even when different colors offer the same
+value. Every desired extension is obtained for at least one coloring.
+The extra pair sums needed in Section~1 belong to the global answer
+because each item weighs at most $t/2$. The total cost over these
+colorings is $\softO(|Z|+s^{5/4})$.
+
+\paragraph{When many items fit.}
+Now suppose $t\ge2bw$. We will partition $Z$ once into $r$ bins
+so that for every attainable $z\le t$ and every $v\ge\max(z,2bw)$,
+some representation of $z$ uses at most $v/(r-1)$ weight in each
+bin. Section~3 constructs this partition. It is enough that one
+witness for each sum be balanced. Requiring this of every witness
+would fail even for identical items, since we could choose all
+our items from the same bin.
+
+Compute all subset sums in each bin up to $\lfloor t/(r-1)\rfloor$
+once. For the remaining capacities at least $2bw$, form groups with
+\[
+       (1-1/r)v<t-y\le v .
+\]
+Start at $v=t$ and replace $v$ by $\lfloor(1-1/r)v\rfloor$ after
+each group. There are $O(r\log(t+2))$ groups. For a nonempty group
+$Y$ of partial sums truncate each bin list to $v/(r-1)$, calling
+the resulting sets $S_1,\ldots,S_r$. Form the unrestricted sumset
+\[
+                 Y+S_1+\cdots+S_r
+\]
+and discard sums above $t$. The balancing property guarantees
+coverage. All the occurrences in different bins and in earlier
+scales are disjoint, so every retained sum is valid.
+
+Why is this unrestricted addition affordable? Omitting \emph{two}
+bins makes every sum valid, since
+$(r-2)v/(r-1)\le (1-1/r)v$. Thus the full sumset has size at most
+$s^{r/(r-2)}=O(s)$. To see this, take a uniform sum and choose its
+lexicographically first representing tuple. After deleting any two
+bin entries, the remaining tuple is still the first representation
+of its partial sum, since any improvement would improve the full
+tuple. Each projection therefore has entropy at most $\log s$.
+Averaged over the omitted pair it has entropy at least $(r-2)/r$
+times the full entropy. Indeed expand in coordinate order. Each
+coordinate is retained with probability at least $(r-2)/r$ and
+conditioning on fewer preceding coordinates only increases entropy.
+This is the projection argument behind the sumset inequality
+of Gyarmati, Matolcsi and Ruzsa~\cite{GMR}. Every intermediate
+sumset fits in the final one since all bins contain zero.
+Consequently all these additions take $\softO(s)$ time by sparse
+convolution.
+
+\section{Balancing and solving a single scale}
+We describe the construction for a group in $[w,2w)$ with local
+target $u\ge2bw$. Write $m$ for its number of items and $s_u$
+for its number of attainable sums at most $u$. We adapt the canonical
+witness method of Chan~\cite{Chan}.
+
+\paragraph{A short list of tests.}
+Sort the occurrences and build a balanced binary tree on the sorted
+list. At each node store all sums of exactly $j$ occurrences for
+$0\le j\le b$, with one witness for each sum. These sums all fit
+because $2bw\le u$. Combine child tables by unrestricted addition
+for each split of $j$. For fixed $j>0$ and depth the tables occur
+in sorted ranges, with only tied endpoints possible. Hence the sum
+of their sizes minus one over nonempty tables is at most $s_u-1$.
+Every individual product contributes only entries of its parent
+table. The total work is $\softO(m+s_u)$, including witness recovery
+by the deterministic Boolean witness procedure of Alon and
+Naor~\cite{AN} applied to sparse convolution as in
+Chan~\cite[Section~2]{Chan}. Each of its polylogarithmically many
+tests restricts one factor and counts or sums witness indices, so
+the test support is contained in the full product support.
+
+For each stored witness $W$ and each bin require
+\[
+       \wt(W\cap\text{bin})\le \wt(W)/r+8L\sqrt b\,w .
+\]
+For completeness round weights down in units of $2w/b$. For independent
+uniform bin choices the rounded load in units is a sum of at most
+$b$ independent variables in $[0,b]$. Hoeffding's inequality bounds
+the probability of exceeding its mean by $2Lb\sqrt b$ by $e^{-8L^2}$.
+The expected number of violations is below one, since there are at
+most $2n(b+1)(t+1)r$ tests. Undoing rounding adds at most $2w$,
+which fits the stated allowance.
+
+Assign each occurrence to minimize the conditional expected number
+of rounded violations. Only tests containing that occurrence change.
+For each, compute the distribution of the unassigned load by adding
+one contribution at a time in a table on $0,\ldots,b^2$.
+Probabilities have common denominator $r^b$ after rescaling.
+Each test has at most $b$ occurrences, so even recomputing affected
+tables for every trial costs only $\softO(m+s_u)$ overall.
+
+\paragraph{Why these tests suffice.}
+Take a witness of weight $z\le v$ with $2bw\le v\le u$.
+In sorted order divide its occurrences into chunks of $b$, allowing
+a short last chunk. There are at most $v/(bw)+1\le2v/(bw)$ chunks.
+Their spanning leaf intervals are disjoint. Decompose each into at
+most $2L$ tree nodes and within each node replace the chosen
+occurrences by the stored witness of the same count and sum.
+The replacements are disjoint. In each bin the total weight is at most
+\[
+       v/r+\frac{2v}{bw}\cdot 2L\cdot 8L\sqrt b\,w
+       \le v/r+v/r^2\le v/(r-1).
+\]
+This works simultaneously for all required capacities.
+
+\paragraph{Recursion cost.}
+To solve a single scale at target $u$, discard infeasible items.
+If $u<2bw$, start with zero and all singleton values above $u/2$,
+then use the few-item procedure on the rest with target $u$.
+Otherwise balance as above and solve the nonempty bins recursively
+at target $\lfloor u/(r-1)\rfloor$. Merge their full answers and
+trim to $u$. Omitting any one bin makes every sum feasible.
+The projection argument now bounds the full product size by
+$s_u^{r/(r-1)}\le(1+O(1/L))s_u$.
+
+If the bin answer sizes are $c_i$, advancing through each sorted
+list in turn gives a strictly increasing sequence of
+$1+\sum_i(c_i-1)$ sums in the full product. Thus for $s_u\ge2$,
+\[
+          \sum_i(c_i-1)\le(1+O(1/L))(s_u-1).
+\]
+The depth is at most $L$, so the sum of output sizes minus one at
+each depth is $O(s_u)$. Each nonempty active call has at least two
+sums, and the item lists at each depth are disjoint. Summing the
+costs, using superadditivity of the power $5/4$, gives
+$\softO(m+s_u^{5/4})$.
+
+At the top level the same bound pays for computing the bin lists
+once per scale, since every sum from this scale alone is a global
+answer. Reusing those lists for the capacity groups introduces only
+polylogarithmic overhead. There are $O(\log(t+2))$ scales. This
+proves Theorem~\ref{main}.
+
+\section*{AI Methodology}
+At the author's request, OpenAI's GPT-6 developed and analyzed this
+algorithm and wrote the paper. The proof uses the rectangle algorithm
+and balancing methods cited above.
+
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}

@@ -2,6 +2,8 @@
 
 ## Paper structure
 
+The [writing protocol](WRITING_PROTOCOL.md) develops these guidelines using [sign descent](writing/sign_descent/sign_descent.pdf) as an example.
+
 Start with the main theorem. Give the problem and any definitions needed
 to read the statement first. Skip the abstract and introduction.
 

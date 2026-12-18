@@ -1,0 +1,366 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,lmodern,microtype,xcolor,needspace}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\clubpenalty=10000\widowpenalty=10000\displaywidowpenalty=10000
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\N}[1]{\lVert #1\rVert}
+\newcommand{\sy}{\operatorname{sym}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\one}{\mathbf1}
+\newcommand{\R}{\mathbb R}
+\setlength{\emergencystretch}{2em}
+\clubpenalty=10000\widowpenalty=10000
+\title{Eulerian Laplacian Solving with Linear Query Time}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\begin{document}
+\maketitle
+How much work should it take to solve a directed Laplacian system
+once we have preprocessed the graph? On a dense graph simply reading
+the right hand side can be much cheaper than multiplying by the matrix.
+
+Let $A=D-W$ be the row Laplacian of a connected Eulerian graph,
+where $D$ contains the outdegrees. Write $U=\sy A=(A+A^\top)/2$.
+We work modulo constants on potentials and with zero-sum loads.
+Thus $A^{-1}b$ denotes a solution and $\N{x}_U^2=x^\top Ux$.
+Say that $A'$ approximates $A$ to accuracy $\delta$ if
+\[
+ |y^\top(A'-A)x|\le\delta\N y_U\N x_U
+\]
+for all $x,y$. In particular $(1-\delta)U\preceq\sy A'\preceq(1+\delta)U$.
+
+\begin{theorem}\label{main}
+Suppose that for any sufficiently small fixed accuracy we can
+approximate an Eulerian graph on $n$ vertices and $m$ arcs by an
+Eulerian graph on $O(n)$ arcs in $O((m+n)f(n))$ time, with
+$f\ge1$ nondecreasing. Then in the same asymptotic preprocessing
+time we can construct a linear map $Q$ using $O(n)$ storage and
+$O(n)$ work per application such that
+\[
+              \N{Qb-A^{-1}b}_U\le\tfrac18\N{A^{-1}b}_U
+              \quad\text{for every }b.
+\]
+The constant $1/8$ can be replaced by any fixed positive accuracy.
+\end{theorem}
+
+Using \emph{Linear-Size Eulerian Sparsification}~\cite[Theorem~1]{eulerian_sparsification},
+we get randomized near-linear preprocessing for polynomial arc count
+and weight ratio, with high probability of success in the real
+arithmetic model. We call that algorithm with half the desired error
+parameter because its undirected Laplacian is $2U$. Its directed
+matrix is our transpose, which leaves the two-sided bound unchanged.
+The rest of the construction is deterministic. Section~\ref{cost} gives the details.
+For variable accuracy, residual correction on the original graph
+takes $O((m+n)\log(2/\eps))$ work after setup.
+
+Peng and Song~\cite{PS} showed how to use sparsification in directed
+block elimination. Our main decision is where to stop eliminating
+and start correcting. Suppose one step leaves a fraction $63/64$
+of the vertices. After $h$ steps we can afford to call the smaller
+solver roughly $(64/63)^h$ times. We will need only $3h+4$ calls.
+This lets us fix $h$ once and use constant accuracy everywhere.
+The constants in this argument are very large.
+
+\section{What one elimination step must do}
+
+Split the vertices into those to eliminate, $F$, and those to keep,
+$C$. Put $B=A_{FF}$ and let $K$ extend by zero from $F$. Let
+$R$ extend a terminal vector to a potential satisfying $(Rx)_C=x$
+and $(ARx)_F=0$. Define $P$ in the same way for $A^\top$.
+With $S$ the Schur complement of $B$ in $A$,
+\[
+  P^\top Av=S v_C,\qquad
+  v=KB^{-1}(Av)_F+R v_C,\qquad
+  R^\top U R=P^\top U P=\sy S.
+\]
+The first identity gives the right hand side for a smaller solve.
+The second recovers the original solution. The third follows by
+evaluating the energy of either extension.
+
+We approximate $S$ by a smaller Eulerian matrix $A_+$, writing
+$U_+=\sy A_+$. Use approximations $J,R',P'$ to $B^{-1},R,P$.
+Given $b$, pass $(P')^\top b$ to the smaller solver. Given its
+answer $z_+$, return $KJ b_F+R'z_+$. Both extensions leave the
+terminal values unchanged and preserve constants.
+
+
+\begin{lemma}\label{local}
+Fix $0<\tau<1/100$. On a graph with at least two vertices, if the number of arcs is at most a constant
+times the number of vertices, we can eliminate at least a $1/64$
+fraction in linear time. The new graph also has bounded average
+degree, with a possibly larger constant. We can achieve accuracy
+$\tau$ for $A_+$ relative to $S$ and the following bounds:
+\begin{align}
+ \max\{\N{R'u}_U,\N{P'u}_U\}&\le(1+4\tau)\N u_{U_+},
+ &\N{v_C}_{U_+}&\le8\N v_U,\label{norm}\\
+ \N{KJ b_F}_U&\le4\N b_{U^{-1}},\label{pivot}\\
+ \N{KJ(Av)_F+R'v_C-v}_U&\le\tau\N v_U,\label{back}\\
+ \N{(P')^\top Av-A_+ v_C}_{U_+^{-1}}&\le10\tau\N v_U.\label{forward}
+\end{align}
+Here $\N b_{U^{-1}}^2=b^\top U^\dagger b$ for a zero-sum load.
+The linear maps and their transposes have linear application cost.
+\end{lemma}
+
+We first use the lemma. Its proof occupies the last two sections.
+
+\section{Correcting after a fixed number of steps}
+
+Take $h=1024$ and $\tau=10^{-5}/(h+1)^2$. Starting with a sparse
+graph $A_0$, prepare $h$ steps of Lemma~\ref{local}. At the final
+step compress the resulting graph with the assumed sparsifier.
+Allow $\tau/4$ each for constructing and compressing the final
+Schur complement. The errors compose to less than $\tau$ by the
+symmetric-part comparison. Use this compressed graph as $A_h$.
+Prepare its solver recursively, aiming for relative error $1/16$.
+Stop directly on small graphs. Inside a block no other compression
+is required.
+
+Let $v$ be the exact solution at the start of the block.
+For $0\le i\le h$ let $v_i$ be its restriction to the vertices
+still present, $U_i=\sy A_i$, and
+\[
+                         X(v)=\max_i \N{v_i}_{U_i}.
+\]
+Why take the maximum? Bounding each restriction separately by
+\eqref{norm} would cost a factor of eight per level. But the answer
+returned by a level agrees \emph{exactly} on the surviving vertices
+with the answer returned by the next level. Thus a bound on the
+error at every level is a bound in this very same norm. We can pay
+the factor $8^h$ just once, after all the corrections.
+
+\paragraph{Passing the load down.}
+Start with $b_0=A_0v$. At each step set
+$b_{i+1}=(P'_i)^\top b_i$. The ideal load at level $i$ would be
+$A_i v_i$. Write $d_i=b_i-A_i v_i$. By duality in~\eqref{norm}
+and the error bound~\eqref{forward},
+\[
+ \N{d_{i+1}}_{U_{i+1}^{-1}}\le
+ (1+4\tau)\N{d_i}_{U_i^{-1}}+10\tau X(v).
+\]
+Since $d_0=0$, each dual norm is at most $20h\tau X(v)$.
+
+\paragraph{Returning the solution.}
+For any Eulerian matrix $A$ we have
+$\N{A^{-1}d}_U\le\N d_{U^{-1}}$ by testing the equation against
+its solution. Thus $A_h^{-1}b_h$ is within $20h\tau X(v)$ of
+$v_h$ in $U_h$ norm. Including the error of the recursive call,
+the answer $z_h$ satisfies
+\[
+                  \N{z_h-v_h}_{U_h}\le(1/16+22h\tau)X(v).
+\]
+Now set $z_i=K_i J_i(b_i)_{F_i}+R'_i z_{i+1}$ in reverse order.
+Subtract $v_i$, use~\eqref{back} for the ideal load, and pay
+for $d_i$ by~\eqref{pivot}. This gives
+\[
+ \N{z_i-v_i}_{U_i}\le
+ (1+4\tau)\N{z_{i+1}-v_{i+1}}_{U_{i+1}}+(80h+1)\tau X(v).
+\]
+Every error is at most $X(v)/2$ by the choice of $\tau$.
+Since the restriction of $z_0$ to level $i$ is exactly $z_i$,
+we have proved $X(z_0-v)\le X(v)/2$.
+
+\paragraph{Restarting.}
+Let $H$ denote the map from $b_0$ to $z_0$. Starting from $x=0$,
+repeat $x\gets x+H(b_0-A_0 x)$ exactly $3h+4$ times, using the
+same hierarchy. Each correction halves the error in $X$.
+By~\eqref{norm}, $\N v_{U_0}\le X(v)\le 8^h\N v_{U_0}$.
+Consequently the final relative error in $U_0$ norm is at most
+$8^h 2^{-3h-4}=1/16$, as required by the induction. The same
+proof applies to a block ending early with a direct solve.
+
+\section{Work and accuracy}\label{cost}
+
+Start by compressing the input to $A_0$ with accuracy $1/100$.
+If $v=A^{-1}b$, then $A_0^{-1}b-v=A_0^{-1}(A-A_0)v$,
+so its $U$ norm is at most $\N v_U/99$. The additional error of
+the block solver is at most
+$\sqrt{1.01/0.99}\,(1+1/99)\N v_U/16$. Their sum is below
+$\N v_U/8$. For any smaller fixed target, increase the accuracy
+of the initial compression and perform a fixed number of additional
+residual corrections on $A_0$.
+
+Each block starts with $O(p)$ arcs on its $p$ vertices. Its
+intermediate average degrees are bounded by constants depending
+only on $h$, $\tau$ and the sparsifier's size constant. Preprocessing
+builds the next block just once. With $a=(63/64)^h$, the sum of
+preprocessing costs is $O((m+n)f(n))$. The final representation
+stores the sparse input of each block and its local maps. One
+application satisfies
+\[
+              T(p)\le O(p)+(3h+4)T(ap).
+\]
+Since $(3h+4)a<1/2$, this is linear, proving Theorem~\ref{main}
+given Lemma~\ref{local}.
+
+\paragraph{Polynomial spread and success probability.}
+For the collection's sparsifier normalize the minimum input weight
+to one. At each step the smallest positive eigenvalue of $U_+$
+is at least $(1-\tau)$ times that of $U$. Indeed the energy
+of an extension of a centered terminal vector is at least the
+old gap times the squared norm of that terminal vector, even
+after subtracting a global constant. The largest degree grows
+by at most $1+\tau$ since exact elimination cannot increase a
+terminal degree. Over $O(\log n)$ steps this gives polynomial
+upper and inverse-polynomial lower bounds, using the elementary
+initial gap bound from a spanning tree.
+
+Before each sparsifier call remove arcs below $n^{-K}$ for
+a sufficiently large constant $K$. Restore balance by connecting
+each imbalanced vertex to one hub with two opposite arcs, one
+of weight $n^{-K}$ and the other heavier by the required imbalance.
+The sum of positive imbalances is at most the removed weight.
+The operator norm of the change is at most twice the mass of
+removed and added arcs, hence negligible relative to the current
+gap. Reserve part of the accuracy budget for this change.
+
+For this implementation, stop on fewer than $n^{1/5}$ vertices with a dense direct
+factorization, before invoking a sparsifier there. Here $n$ is the original order.
+A block that reaches this cutoff ends early. Larger inputs
+have polynomial spread in their own order, and a union bound
+over the calls gives high probability. Dense setup takes
+$O(n^{3/5})$ time and each application costs $O(n^{2/5})$.
+There are at most $O(n^{\log(3h+4)/\log(1/a)})$ such applications
+per query. The exponent in the count is below $0.51$, so the
+total remains linear. All arithmetic here is exact.
+
+
+\section{Choosing vertices and extending potentials}
+
+Delete loops. With $p$ vertices and $q$ arcs, consider only vertices
+incident to at most $4q/p$ arcs. At least half qualify. Mark each
+eligible vertex with probability $1/16$ independently. Writing
+$s_v$ for the indicator, the expected value of
+\[
+ \sum_v s_v \left(1-4\sum_u s_u (W_{vu}+W_{uv})/D_{vv}\right)
+\]
+is at least $p/64$. Fix the bits in turn to maximize conditional
+expectation, scanning incident arcs. Keep $\lceil p/64\rceil$
+vertices with positive contributions as $F$. Each has internal
+incoming and outgoing weight at most a quarter of its degree.
+
+In this section let $D_F$ denote the degree diagonal on $F$ and
+$M=D_F^{-1}W_{FF}$. The two quarter bounds and weighted
+Cauchy--Schwarz give $\N{Mx}_{D_F}\le\N x_{D_F}/4$.
+Since $B=D_F(I-M)$, take
+\[
+                     J=\sum_{j=0}^{t-1} M^j D_F^{-1}.
+\]
+For $R'u$, initialize the eliminated values to the average of
+outgoing terminal neighbors weighted by the corresponding arcs.
+Perform $t$ iterations of
+$x_F\gets Mx_F+D_F^{-1}W_{FC}u$. Use the reversed graph for $P'$.
+All these linear operations can be transposed by reversing the
+sequence and transposing each step.
+
+Here are the estimates. We have
+$\N{Kz}_U\le\sqrt{5/4}\N z_{D_F}$ and by Jensen
+$\N{(Av)_F}_{D_F^{-1}}\le\sqrt2\N v_U$. Hence
+\[
+ \N{v_F-R_Fv_C}_{D_F}=\N{B^{-1}(Av)_F}_{D_F}
+ \le(4/3)\sqrt2\N v_U.
+\]
+This gives $\N{v_C}_{\sy S}=\N{R v_C}_U\le4\N v_U$.
+The initial terminal average differs from $v_F$ in $D_F$ norm
+by at most $\sqrt{8/3}\N v_U$ by Jensen, since at least three
+quarters of the weight goes to terminals. Thus
+$\N{(R'-R)_F v_C}_{D_F}\le4\cdot4^{-t}\N v_U$.
+The same holds for $P'$. Taking $v=Ru$ or $Pu$ also gives this
+bound with $\N u_{\sy S}$ on the right.
+
+Choose $20\cdot4^{-t}\le\tau$. The extension bounds and
+$(1-\tau)\sy S\preceq U_+\preceq(1+\tau)\sy S$ give~\eqref{norm}.
+Dualizing the bound for $K$ and summing the geometric series for
+$J$ gives~\eqref{pivot}. The tail of that series applied to
+$(Av)_F$, together with the extension error, gives~\eqref{back}.
+Finally
+\[
+ (P')^\top Av-A_+v_C=(P'-P)^\top Av+(S-A_+)v_C.
+\]
+Test the first term against $u$ by pairing the extension error
+on $F$ with $(Av)_F$. Its magnitude is at most
+$4\sqrt2\,4^{-t}\N u_{\sy S}\N v_U$. The second costs at most
+$4\tau\N u_{\sy S}\N v_U$, proving~\eqref{forward}.
+
+
+\section{Finishing all walks in two more steps}
+
+To finish Lemma~\ref{local}, we need a sparse approximation of $S$.
+Keep all terminal-to-terminal arcs. Each arc from a terminal into
+$F$ starts a packet of its own weight, labeled by its source.
+Split packets proportionally to the outgoing arc weights until
+they return to terminals. Replacing each path by one arc between
+its endpoints gives $S$, by the series for $B^{-1}$.
+Exact walks may take arbitrarily many steps. Simply dropping
+the unfinished ones could upset the balance at the terminals.
+
+Let $d$ be the degree vector on $F$. Initial arrivals have mass
+$d-M^\top d$, so total visits are $d$ by telescoping.
+We want to finish with at most one more internal step followed by
+an exit. The difficulty is local. A vertex might have unused outgoing
+arcs but no packet waiting there. To put some mass at every vertex,
+hold back the same fraction of every initial packet. We choose this
+fraction to match the largest possible fraction still walking after
+$s$ steps.
+
+Reserve a fraction $\gamma=4^{-s}$ of each initial packet and run
+the others for $s$ transitions or until exit. The outgoing weights
+still unused have totals
+\[
+                 r=\gamma d+(1-\gamma)(M^\top)^s d,
+                 \qquad \gamma d\le r\le 2\gamma d .
+\]
+Each outgoing arc at $v$ has the same fraction $r_v/d_v$ unused.
+Including the reserve, the mass now waiting at $v$ is
+$r_v-(M^\top r)_v$. The unused internal arcs entering $v$ have
+mass at most $\gamma d_v/2$, and those leaving have mass at most
+$r_v/4$. Their sum is at most $r_v$. There is therefore enough
+waiting mass to fill every remaining internal arc at once.
+Send the rest and all new arrivals directly to terminals using
+the remaining exit quotas. Both operations just match two lists
+of masses greedily. Every arc is used to exactly its original
+weight. In particular the shortcuts preserve both terminal margins
+if loops are counted.
+
+Why does a small reserve suffice for spectral accuracy?
+Extend test potentials $x,y$ by $R$. Write $E(x)$ for the sum
+of weighted squared drops on the original arcs, so
+$E(x)=2\N x_{\sy S}^2$ in terminal coordinates. On a path,
+write $\Delta_i x=x_{i-1}-x_i$. The shortcut form minus the sum
+of the individual arc forms is
+\[
+ x_0(y_0-y_\ell)-\sum_{j=1}^\ell x_{j-1}\Delta_j y
+                  =\sum_{i<j}\Delta_i x\,\Delta_j y.
+\]
+Compare the greedy completion with continuing all waiting packets
+by the exact rule. The sums of individual arc forms agree, as do
+all pairs of positions within the common prefixes.
+
+If position $i$ uses at most a fraction $c_i$ of each original
+arc, Cauchy--Schwarz bounds the total absolute contribution of
+positions $i,j$ by $\sqrt{c_i c_j E(x)E(y)}$. For the initial
+arc take $c_1=1$. For the next $s$ positions take $1,1/4,1/16,\ldots$
+since $M^\top d\le d/4$. Reserved packets skip those positions.
+The two greedy completion steps use at most $2\gamma$ each.
+For exact continuation the bounds are $2\gamma,2\gamma/4,\ldots$.
+Thus the sum of $\sqrt{c_i}$ over the prefix is bounded by three
+and over either suffix by $2\sqrt{2\gamma}$. Pairs touching the
+suffix cost $O(\sqrt\gamma)\N x_{\sy S}\N y_{\sy S}$ in all.
+Choose $s$ large enough for the desired accuracy.
+
+\paragraph{Work per elimination.}
+If $q\le D_0p$, each eliminated vertex has at most
+$4D_0$ outgoing choices. Enumerating the prefixes takes
+$O(q(4D_0+1)^s)$ operations. The final two matchings add only
+linearly many packet pieces. Since a constant fraction of the
+vertices remain, the new average degree is bounded in terms of
+$D_0$ and $\tau$ alone. This proves Lemma~\ref{local}.
+
+\section*{AI Methodology}
+At the author's request, OpenAI's GPT-6 developed the argument
+and wrote this paper.
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}

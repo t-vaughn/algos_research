@@ -1,0 +1,780 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{needspace}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amsthm,amssymb,xcolor,enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\Tr}{\operatorname{tr}}
+\newcommand{\im}{\operatorname{im}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\dil}{\operatorname{dil}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\one}{\mathbf1}
+\newcommand{\sO}{\widetilde O}
+\newcommand{\sgn}{\operatorname{sign}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\N}[1]{\lVert #1\rVert}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\title{Linear-Size Eulerian Sparsification}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Linear-Size Eulerian Sparsification},pdfauthor={Trevor Vaughn}}
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{4pt plus 2pt minus 1pt}
+
+For an arc $e=uv$ put $b_e=e_u-e_v$ and $h_e=e_u$, and let $B$ have
+rows $b_e^\top$. Write
+\[
+ M(f)=\sum_e f_e b_e h_e^\top,\qquad L(f)=\sum_e f_e b_e b_e^\top .
+\]
+Thus $M(w)$ is the directed Laplacian and $L(w)$ the Laplacian with
+directions forgotten. The vector $B^\top w$ records outgoing minus
+incoming weight at each vertex. It vanishes on an Eulerian graph.
+We will preserve this vector exactly, even when it is nonzero, as
+in~\cite{Zhao}. We call a signed change $f$ with $B^\top f=0$
+a circulation.
+
+\begin{theorem}\label{th:main}
+Given a directed graph with $n$ vertices, $m\le n^{O(1)}$ arcs and positive
+weights $w^0$ of polynomially bounded ratio, and $0<\eps<1$, we can
+find nonnegative weights $w$ on $O(n/\eps^2)$ of its arcs satisfying
+\[
+ B^\top w=B^\top w^0,\qquad
+ \N{L_0^{\dagger/2} M(w-w^0)L_0^{\dagger/2}}\le\eps,
+ \qquad L_0=L(w^0).
+\]
+The algorithm succeeds with high probability and uses
+$\sO((m+n)\eps^{-4})$ operations.
+\end{theorem}
+
+We count exact real arithmetic, comparisons, square roots, rounding
+and standard Gaussian draws at unit cost. Unsubscripted matrix norms are operator norms. Logarithms are
+natural unless a base is specified. Algorithmic upper bounds on
+logarithms can use integer bit lengths, computed by doubling. High probability means failure at most $(n+2)^{-a}$ for any
+fixed $a>0$. For fixed accuracy the running time is near-linear.
+
+For a circulation $f$ supported on the original arcs, $M(f)$ kills
+component constants on both sides. Indeed, on each component
+$M(f)\one=B^\top f=0$ and $\one^\top M(f)=0$. Thus the operator
+bound in Theorem~\ref{th:main} is equivalent to
+\begin{equation}\label{eq:bilinear}
+ |u^\top M(w-w^0)v|\le\eps\sqrt{u^\top L_0 u}\sqrt{v^\top L_0 v}
+ \qquad\text{for all }u,v.
+\end{equation}
+Preserving nonzero imbalances has a useful consequence. Orient all
+edges of a bipartite graph from left to right. Now preserving
+imbalance means preserving every degree. In Section~\ref{sv} we
+use the freedom to choose $u$ and $v$ separately to get a
+singular-value sparsifier.
+
+\section{How to move without changing the balance}
+
+We use the linear-size existence proof of Peng, Sachdeva, Zhang and
+Zhao~\cite{PSZZ} to guide the sign descent algorithm of~\cite{SD}.
+In one phase write $w$ for the selected weights and $W=\diag(w)$.
+We seek $x\in[-1,1]^p$ on $p$ selected arcs such that $Wx$ is a circulation and many
+coordinates of $x$ approach an endpoint. Reweighting by $1+x_e$
+or $1-x_e$ then makes many weights small. We can afford to reserve
+a spanning forest throughout. Once we shrink these weights further,
+the forest can absorb the imbalance of deleting them outright.
+
+If a linear functional $g$ rewards a change, its best direction in
+the cube is $\sgn(g)$. This can have a large imbalance. Suppose we
+can apply a map $P$ from a larger cube to circulations, so that
+$W^{-1}P$ has small infinity norm. We can take
+\[
+                   P\sgn(P^\top W^{-1}g).
+\]
+This maximizes the reward for the relative changes over the image of
+the larger cube. For comparison it suffices to exhibit any point in the image
+with high reward and small spectral error. Only the computed
+step needs to stay inside the relative-change cube. We also need every possible step to have small spectral
+cost, since a bound on the derivative alone does not control a
+finite step.
+
+\paragraph{A projection on an expander.}
+Let $C$ be a connected unweighted graph of conductance at least
+$\phi$, with incidence matrix $B_C$ and degree matrix $D$. There
+is a linear projection $Q_C$ onto its circulations with
+$\N{Q_C}_{\infty\to\infty}\le K=O(\phi^{-2}\log(2n))$.
+Both $Q_C$ and its transpose take $O(K|E(C)|)$ operations.
+Indeed, starting with a flow $f$, repeat
+\[
+             f\gets f-\tfrac12 B_C D^{-1}B_C^\top f .
+\]
+If $r=B_C^\top f$, then $D^{-1}r$ evolves by the lazy walk.
+Its initial infinity norm is at most $\N{f_{\rm initial}}_\infty$,
+and this bound persists. Each update therefore changes an arc by
+at most that much. The degree-weighted mean of $D^{-1}r$ is zero.
+By Cheeger's inequality its $D$-norm contracts by a factor at most
+$1-\phi^2/4$. As $\N r_1\le\sqrt{\Tr D}\,\N{D^{-1}r}_D$, after
+$O(\phi^{-2}\log(2n))$ iterations we can cancel the remaining
+imbalance on a spanning tree with at most $\N{f_{\rm initial}}_\infty$
+additional change per arc. The map fixes every circulation.
+Transpose the operations in reverse order to apply its transpose.
+
+\paragraph{Why an arc gets several copies.}
+Suppose an arc of weight one is the only such arc and every other arc
+has weight a thousand. We cannot alter the unit arc by a circulation
+on its own weight class. We would like to borrow the heavier arcs,
+at a cost of at most one unit apiece. The following construction
+does this simultaneously at all scales.
+
+Let $A$ denote the arcs available for the step, with capacities
+$v_e>0$ of polynomially bounded ratio, and $V=\diag(v)$.
+For now assume distinct unordered endpoint pairs. For every dyadic
+threshold $b$ from $2^{\lfloor\log_2 v_{\min}\rfloor}$ through
+$2^{\lfloor\log_2 v_{\max}\rfloor}$ form the unweighted graph
+on arcs with $v_e\ge b$. Partition it into induced $\phi$-expanders
+discarding at most $\eta|A|/J$ arcs, where $J$ is the number of
+thresholds and $\eta>0$ a small absolute constant. Saranurak and
+Wang~\cite[Theorem~1.2]{SW} cut $O(\phi |A|\log^3(2n))$ arcs
+per threshold in $\sO((n+|A|)/\phi)$ time with high probability.
+Thus $\phi$ a small constant times $\eta/(J\log^3(2n))$ suffices,
+and all levels take $\sO(n+|A|)$ time. If a level has at most
+$\eta|A|/J$ arcs, we can instead take singletons. Every randomized
+call then has at least $\Omega(n/\log(2n))$ arcs in our applications.
+Omit isolates. For a vector $u$ indexed by all arc copies let
+\[
+ P u=\sum_{b,C} b Q_C u_{b,C},\qquad T=V^{-1}P,
+\]
+extending each flow by zero outside its piece $C$. We have
+$B^\top P=0$ and $\N T_{\infty\to\infty}\le2K$ since
+$\sum_{b\le v_e} b\le2v_e$.
+
+\paragraph{Bounding the cost of every step.}
+Let $R$ be a matrix with $R L(v)R^\top\preceq cI$. For each copy
+of $e$ in $C$ put
+\[
+ a_{b,e}=\sqrt b\,R b_e,\qquad d_{b,e}=\sqrt b\,R(h_e-\pi_C),
+ \qquad \pi_C=\frac{D\one}{\Tr D},
+\]
+with $\pi_C$ extended by zero. The centering does not affect any
+circulation on $C$. Thus, writing $j$ for a copy and $Q$ for the
+block diagonal map with blocks $Q_C$,
+\begin{equation}\label{eq:frame}
+ R M(Pu)R^\top=\sum_j (Qu)_j a_jd_j^\top,\qquad
+ \sum_j a_ja_j^\top\preceq 2cI,\qquad
+ \sum_j d_jd_j^\top\preceq 4c\phi^{-2} I .
+\end{equation}
+The first bound uses the geometric sum of thresholds. For the
+second, write $y=R^\top z$. On each piece,
+\[
+ \sum_{e\in C} (y^\top h_e-y^\top\pi_C)^2
+ \le \sum_{i\in C}D_{ii}(y_i-y^\top\pi_C)^2
+ \le 2\phi^{-2}\sum_{e\in C}(b_e^\top y)^2
+\]
+by Cheeger's inequality. Multiply by $b$ and sum again. In particular
+Cauchy--Schwarz gives
+\begin{equation}\label{eq:width}
+             \N{R M(Pu)R^\top}\le 3c K\phi^{-1}\N u_\infty .
+\end{equation}
+We will pay the polylogarithmic factor here in the number of steps.
+Our comparison direction must avoid it in the error.
+
+\section{A good direction in the image}
+
+Fix a simple oriented graph of $p$ arcs with weights $w$. Draw a
+standard Gaussian $g\in\R^p$ once. In a step, let $A$ consist of
+all but at most $\eta p$ arcs, and build $P,T$ on $A$ with $v=w|_A$.
+In the next lemma extend relative changes by zero to the full graph.
+
+\begin{lemma}\label{lem:witness}
+There are absolute constants $\eta,\gamma,C>0$ such that if $p\ge Cn$,
+then with probability $1-\exp(-\Omega(p))$ the following holds
+simultaneously for all such $A$ and all valid partitions. There is a
+$u$ with $\N u_\infty\le H=O(1)$ such that $z=Tu$
+satisfies
+\[
+ g^\top z\ge\gamma p,\qquad
+ \N{L(w)^{\dagger/2}M(Wz)L(w)^{\dagger/2}}\le C\sqrt{n/p}.
+\]
+\end{lemma}
+
+\begin{proof}
+Remove from $A$ the union of the arcs crossing any partition in
+which they occur. At least $(1-2\eta)p$ arcs remain. Write $F$
+for this set and $q=|F|$. We will only have to union bound over $F$.
+The key point is that \emph{every connected subgraph of $F$ with all
+weights at least $b$ lies in one piece at threshold $b$}.
+
+We use the nested resistance partition of Peng, Sachdeva, Zhang
+and Zhao~\cite[Proposition~4.3]{PSZZ}. We give the part of the
+construction needed here, with a simpler routing map. The map has
+one input for each arc at the scale where that arc is removed.
+
+\paragraph{Partitioning by resistance.}
+Work on the unweighted copy of $F$. Start with all vertices in one
+piece. At each scale let $b_i$ be the least remaining weight.
+First split the current pieces until each has effective resistance
+diameter $O(n/q)$ in its remaining unweighted graph. Record every
+piece $K_i$ with its fresh arcs $F_i$, those of weight below $2b_i$.
+Remove the fresh arcs and continue. Omit records with no fresh arcs.
+Index records by $i$, using the same $b_i$ for all records from one
+round. The scale at least doubles between rounds.
+
+Here is why the splits can discard at most $q/2$ arcs in total.
+Fix $\beta=q/n$ and masses $\mu_v=1+\deg_F(v)/\beta$, of total
+$3n$. Split whenever we find a cut in a piece with fewer than
+$c\beta z^{3/4}$ crossing arcs, where $z$ is the smaller side's mass
+and $c$ is a small constant. Discard the crossing arcs, keep both children,
+and charge $c\beta z^{-1/4}$ per unit mass
+on that side. Each time a vertex pays, its containing mass at least
+halves. Since masses are at least one, summing backwards gives a
+total charge of $O(c\beta n)\le q/2$.
+
+To find a split, separate disconnected components first. Otherwise
+send a unit electrical current between any pair of vertices. For
+each voltage threshold between the terminals take the side of
+smaller mass. On either side of the weighted median the thresholds
+with this mass in $[k,2k)$ form an interval, for dyadic $k\ge1$.
+If no threshold gives a split, an interval of length $l$ contributes
+at least $lc\beta k^{3/4}$ to the sum of absolute voltage drops
+after clipping voltages to that interval. The edges with a nonzero
+clipped drop have total count at most $2\beta k$, by charging
+the endpoint on the growing side. The sum of squared clipped drops
+is at most $l$. Indeed, replace one factor of each squared drop by
+the original drop and sum by parts against the unit current. In symbols, if $a$ is
+the voltage, $a'$ its clipping and $L_K$ the piece Laplacian, then
+\[
+   (a')^\top L_K a'\le(a')^\top L_K a
+     =(a')^\top(e_s-e_t)=l
+\]
+for source $s$ and sink $t$.
+Cauchy--Schwarz gives $l\le2/(c^2\beta\sqrt k)$. Summing over $k$
+and both sides bounds the terminal voltage difference by
+$O(1/\beta)$. Thus testing all pairs finds a split whenever needed.
+This polynomial construction is used only for the comparison.
+
+\paragraph{A circulation for each fresh arc.}
+Let $U_i$ be the orthogonal projection onto circulations on $K_i$,
+extended by zero, and let $J_i$ keep just the coordinates in $F_i$.
+Write $V_F=\diag(w|_F)$ and $L_F=L(w|_F)$. Set
+\[
+ D_*=V_F^{-1}\sum_i b_i U_i J_i,\qquad
+ A(y)=L_F^{\dagger/2}M(V_F D_*y)L_F^{\dagger/2}.
+\]
+For each arc $e$, its coefficients $b_i/w_e$ sum to at most two
+over pieces containing it. Weighted Cauchy--Schwarz thus gives
+$\|D_*y\|_2^2\le2\sum_i\|U_i J_i y\|_2^2\le2\|y\|_2^2$.
+On a fresh arc the diagonal of $U_i$ is one minus the resistance
+between its endpoints, by the formula for projection onto
+$\ker B_{K_i}^\top$. Thus at least $q/2$ diagonal entries of
+$D_*$ are at least $1/4$ when $q/n$ is large. In particular
+$\Tr D_*\ge q/8$.
+
+We need both matrix variances
+\begin{equation}\label{eq:variance}
+ \sum_j A(e_j) A(e_j)^\top,\quad \sum_j A(e_j)^\top A(e_j)
+                       \preceq O(n/q)I .
+\end{equation}
+To see the first, put $D=L_F^{\dagger/2}$ and on each piece
+subtract $D e_o$ from $D h_e$ for a root $o$ in that piece.
+This leaves the map unchanged by circulation. Both
+$D(h_e-e_o)$ and $Db_e$ have squared norm $O(n/(qb_i))$ by
+resistance comparison with the piece with all its edge weights set to $b_i$.
+Since fresh inputs are disjoint, variances add over pieces.
+Within one piece we can replace $U_i J_i$ by the identity for
+an upper bound. Indeed, for fixed $v$, the sum of
+$\|A(e_j)^\top v\|^2$ on that piece is the squared Frobenius norm
+of a linear map composed with a contraction. This gives the bound
+\[
+ O(n/q)\sum_i b_i\sum_{e\in K_i} Db_e b_e^\top D\preceq O(n/q)I.
+\]
+The same proof works for $D L(V_F D_* y)D$, replacing the centered
+endpoint by $Db_e$. This last map equals $A(y)+A(y)^\top$ since
+$M(f)+M(f)^\top=L(f)$ for every circulation. Subtracting $A(y)$
+and using the squared triangle inequality gives the second bound.
+
+\paragraph{Lifting into the computed map.}
+Round $b_i$ down to the dyadic threshold $b$. The entire piece
+$K_i$ lies in one expander at $b$. Put $(b_i/b)U_i J_i y$ in
+the corresponding coordinates of $u$ and zero elsewhere.
+Pieces at the same scale are disjoint, and different scales round
+to different thresholds. Since $Q_C$ fixes these circulations,
+$Tu=D_*y$ after extension by zero.
+
+It remains to find $y$ giving a large reward with small matrix
+and copy norms. Write $\dil(A)=\left(\begin{smallmatrix}0&A\\A^\top&0\end{smallmatrix}\right)$.
+For fixed small $\delta>0$, consider the convex body
+\[
+ \mathcal B=\{y:\ \N y_2\le2\sqrt q,\quad
+ \N{A(y)}\le C_1\sqrt{n/q},\quad
+ \N{U_i J_i y}_\infty\le H/2\text{ for all }i\}.
+\]
+It has standard Gaussian measure at least $\exp(-\delta q)$
+for sufficiently large absolute $C_1,H$ and $q/n$.
+Indeed the ball has measure at least $3/4$, and the matrix
+constraint has measure at least $\exp(-O(n))$ by the matrix
+small-ball theorem~\cite[Theorem~1.4]{AS} applied to $\dil(A(e_j))$.
+The variance of the dilation is block diagonal with exactly the
+two blocks in~\eqref{eq:variance}.
+The slab variances sum to $\sum_i\|U_iJ_i\|_{\rm F}^2\le\sum_i |F_i|\le q$ by contraction.
+A slab of variance $v\le1$ has measure at least
+$1-4v/H^2\ge\exp(-8v/H^2)$ for $H\ge 3$.
+Multiply all these bounds by Gaussian correlation~\cite{Royen}.
+
+For $G=g|_F$ let $d$ be its Euclidean distance to $\mathcal B$.
+Gaussian concentration for this 1-Lipschitz function gives
+$\exp(-\delta q)\le\Pr(d=0)\le\exp(-(\E d)^2/2)$ and
+$\E d^2\le 2\delta q+4$ by integration of the two tails.
+Comparing with the nearest point to $G$ yields
+\[
+ \E\max_{y\in\mathcal B} G^\top D_*y
+ \ge \Tr D_*-2\sqrt{q\E d^2}\ge q/16
+\]
+for sufficiently small $\delta$ and large $q$.
+This maximum is $4\sqrt q$-Lipschitz, so it exceeds $q/32$
+except with probability $\exp(-\Omega(q))$.
+Take a maximizer and its lift. The normalized error transfers to
+$L(w)$ because $L_F\preceq L(w)$ and $M(V_FD_*y)$ kills
+component constants on both sides. Finally fix the construction
+independently of $g$ for each $F$. Choose $\eta$ small enough that
+the number of possible sets, at most $\sum_{j\le2\eta p}\binom pj$,
+is absorbed by the exponential failure bound. The placement of the
+lift can depend on the partitions.
+\end{proof}
+
+\section{Finding a partial coloring}
+
+First discard loops and combine arcs with the same ordered endpoints.
+Return the empty graph if no arcs remain. Otherwise divide all weights
+by the smallest remaining weight. We undo this
+scaling at the end. Write $m_0\le n^2$ for the number of arcs after
+these reductions. Reserve a spanning forest of the underlying
+graph for repairing small imbalances. These arcs participate only
+in the final repair of each phase. Treat components of the original undirected graph
+separately when applying linear solvers, and omit isolated vertices.
+We can assume $\eps\le1/4$ by replacing larger accuracies by $1/4$.
+
+\paragraph{A fixed norm throughout the algorithm.}
+We measure every error in the original graph. For a circulation $f$
+write $\mathcal E(f)=\N{L_0^{\dagger/2}M(f)L_0^{\dagger/2}}$.
+Since $M(f)+M(f)^\top=L(f)$ for a circulation, an accumulated error
+of at most $1/4$ implies that the current Laplacian is bounded above
+by $2L_0$. We maintain this bound at the start of each phase.
+
+Construct a linear Laplacian solver $U$ satisfying, simultaneously
+for all $b\in\im L_0$,
+\[
+   \N{Ub-L_0^\dagger b}_{L_0}\le\tfrac12\N{L_0^\dagger b}_{L_0}.
+\]
+This takes $\sO(m_0+n)$ time with high probability and applications
+of $U$ and $U^\top$ take the same time~\cite[Proposition~3.7]{PSZZ}.
+This is the uniform linear solver guarantee of Jambulapati and
+Sidford~\cite{JS} in the form stated there. For the transpose,
+reverse the fixed linear computation.
+Put $R=(W^0)^{1/2}B_0 U$, using the original weights and incidence
+matrix. The singular values of $R L_0^{1/2}$ on $\im L_0$ lie
+between $1/2$ and $2$, by applying the guarantee to $b=L_0^{1/2}y$.
+Hence
+\begin{equation}\label{eq:norm}
+ R L_0 R^\top\preceq4 I,\qquad
+ \tfrac14\mathcal E(f)\le \N{R M(f)R^\top}\le4\mathcal E(f).
+\end{equation}
+Here $M(f)$ vanishes on the original component constants on both
+sides, so we can insert the orthogonal projection onto $\im L_0$
+on each side of $M(f)$.
+
+\paragraph{The goal of a phase.}
+If the number of remaining arcs is at most $C_0 n/\eps^2$, stop.
+Otherwise, among unreserved arcs select one per unordered endpoint
+pair. Since at most $n-1$ arcs are reserved, these $p$ arcs constitute
+at least a third of the remaining graph. In the
+rest of the phase $w$ and $W$ refer to this selection, with all
+other arcs held fixed. In particular $R L(w) R^\top\preceq 8I$.
+Set
+\[
+   \rho=A\sqrt{n/p}+\frac{\eps}{D_0\lceil\log_2(2n)\rceil},
+\]
+where $A,D_0,C_0$ are sufficiently large constants chosen in that
+order. The first term pays for the witness in Lemma~\ref{lem:witness}.
+The second keeps the time per phase small even on very dense graphs.
+We may assume $\rho\le1$.
+
+Draw $g$ as in that lemma. We also have $\N g_1\le2p$ except with
+probability $\exp(-\Omega(p))$, by Gaussian concentration. For $x$
+in the cube put
+\[
+ X(x)=\rho^{-1}\dil(R M(Wx)R^\top),\qquad
+ \Psi(x)=\Phi(X(x))-g^\top x/p,\qquad
+ \Phi(X)=\frac{1}{\ell}\log(1+\Tr X^\ell),
+\]
+where $\ell=2k$ is the smallest even integer at least
+$\max\{4,\log_2(2m_0)\}$. The large power lets the largest singular
+value dominate up to a constant factor. If $\Psi(x)\le\Psi(0)=0$,
+then $\log\N{X(x)}\le\Phi(X(x))\le 2$. Thus as long as we decrease
+$\Psi$ and maintain balance, $\mathcal E(Wx)\le4e^2\rho$ by
+\eqref{eq:norm}.
+
+\paragraph{How far to move.}
+For symmetric $X,Y$ and $Z=1+\Tr X^\ell$ we have
+\begin{equation}\label{eq:smooth}
+ D\Phi(X)[Y]=\frac{\Tr X^{\ell-1}Y}{Z},\qquad
+ |D\Phi(X)[Y]|\le 2\N Y,\qquad
+ D^2\Phi(X)[Y,Y]\le4(\ell-1)\N Y^2.
+\end{equation}
+Indeed $\Tr |X|^{\ell-i}\le (2m_0)^{i/\ell} Z^{1-i/\ell}\le 2^i Z$
+for $i=1,2$ by H\"older's inequality, giving the first derivative
+bound. Differentiating the denominator contributes a nonpositive
+term to the second derivative. In an eigenbasis of $X$ with
+eigenvalues $\mu_i$, each remaining term before division by $Z$ is
+bounded by
+\[
+ \Tr X^a Y X^{\ell-2-a}Y
+ \le \sum_{i,j}Y_{ij}^2\left(
+ \frac{a}{\ell-2}|\mu_i|^{\ell-2}
+ +\frac{\ell-2-a}{\ell-2}|\mu_j|^{\ell-2}\right)
+ =\Tr |X|^{\ell-2}Y^2\le 4 Z\N Y^2.
+\]
+There are $\ell-1$ such terms.
+
+Start at $x=0$ and freeze a coordinate as soon as
+$|x_e|\ge 1-s$, for a step size $0<s<1/16$ chosen below.
+Until at least $\eta p$ coordinates have frozen, construct $T$ on
+the unfrozen coordinates, extended by zero. Write $r=T^\top
+\nabla\Psi(x)$. How large can we make the decrease by taking signs?
+For the witness $z=Tu$ of Lemma~\ref{lem:witness}, we have
+$\N{X(z)}\le 8C\sqrt{n/p}/\rho\le 8C/A$ by
+$R L(w)R^\top\preceq8I$. Thus
+\[
+ r^\top u\le 16 C/A-\gamma\le-\gamma/2,\qquad
+ \N r_1\ge \lambda:=\gamma/(2H).
+\]
+Choose $A$ to ensure the last inequality on the derivative.
+The lift is only used to prove this lower bound.
+
+Suppose we estimate $Zr$ by $\widehat r$ with
+$\N{\widehat r-Zr}_1\le\lambda Z/4$. Set
+\[
+ d=-\frac{T\sgn(\widehat r)}{2K},\qquad x\gets x+sd .
+\]
+Indeed $(Zr)^\top \sgn(\widehat r)\ge
+\N{Zr}_1-2\N{\widehat r-Zr}_1\ge\lambda Z/2$, so
+$\nabla\Psi(x)^\top d\le-\sigma$ before the update, with
+$\sigma=\lambda/(4K)$. We have $\N d_\infty\le1$ and $Wd$ is a
+circulation. Thus all iterates are feasible. By \eqref{eq:width},
+$\N{X(d)}\le12/(\phi\rho)$, so \eqref{eq:smooth} bounds the
+second derivative along $d$ by $576\ell/(\phi^2\rho^2)$.
+We require
+\begin{equation}\label{eq:step}
+                  s\le \frac{\sigma\phi^2\rho^2}{576\ell}.
+\end{equation}
+Then $\Psi$ drops by at least $s\sigma/2$. Since it is bounded below
+by $-2$, at most $\lceil 4/(s\sigma)\rceil$ steps are needed.
+
+Replace $w$ by $w+Wx$ or $w-Wx$, choosing the sign for which at
+least $\eta p/2$ arcs now have weight at most $s w_e$. We have
+paid at most $4e^2\rho$ in spectral error. We next show how to
+estimate the derivative and then how to turn many of these small
+weights into exact zeros.
+
+\section{Computing the signs}
+
+Use the vectors $a_j,d_j$ in \eqref{eq:frame} for the current
+unfrozen arcs with capacities $w_e$. Writing $X=X(x)$, we need
+\[
+  Zr=\rho^{-1}Q^\top t-\frac{Z}{p}T^\top g,\qquad
+  t_j=\Tr X^{2k-1}\dil(a_jd_j^\top).
+\]
+For a fresh standard Gaussian $\xi\in\R^{2m_0}$ compute
+$u=X^{k-1}\xi$ and $v=X^k\xi$. Then
+\[
+ \widetilde t_j=u^\top\dil(a_jd_j^\top)v,\qquad
+ \widetilde Z=1+\N v_2^2
+\]
+are unbiased. Each multiplication by $X$ uses two sparse directed
+matrix products and applications of $R,R^\top$. To compute all the
+inner products with $a_j,d_j$, first apply $R^\top$ to each half of
+$u,v$, then compute one degree-weighted mean per piece and read the
+endpoints of each copy. Thus one sample costs $\sO(m_0+n)$.
+
+The two powers have been chosen so their second moments use only
+powers $\ell-2$ and $\ell$. Write $u=(u_1,u_2)$ and $v=(v_1,v_2)$
+in halves. For the first term in the bilinear form,
+\begin{align*}
+ \sum_j \sqrt{\E[(a_j^\top u_1)^2(d_j^\top v_2)^2]}
+ &\le \sqrt{3}\left(\sum_j\E(a_j^\top u_1)^2\right)^{1/2}
+             \left(\sum_j\E(d_j^\top v_2)^2\right)^{1/2}\\
+ &\le O(\phi^{-1})\sqrt{\Tr X^{\ell-2}\Tr X^\ell}
+ \le O(\phi^{-1})Z .
+\end{align*}
+The first inequality uses Gaussian fourth moments and
+Cauchy--Schwarz, the second uses \eqref{eq:frame}. The same bound
+holds for the other term with $u_2,v_1$. Consequently the sum of
+the standard deviations of the $\widetilde t_j$ is $O(\phi^{-1})Z$.
+Also $\operatorname{Var}(\widetilde Z)=2\Tr X^{2\ell}\le2Z^2$.
+
+Take the coordinatewise median of $O(\log(2n))$ independent averages,
+each of
+\[
+              B_*=\left\lceil C_3 K^2/(\lambda^2\phi^2\rho^2)\right\rceil
+\]
+samples. By Chebyshev's inequality and a binomial tail bound,
+simultaneously for all coordinates and $Z$, the errors are at most
+three times their respective single-sample standard deviations divided
+by $\sqrt{B_*}$ with high probability. The maps $Q^\top,T^\top$
+have induced $1$-norms at most $K,2K$, respectively. Substituting
+the medians into the formula for $Zr$ therefore gives total $1$-norm
+error at most
+\[
+      O\left(\frac{K Z}{\phi\rho\sqrt{B_*}}
+                 +\frac{K Z}{\sqrt{B_*}}\right)\le\lambda Z/4
+\]
+for sufficiently large $C_3$. The samples are independent of all
+earlier steps, so this argument holds conditionally at each step.
+
+\section{Turning small weights into zeros}
+
+Routing the deleted weights along the forest preserves balance,
+but long paths can cost too much. We first shrink many weights
+until even the worst path bound suffices. Fix the threshold
+\[
+           h=\frac{(n+2)^{-10}}{P_{\max}},\qquad
+ P_{\max}=\left\lceil (32/\eta)\lceil\log_2(2n)\rceil\right\rceil .
+\]
+We show below that $P_{\max}$ phases suffice. Let $I$ consist of the
+$r\ge\eta p/2$ small arcs just obtained. Write $v_e$ for their
+changing weights and keep $w_e$ for the weights at the beginning
+of the phase. Thus $0\le v_e\le s w_e$ initially. We will only
+change weights in $I$, preserving their current net imbalance at
+every vertex.
+
+\paragraph{A direction that moves many arcs.}
+For $k'\ge Cn$ active arcs with positive weights of polynomial
+ratio build $T$ with these weights as capacities. Draw a fresh
+standard Gaussian $g$ on these arcs. Set
+\[
+ u=\sgn(T^\top g),\qquad d=Tu/(2K).
+\]
+With high probability $\N g_2\le2\sqrt{k'}$ and
+$\N{T^\top g}_1\ge\gamma k'/H$ by Lemma~\ref{lem:witness}
+with all arcs available. Consequently
+\begin{equation}\label{eq:long}
+ \N d_\infty\le1,\qquad
+ \N d_2\ge g^\top d/\N g_2\ge \gamma\sqrt{k'}/(4KH).
+\end{equation}
+The computation takes $\sO(n+k')$ time.
+
+\paragraph{Multiplicative changes.}
+Permanently set aside any arc as soon as $v_e\le h$ or
+$v_e\ge 8s w_e$. At initialization the upper threshold cannot be reached.
+Stop as soon as at least $r/2$ arcs satisfy the lower condition.
+For the rest, we want to decrease a sum of logarithms, since a
+constant relative change in either direction gives a constant
+second-order decrease. But decreasing the product of the weights
+could be accomplished by decreasing a few weights and increasing
+all the rest. Add a linear term to limit the number that can grow.
+
+Specifically, omit arcs initially below or at $h$, and include
+all other arcs of $I$ even after they are set aside. Use
+\[
+ \mathcal P(v)=\sum_e
+       \left(\log\frac{v_e}{s w_e}+H_0\frac{v_e}{s w_e}\right),
+       \qquad H_0=1+\left\lceil\log_2\frac{2\max_e w_e}{h}\right\rceil.
+\]
+On active arcs choose $d$ as in \eqref{eq:long} and set
+$v_e\gets v_e(1\pm d_e/2)$, with the common sign for which the
+linear term in the Taylor expansion of $\mathcal P$ is nonpositive.
+This sign requires only arithmetic on the derivatives. Since
+$\diag(v)d$ is a circulation, the update preserves balance.
+By $\log(1+t)\le t-t^2/4$ for $|t|\le1/2$, the potential decreases
+by at least $\N d_2^2/16$.
+
+Initially $\mathcal P\le rH_0$. Every included arc always has
+weight at least $h/2$ because a step can at most halve its weight.
+Thus its contribution is at least $-H_0$. Every arc set aside at
+the upper threshold contributes at least $8H_0$, so at most $r/4$
+arcs can have reached this threshold. Until we stop we therefore have
+$k'\ge r/4\ge\eta p/8$ active arcs. We take $C_0$ large enough that
+this is at least $Cn$. Since $\mathcal P\ge-rH_0$, the number of
+steps is $O(H_0 K^2)$.
+
+Before each update the active weights satisfy $v_e\le8s w_e$.
+In \eqref{eq:width} take $R=L_0^{\dagger/2}$. We may use $c=16s$
+because $L(w)\preceq2L_0$. The weight change is $\pm Pu/(4K)$,
+so each update costs at most $12s/\phi$ in $\mathcal E$. Even
+after the last update each small arc has weight at most $12s w_e$.
+
+\paragraph{Repair on the reserved forest.}
+Delete every unreserved arc of weight at most $h$, including any
+outside $I$. For each deletion of weight $t$, send $t$ from its
+tail to its head along the unique forest path, using signed changes
+according to arc orientation. Compute the sum of all such changes
+in one postorder traversal by accumulating the net demand of each
+subtree. The cost is $O(m_0+n)$. The combined change $f$ is a
+circulation and each forest arc changes by at most $m_0 h$.
+Even over $P_{\max}$ phases this is less than $1/2$ in total, so
+all reserved weights stay positive.
+
+In each original component choose a root $o$ and replace $h_e$ by
+$h_e-e_o$ in $M(f)$, which leaves the sum unchanged by balance.
+The original forest paths have resistance at most $n$ since their
+initial weights are at least one. Thus
+\[
+ \mathcal E(f)\le\sum_e|f_e|
+ \N{L_0^{\dagger/2}b_e}_2\N{L_0^{\dagger/2}(h_e-e_o)}_2
+ \le n\N f_1\le n^2m_0h\le n^4h .
+\]
+
+\section{Total error and running time}
+
+\begin{proof}[Proof of Theorem~\ref{th:main}]
+A phase removes at least $r/2$ arcs, hence at least an $\eta/16$
+fraction of the remaining arcs. Since $m_0\le n^2$, this proves the bound
+$P_{\max}$ on the number of phases. Every remaining weight is at least $h$
+and the maximum grows by at most a factor of three per phase,
+since unreserved weights at most double and the forest repair
+changes each reserved weight by less than $1/2$. Consequently
+the ratio is polynomial at phase boundaries and on every active set
+in the multiplicative updates. Arbitrarily tiny intermediate weights
+are excluded from these sets. In particular $H_0=O(\log(2n))$.
+These bounds can be fixed in advance using the initial maximum,
+$h$ and $P_{\max}$. Use a common conductance lower bound $\phi$
+and projection bound $K$ valid throughout.
+
+Let $m_i$ be the number of arcs at the start of phase $i$ and
+$p_i\ge m_i/3$ its selection size. Reading the geometric decrease
+of $m_i$ backwards from the last phase gives
+\[
+   \sum_i \sqrt{n/p_i}\le O(\eta^{-1})\,\eps/\sqrt{C_0}.
+\]
+With $A$ fixed by the derivative bound, take $D_0$ and then $C_0$
+large enough that $\sum_i 4e^2\rho_i\le\eps/3$. Choose $s$ small
+enough to satisfy \eqref{eq:step} for all phases and to make the
+total multiplicative cleanup cost
+$O(P_{\max}H_0 K^2s/\phi)\le\eps/3$, using the uniform upper bound
+on $H_0$. This is possible with $s^{-1}=\sO(\eps^{-2})$ since
+$\rho_i\ge\eps/(D_0\lceil\log_2(2n)\rceil)$. If a phase is needed we have
+$\eps\ge1/\sqrt n$, so $P_{\max} n^4 h\le\eps/3$ as well.
+All charges use the original Laplacian. Thus every prefix of the
+phases incurs accumulated error at most $\eps\le1/4$, justifying
+the Laplacian upper bound used inductively. The net imbalance returns to its initial value after
+every phase. Discard zero arcs and assign any combined
+weight to one original representative.
+
+There are $\sO(\eps^{-2})$ descent steps in total, with
+$\sO(\eps^{-2})$ probes per step. All other operations of a step
+take $\sO(m_0+n)$ time. The multiplicative cleanup and forest repair
+take $\sO(m_0+n)$ time per phase. Counting preprocessing gives
+$\sO((m+n)\eps^{-4})$ time. Use deterministic caps at the stated
+bounds and declare failure if any is exceeded. All randomized
+subroutines can be run with sufficiently small inverse polynomial
+failure probabilities, since the number of calls is polynomial
+whenever a phase is needed. The initial Gaussian event in
+Lemma~\ref{lem:witness} covers all choices during sign descent.
+Each cleanup direction uses a fresh draw after fixing the active set.
+A union bound, conditioning on the previous successful calls for
+the fresh randomness, proves the claimed probability.
+\end{proof}
+
+\section{A deterministic construction}\label{det}
+
+For arbitrary positive weights we can get the same size and error
+in polynomially many arithmetic operations, comparisons and square
+roots. We use the comparison map directly, without the fast walk.
+This is the partial coloring approach of~\cite[Section~5]{PSZZ}
+with the deterministic algorithm of \emph{A Deterministic Algorithm for the
+Matrix Spencer Problem}~\cite[Theorem~2]{deterministic_matrix_spencer}.
+
+As before, take one arc per unordered pair, now with no reserved
+forest. Write $q$ for their count. While $q$ is a sufficiently large
+multiple of $n/\eps^2$, construct $D_*$ on all $q$ selected arcs.
+The resistance construction uses only comparisons with twice a
+current weight, so even arbitrarily large gaps between scales
+cause no extra iterations.
+
+There is a subspace $Y$ of dimension at least $q/32$ on which
+$\|D_*y\|_2\ge\|y\|_2/32$. Otherwise, since $\|D_*\|\le2$, the
+sum of singular values would be less than $2q/32+q/32<\Tr D_*$.
+Find such a subspace by diagonalizing
+$D_*^\top D_*-I/32^2$ by congruence and taking its nonnegative
+part. Let $S=D_*Y$. For $z\in S$ use the unique $y\in Y$ with
+$D_*y=z$. This inverse has norm at most 32, so~\eqref{eq:variance}
+also holds up to a constant for the map $z\mapsto A(y)$ on $S$,
+by the same Frobenius norm argument.
+
+Apply Theorem~2 of~\cite{deterministic_matrix_spencer} to the
+symmetric dilation of this map, starting at zero. For a subspace
+of dimension at least $q/32$ and variance bounded by $\sigma^2 I$
+it saturates at least $q/128$ coordinates in the cube with
+operator error $O(\sigma\sqrt{\log(2+2n/q)})$.
+Here $\sigma=O(\sqrt{n/q})$. Whitening for this computation can
+use a Cholesky factor on the image, which differs from symmetric
+whitening only by an isometry. The absolute change $V_F z$ is a
+circulation. Choose its sign to delete at least $q/256$ arcs.
+The error transfers from the selected arcs to the current graph
+by positive semidefinite domination. As long as the accumulated
+error is at most $1/4$, the current Laplacian is at most $2L_0$,
+so the same bound holds up to a factor two in the original norm.
+Summing backwards geometrically as in the randomized algorithm
+gives error at most $\min(\eps,1/4)$ for a large enough stopping
+constant. There are only logarithmically many phases.
+
+\Needspace{32\baselineskip}
+\section{Singular-value sparsification}\label{sv}
+
+Let $A$ be a nonnegative rectangular matrix with $n$ rows and
+columns in total and $m$ nonzero entries. Drop zero rows and columns.
+Let $D_L,D_R$ be the diagonal matrices of its row and column sums.
+Write
+\[
+ R_L=D_L-AD_R^{-1}A^\top,\qquad R_R=D_R-A^\top D_L^{-1}A.
+\]
+These are the two energy forms in the strong singular-value
+guarantee~\cite[Definition~2.1]{Anand}.
+
+\begin{corollary}
+For $0<\eps<1$ we can reweight $O(n/\eps^2)$ nonzeros of $A$
+to form a nonnegative $A'$ with exactly the same row and column
+sums and, for every $x,y$,
+\[
+     |x^\top(A'-A)y|\le\eps\sqrt{x^\top R_Lx}\sqrt{y^\top R_Ry}.
+\]
+The deterministic construction takes polynomial time in the model
+of Section~\ref{det}. If the positive weights have polynomial ratio, the
+randomized construction takes $\sO((m+n)\eps^{-4})$ operations
+with high probability.
+\end{corollary}
+\begin{proof}
+Orient each nonzero from its row to its column on disjoint copies
+of the index sets. Preserving the imbalance preserves both margins.
+With $E=A'-A$, the two matrices in~\eqref{eq:bilinear} become
+\[
+ L_0=\begin{pmatrix}D_L&-A\\-A^\top&D_R\end{pmatrix},\qquad
+ M(w-w^0)=\begin{pmatrix}0&0\\-E^\top&0\end{pmatrix}.
+\]
+Fix $u_R=y$ and $v_L=x$. The left side is $|x^\top E y|$
+whatever we do with $u_L$ and $v_R$. Minimize each energy on the
+right separately. Completing the square gives
+\[
+ u_L=D_L^{-1}Ay,\quad u^\top L_0u=y^\top R_R y,\qquad
+ v_R=D_R^{-1}A^\top x,\quad v^\top L_0v=x^\top R_L x.
+\]
+This is the claimed bound.
+\end{proof}
+
+If $A$ is symmetric, average $A'$ with its transpose. The two
+forms coincide, so the bound survives and support at most doubles.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 developed the algorithm and
+analysis and wrote this paper. The algorithm builds on the
+existence argument of~\cite{PSZZ} and sign descent~\cite{SD}.
+
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}

@@ -1,0 +1,235 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\DeclareMathOperator{\im}{im}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\pd}{\det_+}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\setlength{\emergencystretch}{1.5em}
+\title{Deterministic Online Spectral Sparsification}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Deterministic Online Spectral Sparsification},pdfauthor={Trevor Vaughn}}
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{4pt plus 2pt minus 1pt}
+
+Vectors $a_i\in\mathbb R^d$ arrive one at a time. On seeing $a_i$ we choose
+its weight $z_i\ge0$ irrevocably. A zero weight discards the vector.
+At any prefix write
+\[
+         G=\sum_i a_i a_i^\top,\qquad S=\sum_i z_i a_i a_i^\top .
+\]
+Let $B$ be the matrix whose columns are the first vectors that raise
+the rank, in arrival order. Write $r=\operatorname{rank}G$ and $\pd G$
+for the product of its positive eigenvalues, with empty products one.
+
+\begin{theorem}
+For $0<\eps\le 1/2$ a deterministic online algorithm maintains
+$(1-\eps)G\preceq S\preceq(1+\eps)G$ at every prefix, retaining at most
+\begin{equation}\label{count}
+          r+\frac{2}{\log(1+3\eps^2/4)}
+                   \log\frac{\pd G}{\det(B^\top B)}
+\end{equation}
+vectors. It uses $O(d^2)$ working storage and $O(d^2)$ exact arithmetic
+operations and comparisons per arrival. The input can depend on all
+previous decisions.
+\end{theorem}
+
+For unweighted graphs Section~3 sharpens the bound to
+$O((n/\eps^2)\log(1+m\eps^2/n))$ and gives a matching family.
+
+For example, an edge $uv$ of weight $w$ gives the vector
+$\sqrt w(e_u-e_v)$. On $n$ vertices, with polynomially many arrivals and
+polynomial weight ratio, the theorem keeps $O(n\log n/\eps^2)$ edges.
+We can scale all weights by their common minimum for the analysis.
+Then $\det(B^\top B)\ge1$ by Cauchy--Binet, since the unweighted
+columns are independent integer vectors, and $\pd G\le(\operatorname{tr}G)^r$
+is at most $n^{O(r)}$. The same argument works for polynomially bounded
+integer rows in dimension $d$ and a stream of length polynomial in $d$.
+
+Cohen, Musco and Pachocki~\cite[Section~4]{CMP} introduced the two
+barriers below for online row sampling. Their algorithm samples a row
+with a probability determined by the two gaps. We use a hypothetical
+coin to find a weight that pays for keeping the row immediately.
+Goranci et al.~\cite{GKPZZ} study adaptive streams with much smaller
+working storage on sparse inputs. Our bound concerns the number of
+retained rows. We store dense matrices.
+
+\section{When to discard a vector}
+
+Keep both gaps
+\[
+             U=(1+\eps)G-S,\qquad V=S-(1-\eps)G
+\]
+positive definite on $\im G$. We want a way to count the rows we keep.
+A small gap can force us to keep the next vector. If keeping it widens
+the gap, the same reason for keeping a vector should become less pressing.
+We measure the two gaps together by $\Phi=\pd U\,\pd V$.
+
+Discard zero vectors. Keep a vector outside the old span with weight one.
+For a nonzero arrival $a$ in the old span, put
+\[
+            u=a^\top U^\dagger a,\qquad v=a^\top V^\dagger a,
+            \qquad s=u+v .
+\]
+With weight $z$ the two gaps change by $(1+\eps-z)aa^\top$ and
+$(z-1+\eps)aa^\top$. By the determinant lemma the factor of growth is
+\[
+               F(z)=(1+(1+\eps-z)u)(1+(z-1+\eps)v).
+\]
+Positivity of the individual factors is equivalent to preserving both
+gaps on the span, by conjugating each update by the old inverse square root.
+
+If $s\ge\eps$, take $z=1$. Both factors are positive and
+$F(1)\ge1+\eps s\ge1+\eps^2$. Otherwise take
+\[
+            z=\begin{cases}
+             0 & F(0)\ge1,\\
+             \eps/s & F(0)<1 .
+            \end{cases}
+\]
+For zero weight the second factor is at least $1-v>0$.
+For weight $\eps/s$ the first factor is at least $1-\eps u/s>0$.
+The other factor in each case is at least one.
+
+\paragraph{Where does the weight come from?}
+Imagine using weight $1/p$ with probability $p$ and zero otherwise.
+Then $\mathbb E z=1$ and $\operatorname{Var}z=1/p-1$. Expanding the
+two factors gives
+\[
+  (1-p)F(0)+pF(1/p)=1+\eps s+(\eps^2-\operatorname{Var}z)uv
+                 \ge1+\eps s-\frac{s^2}{4p}.
+\]
+Taking $p=s/\eps$ spends at most a quarter of the gain on variance.
+If discarding would decrease $\Phi$, the other outcome must alone
+supply the gain. In that case
+\[
+       p(F(1/p)-1)\ge 3\eps s/4,\qquad F(1/p)\ge1+3\eps^2/4.
+\]
+We never toss the coin. Each discarded row leaves the product at
+least as large and every retained row in the old span increases it
+by a factor of at least $1+3\eps^2/4$.
+
+\section{When the rank increases}
+
+Suppose the new vector has component $b\ne0$ orthogonal to the old
+span. Both gaps gain $\eps aa^\top$. In an orthonormal basis extended
+by $b/\|b\|$, subtracting multiples of the last row and column leaves
+the old gap and the scalar $\eps\|b\|^2$. Thus $\Phi$ changes by a
+factor $\eps^2\|b\|^4$. These factors may be tiny individually.
+Their product is $\eps^{2r}\det(B^\top B)^2$ by Gram--Schmidt.
+
+If $k$ rows have been kept, we conclude
+\[
+ \eps^{2r}\det(B^\top B)^2(1+3\eps^2/4)^{k-r}
+          \le\Phi\le\eps^{2r}(\pd G)^2 .
+\]
+For the upper bound, conjugate the two gaps by $G^{-1/2}$ on its image.
+They sum to $2\eps I$, so each pair of corresponding eigenvalues has
+product at most $\eps^2$. Taking logarithms proves~\eqref{count}.
+
+\paragraph{Implementation.}
+Maintain the orthogonal projector onto the span and the two gap
+pseudoinverses. Within the span use the rank-one inverse formula.
+On a rank increase write $a=c+b$ with $c$ in the old span, and set
+$h=b/\|b\|^2$. Add $bh^\top$ to the projector. For either gap $D$
+the new pseudoinverse is
+\[
+ (I-hc^\top)D^\dagger(I-ch^\top)+\eps^{-1}hh^\top .
+\]
+Indeed the first term annihilates $a$ and inverts the old gap on
+old loads up to a component along $b$. The last term supplies the
+missing component. Multiplication by $D+\eps aa^\top$ gives the
+updated projector. Expanding the rank-one factors takes quadratic
+work. Output retained rows as they arrive.
+
+\section{A sharper count for unweighted graphs}
+
+\begin{theorem}\label{unweighted}
+For unweighted edges, including parallel copies, the same rule retains
+\[
+  O\left(\frac n{\eps^2}\log\left(1+\frac{m\eps^2}{n}\right)\right)
+\]
+edges after $m$ arrivals. There are simple unweighted streams attaining
+this order of growth for every irrevocable rule.
+\end{theorem}
+This saves a logarithmic factor when
+$m$ is close to $n/\eps^2$. Two observations give the improvement.
+A large increase in the determinant of $G$ need only pay for one
+edge. To bound the sum of these capped increases, we will distribute
+the edges among several graphs.
+
+\paragraph{Charging an arrival.}
+Ignore loops, which contribute zero. For an edge in the old span put $t=a^\top G^\dagger a$, using
+the old $G$. Otherwise put $t=\infty$. Normalize the potential by
+setting
+\[
+     P=\log\frac{\Phi}{\eps^{2r}(\pd G)^2}.
+\]
+It starts at zero, never exceeds zero and is unchanged on a rank
+increase. If $t\ge\eps^2$, then $s\ge2t/\eps$ by convexity of
+the inverse on the span. We keep the edge at weight one, and
+\[
+ F(1)=1+\eps s+\eps^2uv\ge(1+t)^2
+\]
+since $uv\ge t^2/\eps^2$ by Cauchy--Schwarz applied to each gap
+against $G^\dagger a$ and then AM--GM. Thus $P$ cannot decrease.
+For $t<\eps^2$, the previous proof gives
+$\Delta P\ge (\eps^2/2)\mathbf 1_{\{z>0\}}-2t$.
+Summing, including the large arrivals separately, gives
+\[
+        k\le 4\sum_i\min\{1,t_i/\eps^2\}.
+\]
+
+\paragraph{Why distribute the edges?}
+Put $q=\lceil\eps^{-2}\rceil$. We want an increase of order
+$qt$ when $t$ is small. Choose a voltage $x$ with $a^\top x=1$
+minimizing $x^\top Gx$. Its energy is $1/t$, including zero when
+the edge joins components. Of $q$ initially empty graphs partitioning
+the past edges, some graph has energy at most $1/(qt)$ on $x$.
+Give it this edge. The effective resistance there before insertion
+is at least $qt$. The partition is only for the proof.
+
+Within each graph, every insertion inside the span therefore adds
+at least $(\log 2)\min\{1,qt\}$ to the log pseudodeterminant.
+The rank increases together contribute a nonnegative amount, by
+the integer Gram determinant argument above. There are at most
+$qn$ rank increases. Across all graphs the final log
+pseudodeterminants sum to at most $qn\log(1+2m/(qn))$, by adding
+identity matrices and using AM--GM on all $qn$ eigenvalues.
+This proves the bound for $m\ge qn$. For smaller $m$ use $k\le m$.
+
+\paragraph{A matching family.}
+Start with isolated vertices on a power of two $n$. Repeatedly pair
+equal cliques and insert all edges between the two halves of each
+pair. At the end of a stage with new clique size $d$, the cut
+separating all left halves from all right halves has weight $nd/4$.
+Only this stage crosses it. Its retained edges have total weight
+at least $nd/8$. If $S$ approximates $G$, then
+$\|S-G\|_F^2\le n\eps^2 d^2$ by the operator norm bound.
+Hence the sum of squared published weights on the new edges is
+$O(nd+n\eps^2d^2)$, by looking at off-diagonal entries.
+Cauchy--Schwarz forces $\Omega(n\min\{d,\eps^{-2}\})$ new edges.
+With irrevocable weights these counts add over all stages.
+Summing the doubling sequence gives the claimed order at every
+stage boundary, where $m=n(d-1)/2$. The argument works even
+with advance knowledge of the stream.
+
+\section*{AI Methodology}
+
+At the author's request, OpenAI's GPT-6 developed the deterministic
+rule and its analysis from the online barriers of Cohen, Musco and
+Pachocki, and wrote this note.
+
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}

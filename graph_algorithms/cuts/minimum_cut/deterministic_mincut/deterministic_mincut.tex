@@ -479,7 +479,7 @@ For a quantum $\omega>0$, cap every pair at $u$ and orient it once.
 In units of $\omega$, keep the integer parts exactly and put the
 fractional parts in a matrix $X$, with rows and columns indexed by our
 order. We round $X$ to a nonnegative integer matrix with at most $m$
-positive entries and error at most $4L^2$ on every interval rectangle.
+positive entries and error at most $8L$ on every interval rectangle.
 
 Recursively bisect the rows into contiguous halves, giving a tree
 of height at most $L-1$. For a node $A$
@@ -503,12 +503,21 @@ past the total. Define
  G_{A_2}(p)=G_A(p)-G_{A_1}(p).
 \]
 Both are nondecreasing, since for integers $x\le y$ the change of
-$\lfloor C_A\rfloor$ is between zero and $y-x$. Both $C_A(z)$ and
-$z-C_A(z)$ are $1$-Lipschitz, and
-$C_A(F_A(p))=F_{A_1}(p)$. Each child's prefix error is therefore at most
-the parent's error plus one. At all nodes this is at most $L$. Column
-intervals have error at most $2L$, and a row interval splits into at
-most $2L$ tree nodes. The leaf increments give the promised matrix.
+$\lfloor C_A\rfloor$ is between zero and $y-x$. To bound the error, fix a column prefix and put $e_A=G_A(p)-F_A(p)$.
+Before rounding, the children split the parent's error between
+them with no cancellation. Indeed, $C_A(z)$ and $z-C_A(z)$ are both
+nondecreasing, sum to $z$, and give the true child masses at
+$z=F_A(p)$. Rounding transfers less than one unit between the children.
+Thus
+\[
+       |e_{A_1}|+|e_{A_2}|\le |e_A|+2.
+\]
+To read a row prefix, split just the nodes on the path to its last
+row, retaining every sibling. The sum of absolute errors starts
+below one and increases by at most two per split, so it stays below
+$2L$. The prefix is a union of some of the resulting nodes.
+Four prefix rectangles give an interval rectangle, proving the
+$8L$ bound. The leaf increments give the promised matrix.
 
 At each depth there are at most $m$ original nonzero entries to
 aggregate and at most $\lfloor\sum X\rfloor\le m$ integer increments.
@@ -520,14 +529,14 @@ discard loops and combine parallels. New endpoint pairs are allowed.
 
 \subsection{Protecting cuts with many changes}
 
-Let $P$ be the path along the order. Set $a=64q$, $K_*=16L^2a^2$,
+Let $P$ be the path along the order. Set $a=64q$, $K_*=32La^2$,
 and $\omega=u/K_*$.
 The initial integer parts of capped capacities are at most $K_*$, so
 their floors also cost $O(L)$ by binary search. For a cut with $k\ge1$
 changes on $P$, orient its shore away from the first vertex. The two
 shores use at most $k$ and $k+1$ intervals. Their directed rectangles
 in both directions number at most $2k(k+1)\le4k^2$. Thus the absolute
-rounding error is at most $16L^2k^2\omega=u(k/a)^2$.
+rounding error is at most $32Lk^2\omega=u(k/a)^2$.
 
 Now add capacity $u/a$ to every edge of $P$, an integer multiple of
 $\omega$, and call this graph $J$. The capped input has minimum cut
@@ -639,9 +648,9 @@ dominated by
  \underbrace{O(L^4)}_{\text{work per unit of size}}
  =O(mL^7).
 \]
-Rounding takes $O(mL^2)$. Since $K_*=O(L^4)$, the second packing
-uses $O(L^5)$ trees, each costing $O(mL)$ to generate and $O(mL^2)$
-to inspect. Thus exact recovery also costs $O(mL^7)$.
+Rounding takes $O(mL^2)$. Since $K_*=O(L^3)$, the second packing
+uses $O(L^4)$ trees, each costing $O(mL)$ to generate and $O(mL^2)$
+to inspect. Thus exact recovery costs $O(mL^6)$.
 Including preprocessing proves Theorem~\ref{main}. The constants are large, in particular the absolute leaf bound.
 
 \appendix
@@ -657,9 +666,9 @@ one-sided information into a bound on the largest final score.
 
 \begin{proposition}
 The same scan, with a different starting mass and stopping rule,
-constructs the order in $O(mL^6)$ work. With the fixed-tree algorithm
-of Gawrychowski, Mozes and Weimann~\cite[Theorem 7]{gmw}, the entire
-minimum-cut algorithm takes $O((m+n)L^6)$ work.
+constructs the order in $O(mL^6)$ work. Together with the
+recovery algorithm of Section~\ref{recover}, this gives an exact
+minimum cut in $O((m+n)L^6)$ work.
 \end{proposition}
 
 Set $\sigma=\min(1,L/d^3)$ and $\beta=s/(10^4\gamma\sigma)$.
@@ -725,17 +734,15 @@ $\sum(j+1)^2=O(L^2)$ along each branch. The running estimate and
 child construction cost $O(QL^2)$ per vertex per depth. This gives
 $O(QtL^4)$ per terminal round and $O(mL^6)$ for the order.
 
-Finally inspect each of the $O(L^5)$ trees in $O(mL)$ work
-by~\cite[Theorem 7]{gmw}. Use the original graph, inserting missing
-tree edges with objective weight zero. Equivalently give them
-infinitesimal positive weights and compare sums lexicographically.
-The first coordinate then gives the exact original cut value.
+The order still has $O(L)$ changes on every optimum. Hence the
+$O(mL^6)$ recovery bound applies without any further changes.
 
 \section*{AI Methodology}
 
 The algorithm and analysis are primarily the work of OpenAI's GPT-6 Pro,
 with technical contributions from the author. The model also wrote the
-paper.
+paper. OpenAI's GPT-6 subsequently sharpened the rectangle rounding
+bound, simplifying the faster algorithm.
 
 \Needspace{20\baselineskip}
 \bibliographystyle{alpha}

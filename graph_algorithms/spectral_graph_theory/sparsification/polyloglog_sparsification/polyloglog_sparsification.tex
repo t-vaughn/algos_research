@@ -1,0 +1,952 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor,caption,enumitem,float,titlesec}
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatname{algorithm}{Algorithm}
+\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\R}{\mathbb R}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\less}{\lesssim}
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\im}{im}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
+\setlist{leftmargin=*,itemsep=3pt,topsep=5pt}
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\allowdisplaybreaks[1]
+\title{Spectral Sparsification with Polyloglog Overhead}
+\author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
+\date{}
+\hypersetup{pdftitle={Spectral Sparsification with Polyloglog Overhead},pdfauthor={Trevor Vaughn}}
+\titlespacing*{\section}{0pt}{12pt plus 2pt minus 2pt}{6pt plus 1pt}
+\titlespacing{\paragraph}{0pt}{7pt plus 2pt minus 1pt}{1em}
+\setlength{\intextsep}{7pt plus 2pt minus 1pt}
+\begin{document}
+\maketitle
+\setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{6pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{4pt plus 2pt minus 1pt}
+
+Identify a graph with its Laplacian. Reweighting a subgraph lets us change
+the weights of the edges we keep.
+
+\begin{theorem}
+Let $G$ be an undirected graph with $n$ vertices, $m$ edges and polynomially bounded positive integer weights. For any $0<\eps<1$ we can find a reweighted subgraph with $O(n/\eps^2)$ edges and Laplacian between $(1-\eps)G$ and $(1+\eps)G$ with high probability. With $b=\Theta(\log\log n)$ the expected time is
+\[
+  O\big(n+mb(b+\eps^{-2})\big).
+\]
+\end{theorem}
+
+We count exact scalar arithmetic, comparisons, square roots and operations on
+$\Theta(\log(2n+m))$-bit words, including random words. High probability
+means failure probability at most $(2n+m)^{-a}$ for any fixed $a>0$.
+The only solver we use is \emph{A Simple Linear-Time Laplacian Solver}~\cite{laplacian_solver}.
+
+\section{One walk}
+
+Multiplying an edge weight by zero deletes it, and multiplying by two
+doubles it. We start all the multipliers at one and let each walk in
+steps of $1/k$ until it hits zero or two. When the error grows in some direction, we pause the edges that matter there. Once half the edges finish, reversing all signs if necessary lets us delete at least a quarter.
+
+For one phase we work on a graph prepared from the current graph.
+Its edges keep their original indices. A few indices may be permanently
+paused, and some edges can become loops, with zero incidence vector.
+Let $H=\sum_e a_e a_e^\top$ be the Laplacian for one walk, where $a_e$ is the incidence vector times the square root of the weight. On the image of $H$, of dimension $r$, put
+\[
+ m_e=H^{-1/2}a_e,\qquad \sum_e m_e m_e^\top=I,\qquad
+ W=\frac1R\sum_e c_e m_e m_e^\top .
+\]
+The counters $c_e$ give multipliers $1+c_e/k$ with relative error $R\|W\|/k$. We keep $\|W\|$ bounded while $R$ grows by a constant factor.
+
+\begin{algorithm}[H]
+\caption{One attempt with step threshold $u$ and endpoints $\pm k$}
+\begin{enumerate}
+\item Set $q=16k^2$, $R=K\sqrt q\,u$ and $c_e=0$. Leave permanently paused counters at zero. Also set aside edges failing a preliminary length test for $\|m_e\|\le u$.
+\item Repeat $q$ times.
+\begin{enumerate}[label=(\alph*),topsep=2pt,itemsep=2pt]
+\item Test the remaining edges with $|c_e|<k$ at the current $W$.
+\item Add independent fair signs to the counters that pass.
+\item Multiply $R$ by $1+1/q$.
+\end{enumerate}
+\item Retry if fewer than half the counters reached an endpoint. Otherwise use whichever of $1+c_e/k$ and $1-c_e/k$ has smaller support.
+\end{enumerate}
+\end{algorithm}
+
+\paragraph{What to measure.}
+Take $h=C\lceil\log_2(2n+m)\rceil$, $b=\lceil64\log_2 h\rceil$ and $A=2^{12}$. Here $C,K$ are sufficiently large constants. The trace test pauses an edge when its estimate of
+\[
+              \sum_{j=0}^b\|W^j m_e\|^2
+\]
+reaches a small constant times $u^2$. These powers detect edges that could make the sum of scores grow. A separate norm test amplifies large errors. We use twice as many powers in the proof. At the beginning of a phase
+the score is just $\|m_e\|^2$. The identity $\sum_e\|m_e\|^2=r$
+already bounds how many edges can fail the length test. To get
+the same count later, we will bound the sum of the scores in expectation.
+
+\section{From one walk to a sparsifier}\label{phase}
+
+We use two bounds proved below. Suppose $16b\le q\le 100h$ and either $\sqrt q\,u\ge1$ or $q\ge h$. With high probability $\|W\|\le4A$ throughout. On a graph of rank $O(N)$ we expect $O(N/u^2)$ pauses per step,
+excluding the permanently paused indices but including length failures.
+Here a failed length guarantee means that some edge of length greater
+than $u$ passes. A failed projection guarantee will mean a miss
+in~\eqref{hard}. In the analysis stop at the first failed length or projection guarantee or norm bound, counting zero thereafter.
+
+\paragraph{Choosing the error.}
+Discard loops and merge parallel edges. Return this graph for bounded $n$ or $\eps\le n^{-1/2}$. In phase $i=1,2,\ldots$ with $p$ edges left, stop if $p\le n/(\alpha\eps)^2$. Otherwise put
+\[
+ \rho=\sqrt{n/p}+\alpha\eps/i^2,\qquad N=p\rho^2,\qquad
+ u=C_0\rho,\qquad
+ k=\left\lceil\max\{\sqrt b,\min(\sqrt h,1/\rho)\}\right\rceil .
+\]
+Use large $C_0$ and small $\alpha$. This choice satisfies the hypotheses above. Each phase deletes a quarter at relative error $O(\rho)$. Then $\sum_i\rho_i=O(\alpha\eps)$ by summing the first term geometrically backwards and the second forwards, so the errors compose to at most $\eps$.
+
+\paragraph{Preparing the graph.}
+We want to pack many probes into one word. Large degrees, long paths and
+a large ratio of weights all increase the number of bits per probe.
+Appendix~\ref{prepare} bounds all three at the cost of permanently
+pausing at most $p/32$ edges. Choose a power of two
+$L\asymp(2^b/\eps)^{C_1}$ and write $w=\log_2 L$. In $O(pw)$ time
+we obtain a graph $H$ on the remaining indices of rank $O(N)$,
+with degree at most $L$, weights in $[1,L)$ rounded to multiples of
+$1/L$, and a spanning forest of depth $O(L)$. A relative error $O(\rho)$
+on $H$ from multipliers in $[0,2]$ gives relative error $O(\rho)$ on
+the current graph when we use the same multipliers and leave the paused
+edges unchanged.
+
+\paragraph{Finishing enough edges.}
+Each move increases the expected sum of squared counters by one. Thus there are at most $pk^2$ moves in expectation. Each unfinished edge outside the permanent set accounts for $q$ moves and pauses combined, giving
+\[
+ \E[\#\text{unfinished}]
+ \le p/32+pk^2/q+O(N/u^2)=3p/32+O(p/C_0^2).
+\]
+By Markov, fewer than half finish with probability at most $1/4$ plus the failure probability. Thus a constant expected number of attempts suffices. Since $R\le eK\sqrt q\,u$, the relative error on $H$ is at most $4AR/k=O(\rho)$.
+
+\paragraph{Running time.}
+The probes share the random choices defining each linear solve.
+They have independent inputs and independent rounding coins.
+Appendix~\ref{pack} shows how to evaluate a vector of $\Theta(h/b)$
+probes in $O(w/b)$ words, with $O(w)$ bits per ordinary entry.
+The same implementation uses $O(w)$ words for the length test.
+All control decisions use exact scalar arithmetic.
+
+After $O(pw)$ setup, a solver correction costs expected $O(p)$ per word of the probe vector. The trace test computes all $b+1$ powers simultaneously on
+$O(\sqrt h)$ probes, using $O(b\sqrt h)=O(h/b)$ lanes.
+The norm test uses $O(h/b)$ lanes. Each takes $O(w+b)$ shared
+corrections by Section~\ref{simple}, so one step costs $O(pw^2/b)$.
+The initial length test costs $O(pw^2)$ for $O(w)$ corrections on $O(w)$ words. Sum using
+\[
+ p\le m(3/4)^{i-1},\qquad q w^2\lesssim b^2(b+i^4/\eps^2).
+\]
+For $\eps\ge1/h$ use $w=O(b)$ and $q=O(b+i^4/\eps^2)$. For $\eps<1/h$ use $q=O(h)$ and $w=O(b+\log(1/\eps))$.
+
+The initial length test fits this bound because
+$w^2=O(b(b+\eps^{-2}))$. Restart from scratch on overflow or at a large constant times the budget. A union bound to this cutoff excludes first failures with high probability, and Markov gives constant completion probability. For $m\le n^4$ we have $h=O(\log n)$. Otherwise merging leaves at most $n^2$ edges, so even the remaining work with table setup is $O((n^2+\sqrt{2n+m})\operatorname{polylog}(2n+m))=O(m)$.
+
+\section{One step}\label{miss}
+
+Put
+\[
+ F(W)=\tr\sum_{j=0}^{2b} W^{2j},\qquad
+ D(x)=\frac1{\max\{1/b,1-|x|\}},\qquad P=\mathbf1_{\{|W|\ge2A\}}.
+\]
+The clipped score $m_e^\top D(W)m_e$ counts a direction at most $b$ times, even if the power sum there is enormous. We use it for the trace. The norm needs a separate guarantee on the projection $P$. Given the past, for each edge with $\|m_e\|\le u$,
+\begin{align}
+ \|Pm_e\|>u/h^2 &\implies \Pr[\text{pass}]\le e^{-\Omega(h)},\label{hard}\\
+ m_e^\top D(W)m_e>u^2 &\implies \Pr[\text{pass}]\le e^{-\sqrt h}.\label{soft}
+\end{align}
+The expected number paused by this test is $O((F(W)+N)/u^2)$. Only~\eqref{hard} needs a union bound over edges.
+
+\paragraph{The norm.}
+Given the movers, write $Y=R^{-1}\sum_{e\text{ moving}}\xi_e m_e m_e^\top$ and $W'=(W+Y)/(1+1/q)$. For two contractions with columns $p_i,v_i$ of length at most $a,d$, multiplication by $\sum_i\xi_i p_i v_i^\top$ on vector polynomials of sign degree at most $l$ has root mean square gain at most
+\[
+                 a+d+2\sqrt l\min(a,d).
+\]
+Here is a proof. Write a vector polynomial as
+$\sum_S f_S\prod_{i\in S}\xi_i$. Its squared norm in expectation is
+$\sum_S\|f_S\|^2$. Multiplication adds a label or removes one.
+On inputs of degree exactly $l$, the part adding a label has norm at
+most $\sqrt{l+1}\,a$ by Cauchy--Schwarz on the $l+1$ possible last
+labels and $\sum_i v_i v_i^\top\preceq I$.
+
+For a second bound, expand its squared norm. The diagonal terms cost
+at most $a^2\sum_S\|f_S\|^2$. For each common set $T$ of $l-1$ labels,
+the cross terms are
+\[
+ \sum_{i\ne j}\langle p_i,p_j\rangle
+       \langle v_i,f_{T+j}\rangle\langle v_j,f_{T+i}\rangle ,
+\]
+where the indices avoid $T$ and $T+i=T\cup\{i\}$. Add the nonnegative
+diagonal. The result is the inner product of
+$\sum_i p_i\otimes v_i\otimes f_{T+i}$ with itself after interchanging
+the last two factors. It is at most the squared norm of this tensor,
+hence at most $d^2\sum_i\|f_{T+i}\|^2$ by contraction of the first
+factor. Each input occurs $l$ times. This proves the bound
+$a+\sqrt l\min(a,d)$ for adding a label. Removing a label is the
+transpose of adding one at the preceding degree with the two families
+exchanged. For each operation the different input degrees have
+orthogonal outputs. Adding the two bounds proves the estimate.
+
+Apply the estimate $h$ times alternating orientations, starting at each basis vector. The resulting sum of expected squared norms bounds the $2h$-th norm moment, so twice the displayed bound at $l=h$ suffices except with probability $r4^{-h}$.
+
+Exclude a miss in~\eqref{hard}. Apply the estimate with columns $Pm_e$ and $(I-P)m_e$ as appropriate. Taking $K$ large gives
+\[
+ \|PYP\|\le 1/q,\qquad \|PY(I-P)\|\le 1/\sqrt q,\qquad
+ \|Y\|\le\min\{1/R,O(\sqrt h\,u/R)\}\le1.
+\]
+The unsigned sum gives $1/R$. Charge the mixed term $1/q$ on $P$ and one on its complement. If $\|W\|\le4A$ then
+\[
+ \pm(W+Y)\preceq(4A+2/q)P+(2A+2)(I-P)\preceq4A(1+1/q)I.
+\]
+
+\paragraph{The trace.}
+To control the trace we can afford a few missed edges. We compare the actual step with the step that would have paused all of them.
+
+Delete from $Y$ the edges missed in~\eqref{soft}, obtaining $Y_0$. For any fixed set of retained movers, Section~\ref{trace} proves
+\begin{equation}\label{idealtrace}
+ \E F\left(\frac{W+Y_0}{1+1/q}\right)\le F(W)+r/q.
+\end{equation}
+Averaging also over the test, independence of the new signs gives
+\[
+ \E\|Y-Y_0\|_F^2\le e^{-\sqrt h}R^{-2}\sum_{\|m_e\|\le u}\|m_e\|^4
+                \le e^{-\sqrt h}r u^2/R^2.
+\]
+On success $\|\nabla F(W')\|_F\le\sqrt r\,h^{O(1)}$. The tangent inequality there bounds the extra trace by $\|\nabla F(W')\|_F\|Y-Y_0\|_F$. Its expected cost is at most $r/q$ by Cauchy--Schwarz. Starting at $F(0)=r$ we get $\E F\le3r$ throughout, proving the pause bound in Section~\ref{phase}.
+
+\section{One estimate for all powers}\label{trace}
+
+To prove~\eqref{idealtrace}, write $Y=Y_0$, $A'=W+Y$. Use $\langle x,y\rangle=\E x^\top y$ and its norm.
+Insert the eigenvectors of $W$ in order of increasing absolute eigenvalue,
+compressing matrices and columns to the span so far.
+For a new eigenvector $v$ with eigenvalue $\lambda$, put
+\[
+ d=\max\{|\lambda|,(1+|\lambda|)/2\}+1/b,\qquad
+ D_l=dI-e^{-l/(4b)}|W| .
+\]
+For $0\le t\le|\lambda|$, $d-t\ge\max\{1/b,(1-t)/2\}$, so
+$D_0^{-1}\preceq 2D(W)$. For every homogeneous linear function $f$
+of the signs we claim
+\begin{equation}\label{powers}
+   \sum_{i=0}^{2b}\E\|(A'/d)^i f\|^2\lesssim \langle f,D_0^{-1}f\rangle .
+\end{equation}
+
+\paragraph{Summing the powers.}
+Run $d x_t=f_t+A'x_{t-1}$ from $x_{-1}=0$ to time $8b$,
+with $f_t=f$ at even times and zero otherwise. By symmetry,
+\[
+ d\sum_t\langle f_t,x_t\rangle
+ =\sum_{i=0}^{4b}(4b+1-i)\E\|(A'/d)^i f\|^2 .
+\]
+Each coefficient counts pairs of even times at distance $2i$.
+
+\paragraph{Paying for sign degree.} To absorb the $\sqrt l$ cost on degree $l$, discount high degrees at every step. In the
+orthonormal basis of squarefree sign monomials multiply degree $l$ at
+time $t$ by $e^{(1-t/(4b))l}$. The rescaled recursion is
+\[
+ dX_t=F_t+(W_*+Y_t)X_{t-1},\qquad
+ W_*|_l=e^{-l/(4b)}W,\qquad D_*|_l=D_l .
+\]
+A block of $Y$ from degree $l$ to $l\pm1$ gains the factor
+$e^{-l/(4b)\pm(1-t/(4b))}\le e$. There are no other blocks.
+
+We claim $\|D_*^{-1/2}Y_t D_*^{-1/2}\|\le1/2$ on the degrees used.
+For $l\le8b+1$ the moving columns $D_l^{-1/2}m_i$
+have length $O(u)$ and their matrix has norm $O(\sqrt{b/(l+1)})$
+since $D_l\gtrsim (l+1)I/b$. The sign estimate costs
+$O(\sqrt{l+1}\,u\sqrt{b/(l+1)}/R)=O(1/K)$ per block.
+Each block row and column has at most two terms.
+
+Pair the rescaled recursion with $X_t$ and sum. Since
+$|W_*|=dI-D_*$, bounding each cross term by half the two squares gives
+\[
+ \tfrac12\sum_t\|D_*^{1/2}X_t\|^2\le\sum_t\langle F_t,X_t\rangle .
+\]
+Cauchy--Schwarz bounds the left side by $O(b\langle f,D_0^{-1} f\rangle)$.
+Only degree one pairs with $f$, and its scaling stays between $1/e$ and $e$.
+Apply Cauchy--Schwarz to the original pairing to get~\eqref{powers}.
+
+\paragraph{The new row.}
+Set $y=Yv$, $x=2y-v(v^\top y)$. By independence and the clipped score,
+\[
+ \tfrac14\langle x,D_0^{-1}x\rangle\le \langle y,D_0^{-1}y\rangle
+ =R^{-2}\sum_i (m_i^\top v)^2m_i^\top D_0^{-1}m_i\le 2u^2/R^2 .
+\] Removing $(xv^\top+vx^\top)/2$ from $A'$ leaves
+the previous compression plus $\lambda$. By trace convexity the extra
+expected cost beyond $\lambda^{2j}$ is at most
+\[
+ 2j\langle x,(A')^{2j-1}v\rangle
+ =2j\sum_{i=0}^{2j-2}\lambda^{2j-2-i}\langle x,(A')^i y\rangle
+ \lesssim j d^{2j-2} u^2/R^2 .
+\]
+Use $A'v=\lambda v+y$, $\E x=0$, then split each power evenly between
+$x,y$ and apply~\eqref{powers}. We have $\sum_{j=1}^{2b} j d^{2j-2}
+\lesssim1+\sum_{j=1}^{2b} j\lambda^{2j}$. For $|\lambda|\ge1$ adding $1/b$ costs
+a constant factor. For $|\lambda|<1$ both sums with the constant term
+are of order $D(\lambda)^2$. Now $(1+1/q)^{-2j}\le1-j/(2q)$ and
+$u^2/R^2\le1/(K^2q)$ leave at most $1/q$ per direction.
+
+\section{Two tests with shared solves}\label{simple}
+
+There is a large difference between the two failure probabilities we
+need. For the trace, $O(\sqrt h)$ independent probes suffice. We can
+afford to keep a separate array for every power in every probe. For
+the norm, we use $\Theta(h/b)$ probes even after amplifying a large
+eigenvalue. We can afford only one array per probe. Here we exploit
+the freedom to damp the product very aggressively. Only eigenvalues
+of magnitude at least $2A$ have to be detected.
+
+Write $B$ for the matrix with rows $a_e^\top$, $H=B^\top B$,
+$M=H^{1/2}WH^{1/2}$, and $J=H^{-1/2}B^\top$, working on the image
+when taking inverse powers. Then $JJ^\top=I$ there. Keep a small
+conductance to ground at each vertex, putting
+$K_0=H+\eta^2I$, $\eta=L^{-12}$. A correction $\mathcal N$ is a random linear
+map obtained by applying a fixed number of solver steps to $K_0$
+from zero. In energy coordinates $Q=K_0^{1/2}\mathcal N K_0^{1/2}$ satisfies
+\[
+  (\E\|(I-Q)x\|^2)^{1/2}\le \delta\|x\|,\qquad \delta=1/(32A),
+\]
+by Appendix~\ref{pack}. Use a fresh map at each iteration, shared
+across all lanes. Every estimate below is conditional on the graph
+and the walk so far.
+
+\paragraph{The trace test.}
+For an independent edge input $g$ we want potentials with
+$Hz_0=B^\top g$ and $Hz_j=Mz_{j-1}$, $1\le j\le b$.
+Start every $z_j$ at a separate random guess $v_j$, obtained by
+summing independent inputs along the prepared forest paths from
+the roots and multiplying by $L$. Repeat the following simultaneous
+update $C_3' w$ times, using old values on the right.
+\begin{equation}\label{sweep}
+ z_j\gets z_j+\mathcal N(f_j+\eta^2v_j-K_0z_j),\qquad
+ f_0=B^\top g,\qquad f_j=Mz_{j-1}\quad(j>0).
+\end{equation}
+Round the count up and take $C_3'$ sufficiently large.
+Read $a_e^\top z_j$ for every $j$. Pause if the average over
+$\lceil C'\sqrt h\rceil$ probes of the sum of squared readings
+exceeds $cu^2$, for small $c$ and large $C'$. The independent
+one-time length test uses just $j=0$ with $\Theta(h)$ probes.
+
+\paragraph{Why a shared map cannot hide a direction.}
+For now use exact arithmetic. Fix all correction maps, even very
+inaccurate ones. If the guesses already solve the desired ungrounded
+equations, every residual in~\eqref{sweep} vanishes. Indeed this
+is why the term $\eta^2v_j$ is present. Prescribe these guesses as
+linear functions of $g$, setting the potential to zero at the root of
+each component. The required forest inputs are a subset of the edge
+differences divided by $L$, and the edges have weight at least one.
+Thus the map $D$ from $g$ to all the prescribed inputs other than
+$g$ has norm at most $\sqrt{b+1}(4A)^b/L\le1$.
+
+Write a reading as a row $(r_g,r_v)$ on the actual independent
+inputs. Then
+\[
+ r_g+r_v D=m_e^\top W^j J,\qquad
+ \|r_g\|^2+\|r_v\|^2\ge\tfrac12\|W^jm_e\|^2 .
+\]
+This proves a lower bound for every draw of the maps. To bound
+the total cost of pauses we may average over their randomness.
+
+\paragraph{Why simultaneous updates converge fast enough.}
+Ignore isolated vertices, whose readings vanish. Consider only the guess inputs, setting $g=0$. Let $a_j$ be the
+root mean square Frobenius norm of the map from these inputs to
+$K_0^{1/2}z_j$, and let $V$ bound the Frobenius norm of the map to
+each $v_j$ in ordinary coordinates. The paths give $V^2=O(rL^3)$ since their depths are $O(h)$.
+Since $\|K_0^{-1/2}MK_0^{-1/2}\|\le4A$, one sweep gives
+\[
+ a_j^{\rm new}\le\delta a_j+8A a_{j-1}+2\eta V,\qquad a_{-1}=0.
+\]
+Dividing by $(32A)^j$ reduces the coefficient of the preceding
+level to $1/4$. Thus the maximum of $a_j/(32A)^j$ contracts by a
+factor two down to $O(\eta V)$. Initially it is at most
+$O(L V)$ by the degree and weight bounds. After $O(w)$ sweeps
+$\sum_j a_j^2\lesssim b(32A)^{2b}\eta^2 V^2\le N/h^{30}$
+for large $C_1$, where $N=p\rho^2$ is the phase size parameter.
+Consequently the squared guess rows sum to at most this much in
+expectation. By the substitution above the squared rows on $g$
+sum to $O(F(W)+N/h^{30})$, since the ideal rows have total square
+$\sum_{j=0}^b\tr W^{2j}$. For length the ideal total is $r$.
+
+\paragraph{The norm test.}
+Start with just the length calculation $x=z_0$ from~\eqref{sweep},
+with independent inputs for each probe. Use $2b+1$ equally spaced
+shifts $s$ in $[-4A,4A]$, each on $\lceil C'h/b^2\rceil$ probes.
+At each of $b$ successive steps replace
+\begin{equation}\label{shiftstep}
+                 x\gets \big(sx+\mathcal N(M-sH)x\big)/64 .
+\end{equation}
+Use the same $\mathcal N$ for all shifts at each step. Pause if the average
+squared final reading $a_e^\top x$ exceeds $cu^2$.
+The reason for the shift is that if $Mx=sHx$, the correction
+multiplies a zero residual. The step then multiplies $x$ by $s/64$
+exactly.
+
+More precisely, in $H$ coordinates the product has factors
+$(sI+H^{1/2}\mathcal N H^{1/2}(W-sI))/64$. Let $p(s)$ be the row obtained by
+applying $m_e^\top$ to this product. Its entries are polynomials
+of degree at most $b$ and every unit eigenvector $v$ of $W$ with
+eigenvalue $\lambda$ satisfies
+\[
+                  p(\lambda)v=(\lambda/64)^b m_e^\top v .
+\]
+The length substitution shows the squared reading row norm is at
+least $\|p(s)\|^2/2$. Under the hypothesis of~\eqref{hard}, at
+least $b+1$ shifts have $\|p(s)\|\ge2^b u$. Otherwise interpolate
+on $b+1$ smaller rows. On the entire shift interval the sum of
+absolute Lagrange coefficient bounds is at most
+\[
+          \sum_{i=0}^b\frac{(2b)^b}{i!(b-i)!}\le(4e)^b ,
+\]
+by spacing $4A/b$. Project each interpolation identity onto the
+corresponding eigenspace and sum over $|\lambda|\ge2A$. Each
+coefficient acts diagonally in this basis with norm at most its
+individual bound. Thus
+$\|Pm_e\|\le (64\cdot 4e/(2A))^b 2^b u<u/h^2$, a contradiction.
+
+\paragraph{Why the damping pays for the norm test.}
+Stay in $H$ coordinates. Write
+$H^{1/2}\mathcal N H^{1/2}=I-D+E$, where
+$D=\eta^2K_0^{-1}$ on the image and $E$ has root mean square
+gain at most $\delta$ by contraction on both sides. Thus each
+factor is
+\[
+              T=\big(W+(E-D)(W-sI)\big)/64 .
+\]
+In particular its root mean square gain is at most $800$.
+Replace $W$ by $W_0$ with eigenvalues of magnitude above 48
+set to zero. Drop the grounding term $D$ altogether. The resulting
+factor $T_0=(W_0+E(W_0-sI))/64$ has gain at most
+$(48+8A\delta)/64<1$. The expected squared Frobenius norm of
+the difference of factors is
+\[
+ O\big(\#\{|\lambda(W)|>48\}+\eta^2 rL\big).
+\]
+Indeed $64(T-T_0)=(I+E)(W-W_0)-D(W-sI)$. The first term
+has bounded mean square gain on each discarded eigenvector and
+vanishes on the others. For the second use $\|D\|_F^2\le\eta^2\tr H^\dagger=O(\eta^2rL)$ from the
+prepared paths to the roots.
+
+Telescope the product, putting the contracting factors on the
+input side of each difference. For this step we need contraction
+also for the transpose. It holds by the same calculation, since
+the solver and its transpose have the same law by Appendix~\ref{pack}.
+For fixed $X$ and a contracting factor $T_0$ this gives
+$\E\|XT_0\|_F^2\le\|X\|_F^2$. Independence therefore bounds the
+expected squared Frobenius norm of the original product by
+\[
+  O\left(r+b^2 800^{2b}
+    \big(\#\{|\lambda(W)|>48\}+\eta^2rL\big)\right)=O(F(W)).
+\]
+Each discarded eigenvalue of $W$ contributes at least $48^{4b}$
+to $F(W)$. The remaining error is negligible by the choice of $L$.
+The ideal start $J$ and the final edge readings preserve Frobenius
+norm. The discrepancy between the actual starting rows and
+$(J,0)$ has expected squared Frobenius norm $O(N/h^{30})$ by the
+length calculation, and in fact $O(r L^3\eta^2)$ by its
+single-level recurrence. Even a factor $800^{2b}$ leaves this
+negligible. This proves the desired total row bound.
+
+\paragraph{One reading.}
+Use the same rounding rule throughout. Add an independent uniform number
+from $[-M_{\rm rnd},M_{\rm rnd}]$ in grid units and round to nearest, where $M_{\rm rnd}=2^{4b}$.
+Apply this to every product. For an original random input apply
+the rule to zero on mesh $1/M_{\rm rnd}$. Additions are exact.
+
+Condition on the shared maps. Suppress rounding for the moment,
+keeping all uniform inputs. Write a reading as
+$Z_0=\sum_i c_i U_i$ with independent $U_i$ uniform on $[-1,1]$,
+and put $\sigma^2=\sum_i c_i^2$. The actual reading $Z$ satisfies,
+for $\sigma>0$,
+\begin{equation}\label{small}
+ \E Z^2\lesssim\sigma^2,\qquad \Pr(|Z|\ge c_0\sigma)\gtrsim1,\qquad
+ \Pr(|Z|\le 2^{-b/2}\sigma)\le e^{-\Omega(b)} .
+\end{equation}
+Indeed $Z_0$ has density $O(1/\sigma)$. Normalize $\sigma=1$.
+If any $|c_i|\ge1/2$, condition on all other inputs. Otherwise
+Fourier inversion and H\"older with exponents $1/c_i^2$ bound the
+density by a constant, since
+$\int_{\mathbb R}|\sin t/t|^p\,dt=O(1/\sqrt p)$ for $p\ge4$
+(use Gaussian decay on $[-1,1]$ and $|t|^{-p}$ outside).
+Omit zero coefficients. Each rounding error in local grid units
+is centered conditional on the past since the noise covers an
+integer number of periods. Its coefficient is $c_i/M_{\rm rnd}$. Thus
+$\E(Z-Z_0)^2\le\sigma^2/(4M_{\rm rnd}^2)$ by orthogonality between successive
+errors. Chebyshev and the density bound prove~\eqref{small}.
+No independence between an error and its own uniform input is needed.
+
+\paragraph{Decisions.}
+Appendix~\ref{pack} bounds the additional expected sum of squared
+grid coefficients per probe by $2^{8b}L^{-2C_2}pL^{O(1)}$.
+Choose $C_2$ large so this is at most $N/h^{30}$, including all
+powers. The row bounds and~\eqref{small} now give the expected
+pause counts by Markov's inequality. Extra grid inputs never reduce
+the linear row norms used for detection.
+
+Conditional on the shared maps the probes have independent inputs
+and rounding coins. For each trace power a constant fraction see
+magnitude at least $c_0\sigma$ except with probability
+$e^{-\Omega(C'\sqrt h)}$ by Chernoff. Union over the powers gives
+\eqref{soft} since $D(W)\lesssim\sum_{j=0}^b W^{2j}$, with $D$
+as in Section~\ref{miss}. The same reasoning with $\Theta(h)$
+length probes excludes a length miss except with probability
+$e^{-\Omega(h)}$. Under~\eqref{hard} at least half the norm probes
+have $\sigma\ge2^bu/\sqrt2$, yet passing requires every reading
+to be $O(\sqrt h\,u)$. Equation~\eqref{small} charges
+$e^{-\Omega(b)}$ per such probe, proving~\eqref{hard}.
+
+\appendix
+\section{Preparing a graph for the walk}\label{prepare}
+
+We need three inexpensive operations on the new graph. We want to add
+the contributions at a vertex, guess a potential by summing increments
+on a tree, and store a rounded weight. These operations explain the degree,
+depth and weight bounds in Section~\ref{phase}. The harder constraint is
+the rank. Splitting the graph into one copy per weight class could charge
+each original vertex once per class.
+
+Put $s=D=\lceil(h/\eps)^4\rceil$ and take a power of two $J$ between $L^{1/3}$
+and $2L^{1/3}$. Split each vertex into packets of at most $D$ incidences,
+creating $n'\le n+2p/D$ vertices. In the analysis give all its copies
+the same potential. Give an edge of weight in $[J^j,J^{j+1})$ index $j$.
+There are $O(h)$ possible indices. Indeed each positive multiplier
+lies between $1/k$ and two, and there have been $O(h)$ phases with
+$k=O(\sqrt h)$. This also explains why the weights of the original graph
+can be kept exactly. All their multipliers through a given phase have
+a common denominator. For $m>n^4$ the same index bound follows from
+the polynomial bound in $2n+m$ after combining parallel edges.
+
+Compute a maximum spanning forest using the indices. Cut the forest
+into pieces of size at most $1+Ds$ by detaching a remaining subtree
+whenever its size reaches $s$ in postorder. This cuts at most $n'/s$
+edges. For bucket $j$ contract the uncut forest edges of index at least
+$j+2$. Place the edges of bucket $j$ alone on this quotient, dividing
+their weights by $J^j$. Use disjoint vertices for different buckets.
+
+\paragraph{Counting the rank.}
+The endpoints of any bucket-$j$ edge are joined in the original forest
+using indices at least $j$. Thus after contraction its incidence vector
+is a sum of the incidences of surviving forest edges on that path.
+These are forest edges in buckets $j,j+1$ and possibly cut edges.
+Consequently the sum of the ranks is at most
+\[
+                 2n'+O(hn'/s)=O(n+p/D)=O(n+p\rho^2).
+\]
+Here $i=O(h)$ and $\rho\ge\alpha\eps/i^2$.
+All sizes are still polynomial in $L$ with room to spare.
+
+\paragraph{Transferring the guarantee.}
+Fix original potentials and let $a$ be their vector of signed differences
+times the square roots of the original weights. Within a contraction
+use the potential of one representative times $J^{j/2}$.
+Let $a'$ be the resulting vector of weighted differences before rounding.
+On an endpoint's path to its representative all edges weigh at least $J$
+times the weight of the row. A path in a piece of size at most $S=1+Ds$
+thus contributes squared error at most $S/J$ times the sum of the
+squares of $a$ on that piece. There are at most $DS$ endpoints in
+the piece over \emph{all} buckets. Summing the two endpoint errors gives
+\[
+                 \|a-a'\|^2\le (2DS^2/J)\|a\|^2.
+\]
+Rounding up to multiples of $1/L$ changes each weight by a relative
+$O(1/L)$. By increasing $C_1$ we obtain $\|a-a''\|\le \rho\|a\|$
+for the rounded vector $a''$. For any diagonal change $Z$ with
+$\|Z\|\le1$, Cauchy--Schwarz now gives
+$|a^\top Za-(a'')^\top Za''|\le3\rho\|a\|^2$.
+A loop formed in the quotient has a zero row. It can still walk.
+
+\paragraph{Short paths.}
+A quotient vertex has degree at most $DS$. Ignore loops for this step.
+In the remaining graph start a breadth-first search and finish a layer
+as soon as the number of edges leaving the ball is at most $1/64$ of
+the sum of the current degrees inside it. Until then that sum grows
+by a factor at least $1+1/64$ per layer. Keep the ball, permanently
+pause its outgoing edges for this phase, remove its vertices and repeat.
+Each adjacency list needs just one scan, maintaining the boundary by
+adding edges to unvisited vertices and subtracting edges to earlier
+layers as their other endpoints enter. The number of permanently
+paused edges is at most $2p/64$. Each ball has a spanning tree of
+depth $O(h)$. Delete the paused rows from the test graph and use
+change zero on them. This only decreases its rank, and the transfer
+bound still applies by setting these entries of $Z$ to zero.
+
+\paragraph{Work.}
+Locate each index by binary search among $O(h)$ precomputed powers.
+Process indices downwards with union by rank and path compression.
+One pass constructs the forest and another gives all the contracted
+endpoints by querying each bucket before linking the next lighter
+forest edges. For completeness, the amortized cost is $O(1+\log^* p)$.
+Partition the positive ranks into groups $[a,2^a)$ starting at one
+and put rank zero in its own group. Rank increases strictly up a
+parent path. A find crosses each group at most once. Except for
+the last arc, traversing an arc within a group changes its tail's
+parent to one of strictly higher rank. Charge such traversals to
+that tail until its parent leaves the group. There are $O(p/2^a)$
+vertices ever reaching rank $a$, since a root first reaching rank
+$a$ combines two disjoint trees of rank $a-1$. Each such vertex
+pays for at most $2^a$ traversals within this group. Summing over
+the groups proves the bound. Ignore isolates and name the quotient vertices as they
+are queried. Rounding takes $O(w)$ comparisons per weight.
+The total time is $O(pw)$.
+
+\section{Evaluating the probes together}\label{pack}
+
+We prove the implementation bound used in Section~\ref{phase}.
+A basic correction means one application of the random map in Section 2
+of \emph{A Simple Linear-Time Laplacian Solver}~\cite{laplacian_solver}.
+We need two facts beyond the cost of solving for one right hand side.
+The same random map must act on every probe. Also, we must bound
+errors introduced \emph{inside} that map, including at vertices
+eliminated before either recursive call.
+
+Write $D_0=\eta^2 I$ and $K_0=H+D_0$. Grow the forest on $H$ alone,
+after scaling the rounded weights to integers for the search.
+Use $F$ for its reweighted Laplacian \emph{plus} $D_0$, and $U$ for
+the remaining Laplacian. In the notation of the solver set
+\[
+       A_j=F+U/K^j,\qquad K=25/12
+\]
+locally in this appendix. In particular $A_0\succeq K_0$.
+The proof of Lemma 2 of~\cite{laplacian_solver} applies verbatim.
+The path threshold is still valid, and $\E(F+2U)\preceq2K_0$.
+Thus one correction halves expected squared error in the $K_0$ norm.
+For a fixed forest and a fixed input $f$, the complete subtree map
+$Q_j$ satisfies
+\begin{equation}\label{gain}
+       \E\|Q_j f\|_{A_j}^2\le4\|f\|_{A_j^{-1}}^2.
+\end{equation}
+Indeed the expected drop is nonnegative, so use Cauchy--Schwarz on
+$2f^\top Q_jf$. The transpose of a correction has the same law in
+the corresponding dual coordinates. Transposing
+$(Q_L+Q_R-Q_R Y Q_L/2)/2$ interchanges the two independent children
+and transposes both. For successive residual corrections it also
+reverses the order of the independent maps.
+
+\paragraph{Where to stop packing.}
+Keep only the top $d_*=\lceil C_3 w\rceil$ levels packed. Evaluate the
+remaining subtrees exactly on each individual input, rounding and
+adding fresh grid inputs when their answers return. For an original
+edge postponed $j$ times the sampling depth is at most $a_0+102j$,
+with $a_0$ constant and probability of reaching $j$ postponements
+at most $2^{-103j}$, by Section 5 of~\cite{laplacian_solver}.
+The expected work of all its copies launched below depth $d_*/2$
+is therefore $O(2^{-\Omega(d_*)})$. For earlier launches a sample
+walk must survive at least $d_*/2-1$ steps to reach the boundary,
+with probability at most $(24/25)^{d_*/2-1}$. The same estimates
+cover the boundary lists one level earlier, which pay for the initial
+forest sizes there. Hence the total expected scalar work at and below
+the boundary is $O(p L^{-10})$ per probe for large $C_3$, even allowing
+$O(h)$ work to convert a scalar. Above the boundary the expected
+circuit size is $O(p)$ as in Section 3 of~\cite{laplacian_solver}.
+
+\paragraph{Eliminating vertices.}
+Eliminate unmarked vertices of degree at most two as in that section.
+For a pivot $P$ with incident conductances $a,b$ and a ground
+conductance $g$, we have $P=a+b+g$. Send fractions $a/P,b/P$
+of its load to the neighbors, add the series edge $ab/P$, and add
+$ag/P,bg/P$ to their ground conductances. Reverse substitution adds
+the saved load divided by $P$ to the same weighted average of their
+answers. The formulas include leaves and isolated vertices by using
+zero conductances. They follow by completing the square. No sampled
+edge in the subtree touches the eliminated vertex, so the eliminated
+coordinate is solved exactly even when the two children are approximate.
+
+Use parallel rounds of disjoint pivots. When the current size exceeds
+eight times the number of marks, a constant fraction of vertices are
+unmarked of degree at most two. A greedy independent set among them
+keeps at least a third. Thus $O(h)$ rounds suffice, with linear total
+work by geometric decrease. Stop at eight times the number of marks
+or eliminate everything in an empty solve. No elimination increases
+the number of forest neighbors. On every remaining set the reduced
+forest is a Schur complement $F'$ of $F$, and
+\[
+        \eta^2 I\preceq F'\preceq2\diag(F_{vv}) .
+\]
+The lower bound follows by minimizing over eliminated coordinates,
+and the upper bound by extending by zero. In particular $P\le F_{vv}$.
+Write $D_v=1+F_{vv}$. We have $\E\sum_v D_v\le pL^{O(1)}$ by the
+expected reweighting bound and the prepared degree and weight bounds.
+
+\subsection{How much can one rounding error change?}
+
+First consider the full recursion with no eliminations, conditional on
+the forest. Measure a load at depth $j$ in $A_j^{-1}$ and an answer
+in $A_j$. Regard a load or answer inserted at a node as a new input
+and set all earlier inputs to zero. In either direction along a
+root-to-node path the expected squared gain per level is bounded by
+a constant. Indeed $A_{j+1}\preceq A_j\preceq K A_{j+1}$,
+a completed sibling satisfies~\eqref{gain}, and for a list $Y$ and
+a fixed vector $x$ the sampling variance bound of Section 3 of
+\cite{laplacian_solver} gives
+\[
+ \E\|Yx\|_{A_{j+1}^{-1}}^2
+ \le K\|x\|_{A_j}^2+\tfrac1{2048}\|x\|_{A_j}^2 .
+\]
+Here the mean is $U/K^j$ and $A_{j+1}\succeq F$.
+The left child is independent of $Y$ and the right child is fresh
+given its input. For any two interfaces the signal goes up to their
+common ancestor and down, possibly through a completed sibling at
+each level. Applying these bounds in execution order costs
+$O(1)^{O(d_*)}=L^{O(1)}$. Equivalently one can sum the two input
+contributions at each addition using $\|a+b\|^2\le2\|a\|^2+2\|b\|^2$.
+There are only $2^{O(d_*)}=L^{O(1)}$ interfaces, including calls
+that a sparse implementation would skip.
+
+The same polynomial bound holds from a correction to the readings of the entire
+test. For a trace sweep use the weighted maximum in the proof of
+\eqref{sweep} on a perturbation, which contracts in root mean
+square after each complete sweep. For the norm test the unscaled
+factors in $K_0$ coordinates are $sI+Q K_0^{-1/2}(M-sH)K_0^{-1/2}$
+and have constant root mean square gain. There are only $b$ factors.
+Partial corrections use only constantly many solver steps.
+Changing once between Euclidean and
+$K_0$ coordinates costs only $L^{O(1)}$, since
+$\eta^2 I\preceq K_0\preceq L^{O(1)}I$. At an interface with a new
+forest, $A_0^{-1}\preceq K_0^{-1}$ on loads and $K_0\preceq A_0$ on
+answers. Forest guesses have total squared gain at most $pL^{O(1)}$
+by their bounded path lengths.
+
+\paragraph{Putting the eliminations back.}
+The set of eliminated vertices can depend on future lists. To avoid
+assuming independence, compare a whole family of errors to full
+inputs \emph{before} averaging over those lists.
+Take a grid of mesh $\delta=L^{-C_2}$. For a potential at vertex $v$
+inside a correction use a finer dyadic mesh at most
+$\delta/\sqrt{D_v}$ and greater than $\delta/(2\sqrt{D_v})$.
+Loads use the ordinary grid. Round separately the terms going into
+a sum to its destination grid. A change of grid is another product
+by one. At the output of the correction return to the ordinary grid.
+At a scalar subtree boundary use the destination potential grids.
+In all cases the added random input in Section~\ref{simple} is in
+units of the grid used there.
+
+For fixed lists, let the columns of a matrix be the effects of unit
+errors at a given set of gates, scaled by their mesh divided by
+$\delta$. We bound the sum of their outer products. Subsequent linear
+operations preserve such inequalities by congruence.
+\begin{itemize}
+\item A load error at a surviving vertex is a full load there.
+An error in one of the two terms passed from a pivot enters at
+the receiving vertex. There are at most $L^{O(1)}$ incidents per
+vertex per round, so these loads have sum of outer products at most
+$L^{O(1)}I$.
+\item A potential error on the surviving set lifts by the harmonic
+extension $E$ through earlier eliminations. Since $E^\top FE=F'$
+and $F'\preceq2\diag(D_v)$, we have
+$E\diag(1/D_v)E^\top\preceq2F^{-1}$.
+This applies also just after restoring one round of pivots.
+At most three terms are rounded per restored coordinate.
+An error in a restored potential propagates through earlier
+substitutions with zero extra loads, exactly this harmonic extension.
+\end{itemize}
+These comparisons hold at the corresponding input or output of
+the full node. Indeed a full load supported on surviving vertices
+has zero eliminated loads, and every intervening list uses only
+surviving vertices. An error injected while reducing loads passes
+through the same node solve with the already saved loads unchanged.
+A pivot load used for both transfer and recovery can instead be
+viewed as an input at that pivot before its elimination.
+The list products and additions use the same comparisons. We stop
+on a list with more than $h^2$ copies of any edge at a node.
+This has negligible failure probability by the Poisson tails,
+and leaves at most $L^{O(1)}$ contributions per vertex.
+
+Thus for each round at each node we can replace the errors by
+a full set of coordinate inputs with covariance at most $L^{O(1)}I$,
+using $F^{-1}\preceq\eta^{-2}I$. For potential inputs we can retain
+the sharper bound $2F^{-1}$, so their total squared $A_j$ norm is
+$O(\tr(A_jF^{-1}))\le pL^{O(1)}$. These dominating inputs depend
+only on the forest. Drop the indicators for which the node or round
+exists and apply the full-recursion bound. This proves that the
+expected sum of squared coefficients from all scaled unit errors
+to all readings of one probe is at most $pL^{O(1)}$.
+The same reasoning bounds the total expected squared interface norms
+in the above metrics, including the original random inputs, since
+the additional centered errors have magnitude at most their mesh
+and are pairwise orthogonal. Bound the two contributions separately
+by the squared triangle inequality. The fresh grid inputs add a factor
+at most $2^{8b}\delta^2$ to the unit-error bound.
+
+\paragraph{Intermediate values.}
+We give details since a large value occurring halfway through an
+elimination can be invisible in the final answers. In the full
+calculation a reduced load is $E^\top f$, and
+\[
+ \|E^\top f\|_{(F')^{-1}}^2\le\|f\|_{F^{-1}}^2
+                    \le L^{O(1)}\|f\|_{A_j^{-1}}^2 .
+\]
+The second inequality uses $U\preceq L^{O(1)}I$ and $F\succeq\eta^2 I$.
+Thus the sum of squared loads divided by $D_v$ is controlled at
+every elimination round. Reduced potentials are restrictions of
+the full answers, whose ordinary squared norms are controlled by
+the ground. The same estimates hold for intermediate arrays from
+the inserted inputs above by superposition. During one simultaneous
+round, a transferred load from $v$ to $u$ has coefficient $a/P$,
+where $a\le P\le D_v$ and $a\le D_u$. More precisely the pivot
+load divided by $\sqrt P$ has squared norm bounded in sum by the
+dual forest energy, by completing squares. Thus the transfer divided
+by $\sqrt{D_u}$ has the same bound. Partial sums cost at most a
+further polynomial in $L$ by the degree bound. In recovery the
+coefficients of neighbor potentials are at most one, and the saved
+load is divided by $P\ge\eta^2$. For list products, incidence
+operations and guesses the degree, coefficient and path length
+bounds suffice directly. We have proved an expected bound
+$pL^{O(1)}$ on the sum of squared wire values with loads normalized
+by $\sqrt{D_v}$. This also covers the inputs to rounding operations.
+
+\subsection{Word operations}
+
+Write $M_*=2n+m$. Use a word of $\Theta(\log M_*)$ bits, including
+multiplication, integer division and independent uniform random words.
+Control calculations on real scalars use exact arithmetic, comparisons
+and square roots. We describe the conversion to word coefficients
+explicitly. No conversion of an arbitrary real to an integer in unit
+time is needed.
+
+If $w$ is at least a sufficiently small constant times $\log M_*$,
+use exact scalar arithmetic on each probe, with no grid errors or
+grid inputs. There are $O(h/b)=O(w/b)$ probes in a test and $O(h)=O(w)$
+in the length test. Use the rounded uniform original inputs, generated with $O(b)$
+random bits each, even in this scalar case. Otherwise take a dyadic ordinary mesh and an ordinary
+range $[-L^{C_4},L^{C_4}]$. Fix $C_2$ first to make the reading error
+small, then take $C_4$ sufficiently large. For vertices with
+$D_v\le L^{C_4}$ use the common finer potential grid
+$\delta/L^{C_4}$ rather than separate meshes. This only decreases the
+bounds on the injected errors. For larger $D_v$ use scalar operations
+with a fixed dyadic mesh smaller than $\delta/M_*^{C_6+2}$, where
+$C_6$ is the conductance cutoff exponent below. Outside the correction, in
+particular after converting its output to the ordinary grid, measure
+new errors in $K_0$ coordinates.
+
+\paragraph{Getting coefficients.}
+A product needs only an approximation to its coefficient of absolute
+error $L^{-C_5}$ for a sufficiently large constant $C_5$.
+The rounded prepared weights are already integers in units of $1/L$.
+Locate the square roots of all these weights by $O(w)$ comparisons
+each during phase setup. The other scalar coefficients shared across
+edges, including the shifts, the scale $R$ and the possible counter
+multiples, can likewise be located by binary search. There are
+$O(b^2+\sqrt h)$ choices at a step. This setup fits the bound
+for a nontrivial phase, where $p\ge n$. Keep the exact coefficients
+alongside the approximations for the rare comparisons below.
+
+Here are details for the solver, whose coefficients change at each
+correction. Use $O(\log M_*)$ bits, a constant number of words, to
+maintain approximations with a sufficiently large fixed number of
+bits per $\log_2 M_*$. Stop if any reweighted forest conductance
+exceeds $M_*^{C_6}$. The expected weight bound makes this event
+arbitrarily unlikely for large $C_6$. Also stop on a chain of more
+than $C_7h$ successive same-scale joins or more than $C_7h$
+postponements of one edge. The conditional same-scale probability
+bound in Section 5 of~\cite{laplacian_solver} and the postponement
+tail make these stops negligible. There are $O(h)$ scales and
+thus $O(h^2)$ operations along a path computing a multiplier.
+The multiplier rules are positive scalings and averages, so their
+relative errors increase by at most the rounding error per operation
+in logarithmic units. The same holds for the divisions producing
+sample weights. This gives any fixed inverse polynomial accuracy
+with constant work per operation.
+
+For elimination, use the nonnegative star formulas above on the word
+approximations, keeping conductances on a much finer fixed dyadic
+mesh $M_*^{-O(1)}$ (rounded to a power of two). Ground and edge
+conductances need only \emph{absolute} accuracy. In one independent
+round the exact Schur complement preserves a relative quadratic-form
+bound, by minimizing both forms over the same coordinates. Rounding
+the new edge and ground contributions in the round changes the matrix
+in norm by at most the mesh times a polynomial in $M_*$. This is also
+a relative error up to another polynomial since the exact reduced
+matrix is at least $\eta^2 I$. There are $O(h)$ rounds per level
+and $O(w)$ packed levels. Starting with sufficiently many bits gives
+any required inverse polynomial relative error throughout. Individual
+edge coefficients are negatives of off-diagonal entries and ground
+coefficients are row sums. Pivots stay at least $\eta^2/2$, so the
+resulting ratios have the required absolute accuracy. Positive sums,
+products and divisions on fixed-point integers of these lengths
+take constant word work, keeping a constant number of extra words
+before rounding. This argument concerns the auxiliary word copies
+only. The underlying linear map uses the exact forest and exact pivots.
+
+\paragraph{Packing a gate.}
+Each ordinary grid entry and each required coefficient approximation
+uses $O(w)$ bits. A table handles a block of $\Theta(\log M_*/w)$
+entries, including their coefficients, grid types, random integer offsets and
+the first $O(w)$ random bits of each rounding coin. Choose the block
+constant small enough that all input bits together take at most
+$(\log_2 M_*)/4$ bits. The tables, including tables to repeat a common
+coefficient and sum squares within a block, take $O(\sqrt{M_*})$
+preparation time by enumeration. The shifts may differ by lane.
+Build their packed vectors once per test.
+
+For~\eqref{sweep}, store the $b+1$ levels of each probe consecutively.
+Compute all $Mz_j$ together, then shift the result by one lane,
+carrying across word boundaries. A fixed mask replaces level zero
+of every probe by its saved $B^\top g$. This takes constant work
+per word since all loads use the ordinary grid. Keep the original
+forest guesses for the term $\eta^2 v_j$ throughout the sweeps.
+For the trace threshold we can sum squares across all lanes and
+divide by the number of probes. Squares can be added
+exactly in units of the common output mesh squared with $O(w)$ bits,
+since $\log h=O(w)$.
+
+To implement the noisy rounding rule, add a uniform integer in
+$\{-M_{\rm rnd},\ldots,M_{\rm rnd}-1\}$, a fresh uniform fraction in $[0,1)$ and
+$1/2$ to the product in grid units, then round down.
+The approximate product and the prefix of the random number give an
+interval of width at most $L^{-10}$ by choosing the precisions above
+large enough. If this interval meets an integer, finish that lane by
+scalar comparisons with the exact product, revealing further bits
+until the result is determined. This has probability $O(L^{-10})$
+per lane. After locating the two neighboring integers, at most two
+prefixes of any length can remain undecided, so the expected further
+bit cost is constant. This implements the stated rounding law even arbitrarily close
+to a rounding threshold. Original inputs need only the integer offset and one extra
+fair bit.
+
+\paragraph{Paying for exceptions.}
+Use scalar arithmetic for entries outside the ordinary range and
+for operations incident to a vertex with $D_v>L^{C_4}$. Stop on
+wire magnitudes greater than $M_*^{C_8}$ for a sufficiently large
+constant. Up to this stop scalar decoding, comparisons and conversion
+cost $O(h)$ expected work per lane. A whole exceptional vector costs
+$O(h^2)$ in expectation, including the scan to locate its exceptions.
+These costs are affordable. The number of appearances of a given
+vertex per correction is at most $L^{O(1)}$ above the scalar boundary,
+by the level and degree bounds. Hence the expected sum of $D_v$
+over these appearances is $pL^{O(1)}$. By Cauchy--Schwarz and the
+intermediate-value estimate the expected sum of absolute wire values
+is also $pL^{O(1)}$, including all $O(h)$ probes. These exponents are
+independent of $C_4$. Markov's inequality now pays for both kinds
+of exceptions and bounds the probability of a magnitude stop.
+The rare undecided rounding coins cost $O(h^3 L^{-10})$ extra
+per gate in expectation. Each gate uses a bounded number of input
+and output arrays, with repetitions charged by the same degree
+bounds.
+
+The number of random bits for an offset or for the initial comparison
+is $O(w)$ per ordinary lane. Independent blocks thus take constant
+word work each. This proves the expected $O(pw/b)$ work per shared correction on
+$\Theta(h/b)$ probes, and $O(pw)$ on $\Theta(h)$ probes. In the
+probability estimates one can expose the circuits first, measuring
+the squared gains only before a stop. For the reading estimates fix
+a surviving circuit and allow unlimited grid range. Couple the actual
+calculation to this one until a magnitude stop. This avoids conditioning
+the input and rounding probabilities on later success.
+
+\section*{AI Methodology}
+
+The original algorithm, analysis and writeup were developed with
+OpenAI's ChatGPT and Codex. Codex adapted the implementation to the
+Laplacian solver in this collection. At the author's request GPT-6 simplified
+the tests using simultaneous residual corrections and a damped
+polynomial, and wrote this revision.
+
+\bibliographystyle{alpha}
+\bibliography{references}
+\end{document}
