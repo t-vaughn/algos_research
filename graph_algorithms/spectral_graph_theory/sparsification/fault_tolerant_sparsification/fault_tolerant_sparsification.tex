@@ -1,188 +1,753 @@
 \documentclass[10pt,letterpaper]{article}
-\usepackage[margin=1in]{geometry}
 \usepackage[T1]{fontenc}
-\usepackage{amsmath,amssymb,amsthm,lmodern,microtype,xcolor,needspace}
-\usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
-\clubpenalty=10000\widowpenalty=10000\displaywidowpenalty=10000
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,lmodern,microtype,xcolor,needspace,enumitem,titlesec}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!42!black,urlcolor=blue!65!black]{hyperref}
 \newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
 \newcommand{\eps}{\varepsilon}
 \newcommand{\tr}{\operatorname{tr}}
-\title{Spectral Sparsification Under Edge Deletions}
+\newcommand{\im}{\operatorname{im}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\sg}{\preceq}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\setlist{leftmargin=*,itemsep=3pt,topsep=5pt}
+\clubpenalty=10000\widowpenalty=10000\displaywidowpenalty=10000
+\setlength{\emergencystretch}{1.2em}
+\title{Optimal Fault-Tolerant Spectral Sparsification\\in Nearly Linear Time}
 \author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
 \date{}
+\hypersetup{pdfauthor={Trevor Vaughn},pdftitle={Optimal Fault-Tolerant Spectral Sparsification in Nearly Linear Time}}
+\titlespacing*{\section}{0pt}{12pt plus 2pt minus 2pt}{6pt plus 1pt}
+\titlespacing*{\paragraph}{0pt}{7pt plus 2pt minus 1pt}{1em}
 \begin{document}
 \maketitle
-Can we prepare a sparsifier for the next $f$ deletions without knowing
-which edges will disappear? When an edge disappears we delete it from
-the sparsifier if present. All surviving weights stay fixed.
+\setlength{\abovedisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{7pt plus 2pt minus 2pt}
+Identify a graph with its Laplacian. When an edge fails, delete its copy
+from the sparsifier if present. All other weights stay fixed.
 
-\begin{theorem}
-Let $A_1,\ldots,A_m$ be positive semidefinite matrices of order $d$,
-$0<\eps\le1/2$ and $f\ge0$ an integer. There are nonnegative weights
-on $O(d/\eps^2+df/\eps)$ terms such that simultaneously for all
-$|F|\le f$,
+\begin{theorem}\label{thm}
+Let $G$ be a simple undirected graph with $n$ vertices, $m$ edges and
+polynomially bounded positive integer weights. Given an integer $f\ge0$
+and $0<\eps<1$, a randomized algorithm takes $\widetilde O(m+n)$ time
+and returns, with high probability, a reweighted subgraph $H$ with
+$O(n/\eps^2+nf/\eps)$ edges such that simultaneously for every
+$F\subseteq E(G)$ of size at most $f$,
+\[
+ (1-\eps)(G-F)\sg H-F\sg(1+\eps)(G-F).
+\]
+\end{theorem}
+The time bound holds on every outcome. We use a word RAM with
+$O(\log(2n))$-bit words, random words and word-size parameters.
+We suppress only powers of $\log(2n)$. For any fixed $a>0$ the failure
+probability can be made at most $(2n)^{-a}$. Return $G$ for $n\le 2$,
+$f\ge m$ or $\eps\le n^{-1/2}$. Otherwise round $\eps$ down to a power
+of two, losing at most a factor of two.
+
+The failures may depend on the returned weights. On the clique this
+forces $\Omega(\min\{n^2,n/\eps^2+nf/\eps\})$ edges.
+Section~\ref{lower} proves the bound and compares it with the earlier
+claim of Zhu et al.~\cite{Zhu}, who formulated the problem.
+
+For $f=0$ this is the size bound of Batson, Spielman and
+Srivastava~\cite{BSS}, achieved in nearly linear time at fixed
+accuracy by Jambulapati, Reis and Tian~\cite{JRT}. Here each phase
+can at most double an edge weight. This will let us limit the damage
+from losing any one edge. Appendix~\ref{psd} treats arbitrary positive
+semidefinite summands in deterministic polynomial time.
+
+\section{One reference for every surviving graph}\label{ref}
+Write $A_e=w_e b_e b_e^\top$, with $b_e$ the signed incidence vector.
+Write $z_ew_e$ for the weight we assign, with $z_e=0$ on omitted
+edges, and $E_e=(z_e-1)A_e$. The error after failures is
+\[
+                 (H-F)-(G-F)=\sum_e E_e-\sum_{e\in F}E_e .
+\]
+We want one matrix against which to bound both sums. Bounding
+individual errors will control the second sum. The original graph
+can be too large, since deleting a bridge reduces its cut energy to zero.
+
+\begin{lemma}\label{common}
+In $\widetilde O(m+n)$ time, with high probability we can set aside
+at most $32nf$ edges so that the sum $R$ of the other edges at
+their original weights satisfies $R\sg 2(G-F)$ for all $|F|\le f$.
+\end{lemma}
+
+For $f=0$ take $R=G$. For $f>0$ imagine we have reduced some weights
+until no edge accounts for more than $\tau=1/(4f)$ of the energy in
+any direction. Then even $f$ missing edges cost at most a quarter of
+that energy. A bridge makes this impossible at positive weight.
+To give it room to shrink, connect every vertex to ground with a
+conductance $\lambda$ that will itself shrink.
+
+Cohen et al.~\cite[Theorem~2]{Cohen} cap all row leverages at $\tau$
+by downweighting at most $n/\tau$ rows of a matrix with $n$ columns,
+possibly to zero. For the weighted incidence matrix this gives existence
+by the same argument. To find the edges quickly, decrease a diagonal
+regularizer as in~\cite[Section~4]{MP} and~\cite[Theorem~2]{KLMMS}
+and simultaneously halve large-leverage edges.
+
+Start with $x_e=1$ and put
+\[
+ M=\lambda I+\sum_e x_e A_e,\qquad
+ \ell_e=x_e w_e b_e^\top M^{-1}b_e .
+\]
+Then $x_e A_e\sg\ell_e M$ by Cauchy--Schwarz. Start $\lambda$ at
+the smallest power of two at least $8f\max_e w_e$. Since
+$\norm{b_e}^2=2$, all $\ell_e\le\tau$. While $\lambda>n^{-4}$, repeat.
+\begin{enumerate}
+\item Estimate all scores in the current matrix, with
+$\ell_e\le\widehat\ell_e\le2\ell_e$.
+\item Halve $\lambda$ and simultaneously halve every $x_e$ with
+$\widehat\ell_e>\tau/2$.
+\end{enumerate}
+There are $O(\log n)$ rounds. Given the estimates of Section~\ref{solve},
+the rest of this lemma is deterministic.
+
+\paragraph{Every score stays small.}
+The next matrix $M'$ satisfies $M/2\sg M'\sg M$. A score can at
+most double if its numerator stays fixed, and then it was at most
+$\tau/2$. If its numerator halves, the score cannot increase.
+
+\paragraph{How many distinct edges did we touch?}
+Look at the \emph{last} time an edge was halved. Its score just before
+was greater than $\tau/4$. Just after, it is greater than $\tau/8$
+because the matrix only decreased. From then on its numerator stays
+fixed, so its score can only grow. All these edges therefore count
+against the same final sum
+\[
+             \sum_e\ell_e=\tr\big(M^{-1}(M-\lambda I)\big)\le n.
+\]
+Set aside every touched edge and restore its original weight in the
+output. Discard the temporary $x_e$'s after the following argument.
+
+\paragraph{Removing the ground.}
+The untouched sum satisfies, for every failure set,
+\[
+ R\sg M\sg\lambda I+(G-F)+\sum_{e\in F}x_e A_e
+         \sg\lambda I+(G-F)+M/4 .
+\]
+On a component indicator of $G-F$, the energy in $R$ is at most
+$4\lambda n/3<1$. It is an integer, hence zero. Thus subtracting
+each surviving component's mean from a vector preserves both energies.
+For the resulting vector $v$, $\norm v^2\le n^2 v^\top(G-F)v$.
+Indeed on each component its range squared is at most $n$ times
+its energy by a path between the extremes. Consequently
+$R\sg \tfrac43(1+n^2\lambda)(G-F)\sg2(G-F)$, proving Lemma~\ref{common}.
+
+\section{When to stop changing an edge}\label{freeze}
+On $R$ let $z_e$ be the current multiplier, initially one, and $T$ the
+current sum including frozen edges. We will maintain
+\[
+ \pm(T-R)\sg \tfrac{\eps}{4}R,\qquad
+ \pm E_e\sg 2\theta R,\qquad
+ \theta=\frac{\eps}{8\max(1,f)} .
+\]
+Here and below $\pm$ means both inequalities. These bounds suffice.
+The set-aside edges have zero error, and
+$(\eps/4+2f\theta)R\sg(\eps/2)R\sg\eps(G-F)$.
+
+The norm of $z_e A_e$ in the fixed metric of $R$ is the least $t$
+with $z_e A_e\sg tR$, namely $z_e w_e b_e^\top R^\dagger b_e$.
+We invert on the image of $R$. Estimate the initial norm once from
+above within a factor of two, obtaining $d_e$. Then $z_e d_e$
+always estimates the current norm to the same factor.
+
+\begin{lemma}\label{thin}
+On a graph $U$ of $p\ge n$ edges with positive polynomially bounded
+weights on an inverse-polynomial dyadic grid, in $\widetilde O(n+p)$
+time we can, with high probability, choose multipliers in $[0,2]$
+leaving at most $3p/4$ edges. The new sum $U'$ satisfies
+$\pm(U'-U)\sg C\sqrt{n/p}\,U$ for an absolute constant $C$.
+\end{lemma}
+
+\paragraph{The algorithm.}
+Start with all edges of $R$ active. In each phase do the following.
+\begin{enumerate}
+\item Freeze active edges with $z_ed_e>\theta$ forever at their
+\emph{current} weights. Let $p$ be the number still active. If $p\le C_* n/\eps^2$,
+return the set-aside, frozen and active edges together.
+\item Apply Lemma~\ref{thin} to the active graph $U$ alone. Round its weights
+down to multiples of $\Delta=2^{-\lceil4\log_2 n\rceil}$ and discard zeros.
+\end{enumerate}
+For example, if $z_ed_e=\theta$, the edge is still active. Doubling
+its weight makes the next estimate $2\theta$, so we retain the doubled
+weight and never move it again. Dropping frozen edges from $U$ lets
+each successful walk thin a constant fraction of the active edges.
+
+\paragraph{Total error.}
+While $T\sg2R$, the change in either direction is bounded by
+\[
+ C\sqrt{n/p}\,U+\Delta\sum_{e\in U} b_e b_e^\top
+       \sg (2C+1)\sqrt{n/p}\,R.
+\]
+Indeed $U\sg T$ and original weights are at least one.
+Active counts shrink by a factor at most $3/4$. Summing backwards
+from the last thinning in any prefix bounds the cumulative coefficient by
+\[
+ \frac{(2C+1)\eps}{(1-\sqrt{3/4})\sqrt{C_*}}\le\eps/4
+\]
+for large $C_*$. This also proves $T\sg2R$ inductively.
+
+\paragraph{Individual errors and size.}
+For any edge that ever moved, its original norm in the fixed metric
+was at most $\theta$, and its final norm is at most $2\theta$ by
+the last update. Both matrices are nonnegative multiples of the
+same edge, so their difference in either direction costs at most
+$2\theta R$. Edges frozen immediately have zero error.
+Each frozen edge contributes more than $\theta/2$ to
+$\tr(R^\dagger T)\le 2n$ at termination. Together with the active
+and set-aside counts this gives Theorem~\ref{thm}. There are only
+$O(\log n)$ thinnings, each increasing a weight by at most a factor
+of two, so all their inputs meet the weight condition of Lemma~\ref{thin}.
+
+\section{One walk with one test}\label{walk}
+We specialize the walk in
+\emph{Spectral Sparsification with Polyloglog Overhead}~\cite[Sections~1--4]{polyloglog_sparsification}.
+That algorithm keeps the number of powers small and uses a separate
+test for a large eigenvalue. We can afford $\Theta(\log n)$ powers.
+Then the trace that pays for pauses also detects a single large eigenvalue.
+
+Write $U=B^\top B$, where the rows of $B$ are $a_e^\top$, the active
+incidence vectors times the square roots of their current weights.
+Work on the image of $U$, of dimension $r$, and put
+$m_e=U^{-1/2}a_e$. Thus $\sum_e m_e m_e^\top=I$.
+Take $b$ a sufficiently large constant times $\lceil\log_2(2n)\rceil$,
+$k=\lceil\sqrt b\rceil$, $q=16k^2$, and choose a dyadic power
+\[
+                  C_0\sqrt{n/p}\le u<2C_0\sqrt{n/p}.
+\]
+Here $C_0$ is a large absolute constant. One attempt starts with
+integer counters $c_e=0$ and scale $s=K\sqrt q\,u$, with $K$ a
+large absolute integer. Throughout, put
+\[
+ W=\frac1s\sum_e c_e m_e m_e^\top,\qquad
+ S_e=\sum_{j=0}^b\norm{W^jm_e}^2,\qquad
+ \Phi(W)=\sum_{j=0}^{2b}\tr W^{2j}.
+\]
+Repeat the following $q$ times.
+\begin{enumerate}
+\item Estimate every $S_e$ within a factor of two. Pause an unfinished
+edge for this step if its estimate exceeds $u^2/32$.
+\item For each unpaused unfinished edge add a fresh independent fair
+sign to $c_e$. An edge finishes upon hitting $-k$ or $k$.
+\item Multiply $s$ by $1+1/q$.
+\end{enumerate}
+If fewer than half finish, start a new attempt. Otherwise choose the
+common sign in $1\pm c_e/k$ that deletes more edges, breaking ties
+arbitrarily. At least $p/4$ disappear. The normalized change is
+$\pm(s/k)W$ with $s/k\le4eKu$. Thus an operator norm bound
+$\norm W\le2$ suffices with $C=16eKC_0$.
+
+\paragraph{How does a pause help?}
+For a scalar $t$ let $D(t)=1/\max\{1/b,1-|t|\}$. This is of order
+$b$ near either boundary $\pm1$ and outside. A geometric sum gives
+$D(t)\le 4\sum_{j=0}^b t^{2j}$. Therefore on accurate estimates
+every moving edge has $m_e^\top D(W)m_e\le u^2$.
+The following is the one-step trace estimate of
+\cite[Section~4]{polyloglog_sparsification}. Appendix~\ref{power}
+gives the argument for our parameters.
+\begin{lemma}\label{trace}
+If $\norm W\le2$, fix any movers with $m_e^\top D(W)m_e\le u^2$.
+For independent fair signs $\xi_e$ put
+$Y=s^{-1}\sum_{\rm moving}\xi_e m_e m_e^\top$.
+For $q\ge16b$ and $s\ge K\sqrt q\,u$,
+\[
+              \E\Phi\left(\frac{W+Y}{1+1/q}\right)
+                        \le\Phi(W)+r/q .
+\]
+\end{lemma}
+
+\paragraph{Why the walk finishes.}
+In the analysis stop before moving on the first inaccurate test,
+or just after a step with $\norm W>2$. Count zero potential and zero
+pauses on subsequent steps. Given the past and an accurate test, the movers are
+fixed before drawing the signs. Starting at $\Phi(0)=r$, Lemma~\ref{trace}
+bounds the expected potential by $2r$ at every step, even if we include
+the first crossing at that step. A crossing costs at least $2^{4b}$.
+Its probability over the attempt is at most $2qr/2^{4b}$.
+
+Each pause on an accurate test costs at least $u^2/64$ in true score
+and $\sum_e S_e=\sum_{j=0}^b\tr W^{2j}\le\Phi(W)$.
+Thus the expected number of such pauses per step is at most $128r/u^2$.
+Each move adds one in expectation to the squared counter, since
+$\E(c_e+\xi_e)^2=c_e^2+1$ given the past and movers. Keeping counters
+fixed after stopping gives at most $pk^2$ moves in expectation.
+
+Each edge still unfinished after $q$ steps accounts for $q$ moves
+and pauses combined. By Markov the probability of a retry without
+an analysis stop is at most
+\[
+             \frac{2}{pq}\left(pk^2+\frac{128qr}{u^2}\right)
+                       \le \frac18+\frac{256}{C_0^2}\le\frac14 .
+\]
+The algorithm decides whether to retry using only the finish count.
+We charge any analysis stop separately, including on retries.
+
+\section{Computing the scores}\label{solve}
+Both parts of the construction use the same calculation. Put
+$J=U^{-1/2}B^\top$, so $JJ^\top=I$ on the image.
+For a fresh vector $g$ of independent uniform signs indexed by edges,
+let $M_c=B^\top\operatorname{diag}(c)B/s$ and solve successively
+\[
+                Uv_0=B^\top g,\qquad Uv_j=M_c v_{j-1}\quad(1\le j\le b).
+\]
+Then $U^{1/2}v_j=W^jJg$, so $a_e^\top v_j=m_e^\top W^jJg$.
+The row applied to $g$ has squared norm $\norm{W^jm_e}^2$.
+Average squared readings over $O(\log n)$ independent probes and sum
+over $j$. The random sign projection bound used for effective
+resistances~\cite{SS} gives simultaneous relative error at most $1/4$
+in the ideal averages with high probability, conditional on the state
+before the test. Reusing a probe across powers only requires a union
+bound.
+
+For the fixed estimates $d_e$ use level zero on $R$. For the halving
+rounds use level zero on the graph with conductances $x_e w_e$ and
+one extra vertex joined to every vertex by a $\lambda$ edge. Pinning
+its potential to zero gives precisely $M$. Include these extra edges
+in the random probes. For both applications take relative error at
+most $1/3$ including solve errors and multiply the estimates by $3/2$.
+
+\paragraph{Precision.}
+Use the cycle solver of Kelner, Orecchia, Sidford and Allen
+Zhu~\cite[Sections~3--6 and 8]{KOSZ}. For our consistent systems we
+need inverse-polynomial absolute energy error and failure probability
+in expected nearly linear time. Appendix~\ref{bits} gives the rounding
+argument, with both accuracies set using the original $n$.
+
+An error $\delta$ in solving one system, measured in the $U$-norm,
+perturbs the next energy coordinates by at most $2\delta$ while
+$\norm W\le2$. Thus if each level, including formation of its right
+side, adds at most $\delta$, the error at every level is at most
+$2^{b+1}\delta$. Ideal energy norms are at most $2^b\sqrt p$ in
+the walk. Both bounds involve only polynomial amplification.
+A reading inherits at most $\norm{m_e}$ times the energy error.
+Since $S_e\ge\norm{m_e}^2$, choosing $\delta$ a sufficiently small
+inverse polynomial makes the total error in the root mean square
+of the stacked readings at most $\sqrt{S_e}/100$.
+The same reasoning holds with just level zero in either leverage test.
+
+\paragraph{Time and probability.}
+Use fresh randomness. Cap each phase at $O(\log n)$ attempts.
+The chance of a retry without an analysis stop is at most $1/4$
+given any valid history. There are $O(\log n)$ phases, steps per attempt,
+probes per step and levels per probe, giving $O(\log^5 n)$ solves and
+scans overall. The halving rounds and fixed estimates use level zero only.
+
+For each solve take the first completed answer from $O(\log n)$ independent
+copies, each cut off at twice its expected time bound. Each copy times out
+with probability at most $1/2$. Union bound over first failures, including
+inaccuracies in any completed copy, norm crossings and exhaustion of
+either retry budget. The constants give the desired failure probability
+without conditioning on acceptance. Abort on exhausted budgets or
+overflow, returning an empty graph. Thus work is always
+$\widetilde O(m+n)$. On success the comparisons hold for all $F$
+by deterministic inequalities.
+
+\section{The cost of choosing the failures last}\label{lower}
+Take the unweighted clique and let $d=n-1$. Fix a vertex with $k>0$
+retained edges. Its new weighted degree lies in
+$[(1-\eps)d,(1+\eps)d]$. Once the weights are known, delete its
+$q=\min(k,f)$ heaviest retained edges. These carry at least a $q/k$
+fraction of its new degree, whereas the clique loses only $q$ units.
+The degree test at this same vertex now gives
+\[
+ (1-\eps)(d-q)\le (1+\eps)d-\frac qk(1-\eps)d,
+ \qquad
+ \frac qk(1-\eps)(d-k)\le 2\eps d .
+\]
+Suppose $\eps\le1/2$. For $k\le d/4$, the choice $q=k$ would isolate
+the vertex only in the sparsifier. Hence $q=f$ and the display gives
+$f/k\le6\eps$. Counting both ends of each retained edge gives
+$\Omega(\min\{n^2,nf/\eps\})$.
+
+For the ordinary lower bound, still with $\eps\le1/2$, the Laplacian
+error has operator norm at most $\eps n$ and squared Frobenius norm
+at most $\eps^2 n^3$. The off-diagonal entries then give
+$\sum_e w_H(e)^2=O(n^2+\eps^2 n^3)$. The degree bounds give
+$\sum_e w_H(e)=\Omega(n^2)$. Cauchy--Schwarz forces
+$\Omega(\min\{n^2,n/\eps^2\})$ edges. Taking the larger lower bound
+gives the claimed order. For $\eps>1/2$ the same isolation argument
+already forces $k\ge\min\{d,f+1\}$, which suffices.
+
+\paragraph{The probability quantifier.}
+Zhu et al.~\cite[Definition~1 and Theorem~1]{Zhu} ask for simultaneous
+protection and state an expected size bound of
+$O(fn\log\rho+n\log^2 n\log^3\rho/\eps^2+m/\rho)$ for $\rho>1$.
+The edge bound as stated is incompatible with the clique example.
+Take $n$ a fourth power, $\eps=n^{-1/4}$, $f=\sqrt n$ and $\rho=n$.
+The stated bound is $O(n^{3/2}\log^5 n)$, whereas every successful
+output needs $\Omega(n^{7/4})$ edges. Success with even constant
+probability forces this latter order in expectation. In the proof
+of their Theorem~4, the concentration argument for (8) fixes $F$.
+The union bound there combines the size and approximation events.
+The induction in their Appendix~B iterates over rounds. Neither
+step establishes a single event on which (8) holds for all $F$.
+
+\paragraph{Trimming.}
+A related question asks for the energy left after discarding
+the $t$ largest contributions for each vector. This is the full-removal
+model of In et al.~\cite{In}, also studied by Woodruff et al.%
+~\cite[Section~7.3]{Gemini}. Theorem~\ref{thm} implies this guarantee
+for every $t\le f$ by minimizing both sides over $|F|\le t$ for each
+vector. The minimizing sets may differ. The deletion problem requires
+the comparison even when the specified $F$ minimizes neither sum.
+
+\paragraph{A second way to find a reference.}
+For $f>0$ we can adapt the sampling and frequency test of~\cite{In,Gemini}.
+Independently assign each edge uniformly to one of $s$ groups, where
+$s$ is the least power of two at least $4f$. Mark edges with upper
+leverage estimate at least $1/2$ in their group. Factor-two estimates
+give at most $4n$ marks per group by the trace bound.
+Repeat independently $O(\log n)$ times. Set aside edges marked in
+at least a quarter of the trials, at most $16ns$ edges.
+Each trial takes nearly linear time using only incident vertices per group.
+
+For each edge admitting a witness $|F|\le f$, $v$ with
+$a=v^\top A_e v>v^\top(G-F)v/f$, fix one such witness.
+The chance another failed edge joins its group is at most $1/4$.
+Other surviving edges there have expected energy at most
+$v^\top(G-F)v/s<a/4$. Thus with probability at least $1/2$
+the group has energy at most $2a$ by Markov and a union bound,
+so the edge has leverage at least $1/2$. Apply Chernoff to these
+independent trials and union bound over edges, charging estimation
+failures separately. Every remaining edge satisfies $A_e\sg(G-F)/f$
+for all $F$. Adding up to $f$ missing terms gives $R\sg2(G-F)$.
+
+\paragraph{Why plan ahead?}
+Take two stars with $k$ leaves each, spoke weight $D=\lceil12/\eps\rceil$,
+a center-to-center edge of weight $Dk$ and a unit matching between
+leaves. Dropping the matching gives an ordinary $\eps$-sparsifier.
+Bound each squared matching drop by three times the sum of the three
+squared drops on its star path. Each spoke occurs once and the
+central edge occurs $k$ times. After deletion of the central edge,
+the cut between the stars needs matching weight at least $(1-\eps)k$.
+A leaf degree bounds every matching weight by $(1+\eps)(D+1)$.
+Thus at fixed accuracy this starting sparsifier would need
+$\Omega(k)$ insertions to repair it.
+
+\clearpage
+\appendix
+\section{The trace estimate}\label{power}
+We give the power argument from \cite[Section~4]{polyloglog_sparsification}.
+In a single step each occurrence of $Y$ uses the same signs. We first
+bound all powers applied to a linear function of those signs.
+
+Insert eigenvectors of $W$ in increasing order of absolute eigenvalue,
+compressing $W,Y,m_e$ to the span so far. Fix one insertion with new unit
+vector $v$ and eigenvalue $\lambda$. The compressed columns still sum
+in outer product to the identity and the mover bounds still hold.
+Use the notation
+\[
+ A=W+Y,\qquad d=\max\{|\lambda|,(1+|\lambda|)/2\}+1/b,\qquad
+ D_l=dI-e^{-l/(4b)}|W|.
+\]
+Here $|W|$ takes absolute values of eigenvalues. For $0\le t\le|\lambda|$,
+$d-t\ge\max\{1/b,(1-t)/2\}$, hence $D_0^{-1}\sg2D(W)$.
+Write $\ip{x}{y}=\E x^\top y$ for random vectors. For every homogeneous
+linear function $f$ of the signs we claim
+\begin{equation}\label{sum}
+        \sum_{i=0}^{2b}\E\norm{(A/d)^i f}^2
+                 \lesssim \ip{f}{D_0^{-1}f}.
+\end{equation}
+We use $\lesssim$ for an inequality up to an absolute factor.
+
+\paragraph{Why sum the powers?}
+Starting with $x_{-1}=0$, run $d x_t=f_t+A x_{t-1}$ through $t=8b$,
+where $f_t=f$ at even times and zero otherwise. Pairing two copies
+of $f$ separated by $2i$ steps gives a square by symmetry. Thus
+\[
+ d\sum_{t=0}^{8b}\ip{f_t}{x_t}
+ =\sum_{i=0}^{4b}(4b+1-i)\E\norm{(A/d)^i f}^2.
+\]
+We need to bound the left side by $O(b)\ip f{D_0^{-1}f}$.
+
+\paragraph{Controlling repeated signs.}
+Use the orthonormal basis of products of distinct signs.
+For a matrix $\sum_i\xi_i p_i z_i^\top$ multiplying a vector
+polynomial of degree exactly $l$ in this basis, the block raising
+degree by one has operator norm at most
+\[
+       \sqrt{l+1}\max_i\norm{p_i}\,\norm{[z_i]_i}
+\]
+in the root mean square norm, with the $z_i$ as columns.
+Indeed the coefficient at a set $S$ of size $l+1$ is the sum of
+$p_i z_i^\top h_{S\setminus\{i\}}$ over $i\in S$ for input coefficients
+$h_T$. Apply Cauchy--Schwarz to these $l+1$ terms, sum over $S$ and
+bound $\sum_i|z_i^\top h_T|^2$ by the squared matrix norm times
+$\norm{h_T}^2$. The lowering block is the transpose with the families
+exchanged and starting degree $l-1$.
+
+At time $t$ multiply the part of degree $l$ by
+$\exp((1-t/(4b))l)$. With $X_t,F_t$ denoting the rescaled $x_t,f_t$,
+the recursion becomes
+\[
+ dX_t=F_t+(W_*+Y_t)X_{t-1},\qquad
+ W_*|_l=e^{-l/(4b)} W,\qquad D_*|_l=D_l .
+\]
+A block of $Y$ from degree $l$ to $l\pm1$ gains a factor
+$e^{-l/(4b)\pm(1-t/(4b))}\le e$ in $Y_t$.
+The discount in $W_*$ is what pays for $\sqrt{l+1}$. Indeed for
+$l\le 8b+1$,
+\[
+ D_l\succeq c(l+1)I/b,\quad
+ \norm{D_l^{-1/2}m_i}\le\sqrt2\,u\ \text{for movers},\quad
+ \norm{[D_l^{-1/2}m_i]_i}\lesssim\sqrt{b/(l+1)} .
+\]
+The first bound follows from $d\ge1/2$, $d-\norm W\ge1/b$ and
+$1-e^{-l/(4b)}\gtrsim l/b$ in this range. The others follow from
+$D_l^{-1}\sg D_0^{-1}$ and the identity sum.
+Apply the block bound to the families at adjacent degrees. Each block
+of $D_*^{-1/2}Y_tD_*^{-1/2}$ costs $O(\sqrt b\,u/s)=O(1/K)$.
+There are at most two blocks per block row and column, so the norm
+is at most $1/2$ for large $K$ on the degrees used.
+
+Pair the recursion with $X_t$ and sum over $t$. Bound the $W_*$
+cross term by half the two squares in $|W_*|=dI-D_*$, and the $Y_t$
+term by a quarter of the two squares in $D_*$. Since $X_{-1}=0$,
+\[
+ \tfrac12\sum_t\ip{X_t}{D_*X_t}\le\sum_t\ip{F_t}{X_t}.
+\]
+The inputs have degree one, where the rescaling and its inverse cost
+at most $e$. Cauchy--Schwarz therefore bounds the left sum by
+$O(b)\ip f{D_0^{-1}f}$, since $D_1^{-1}\sg D_0^{-1}$.
+Only degree one contributes to $\sum_t\ip{f_t}{x_t}$, giving the
+same bound there. As $d\le3$ and the first $2b+1$ squares have
+coefficients at least $2b+1$, this proves \eqref{sum}.
+
+\paragraph{Paying for the new direction.}
+Let $y=Yv$ and $x=2y-v(v^\top y)$. We have
+\[
+ \tfrac14\ip{x}{D_0^{-1}x}\le\ip{y}{D_0^{-1}y}
+ =s^{-2}\sum_{\rm moving}(m_i^\top v)^2 m_i^\top D_0^{-1}m_i
+ \le 2u^2/s^2.
+\]
+Removing $(xv^\top+vx^\top)/2$ from $A$ leaves the preceding compression
+direct summed with $\lambda$. By convexity of $\tr A^{2j}$, the extra
+expected trace beyond the previous compression and $\lambda^{2j}$ is
+at most
+\[
+ 2j\ip{x}{A^{2j-1}v}
+   =2j\sum_{i=0}^{2j-2}\lambda^{2j-2-i}\ip{x}{A^iy}
+   \lesssim j d^{2j-2}u^2/s^2 .
+\]
+For equality use $Av=\lambda v+y$ and $\E x=0$. For the bound factor
+out $d^{2j-2}$, split $(A/d)^i$ as evenly as possible between $x$
+and $y$, and use Cauchy--Schwarz and \eqref{sum}. Each exponent occurs
+at most twice on either side.
+
+Finally $\sum_{j=1}^{2b}jd^{2j-2}\lesssim
+1+\sum_{j=1}^{2b}j\lambda^{2j}$. For $|\lambda|\ge1$ adding $1/b$
+costs a constant factor. Below one, both sides are within constant
+factors of $\min\{b,1/(1-|\lambda|)\}^2$ by geometric summation.
+Since $(1+1/q)^{-2j}\le1-j/(2q)$ for $j\le2b$ and
+$u^2/s^2\le1/(K^2q)$, the rescaling absorbs the second sum and
+leaves at most $1/q$ per direction. Summing the insertion costs
+proves Lemma~\ref{trace}.
+
+\section{Finite precision}\label{bits}
+All graphs used in solves have polynomially many vertices and edges,
+and every positive conductance lies between two fixed powers of $n$.
+For the halving procedure this follows from its logarithmic number
+of rounds. For thinning it follows from the grid and the bound on
+the number of accepted phases. On each component the path argument of
+Section~\ref{ref}, with the minimum weight restored, gives an
+inverse-polynomial lower bound on the first positive eigenvalue.
+The largest is polynomial by the trace.
+
+\paragraph{Inputs to the solver.}
+Work componentwise, skipping isolated vertices and zero demands.
+For an error budget $\delta$ and failure budget $\pi$ for one solve,
+use $\delta/\sqrt n$ and $\pi/n$ per component, even on small components.
+Round resistances to a common dyadic grid
+with relative error at most $\eta$, and demands to a common grid
+with absolute error at most $\eta$ per vertex before restoring exact
+balance at one root. Here $\eta$ can be any sufficiently small inverse
+polynomial. These changes perturb the solution by
+$n^{O(1)}\eta$ in energy norm. Indeed on the mean-zero space subtract
+the two equations and use
+$\widetilde U^{-1}-U^{-1}=\widetilde U^{-1}(U-\widetilde U)U^{-1}$,
+the spectral bounds above and polynomial demand norms. Scale out the
+two denominators to obtain polynomially bounded integers, undoing the
+scales on return.
+
+\paragraph{Integral cycle updates.}
+Here is the error calculation for rounded updates in
+SimpleSolver~\cite{KOSZ}. Consider a component with $m'$ edges,
+$n'$ vertices, integer resistances $r_i\in[1,N]$ and nonzero demand.
+Use a low-stretch spanning tree for these resistances~\cite{AN},
+as in \cite[Theorem~2.11]{KOSZ}. For each off-tree edge $i$, let $C_i$ be its signed
+fundamental cycle and $R_i$ its total resistance. Computing the tree
+takes nearly linear time and gives
+\[
+          P=\sum_{i\ {\rm off\ tree}}\lceil R_i/r_i\rceil
+                        =\widetilde O(m').
+\]
+On a tree just solve exactly. Otherwise multiply demands by a large
+integer $L$ and route them on the tree. Write $\mathcal E_*$ for the
+scaled optimum energy and $D$ for the excess above it.
+For a feasible flow $g$ let $\Delta_i=\sum_j (C_i)_j r_j g_j$.
+Integrating the tree drops gives potentials whose drops disagree
+with $r_jg_j$ only on off-tree edges, by $\pm\Delta_i$.
+Since the flow error is a circulation, it is orthogonal in the
+resistance inner product to every potential flow. In particular
+$D$, its squared resistance norm, is at most
+$\sum_i\Delta_i^2/r_i$ by comparison with these tree potentials.
+
+Pick $i$ with probability $\lceil R_i/r_i\rceil/P$. Subtract from
+$g$ the cycle $C_i$ times the nearest integer to $\Delta_i/R_i$.
+The exact minimizer saves $\Delta_i^2/R_i$ and rounding costs at
+most $R_i/4\le n'N/4$. Thus
+\[
+ \E[D_{\rm next}\mid g]\le(1-1/P)D+n'N/4,\qquad
+ \E D_t\le e^{-t/P}D_0+Pn'N/4 .
+\]
+For $\beta=\pi/n$ take the least positive integer $L$ such that
+$Pn'N/4\le\beta\eta^2 L^2/(2m')$. A vertex of nonzero demand
+gives $\mathcal E_*\ge L^2/m'$ by Cauchy--Schwarz.
+The tree routing has polynomial energy, so $t=O(P\log n)$ steps
+give $\E D_t\le\beta\eta^2\mathcal E_*$. By Markov the relative
+energy excess is at most $\eta^2$ except with probability $\beta$.
+All these integers have logarithmic size in bits. Indeed the update
+never increases energy since zero was an available integer.
+To sample, draw uniformly from $1,\ldots,P$ by rejection from the
+next power of two and search the integer prefix sums. Tree path sums of signed
+drops and path additions of flow take polylogarithmic time by a
+heavy-light decomposition with a segment tree storing total resistance
+and signed drop on each interval. A flow increment changes the
+latter by the increment times the former.
+
+Undo the scaling and integrate the flow's voltage drops along the tree.
+On any root path the potential error is at most the resistance norm
+of the flow error times the square root of the path resistance,
+by Cauchy--Schwarz. The resistance norm is at most $\eta$ times
+the optimum norm. This costs only a polynomial factor, so sufficiently
+small inverse-polynomial $\eta$ suffices.
+
+\paragraph{Between solves.}
+The right sides in Section~\ref{solve} have polynomial
+norm by the energy bounds there, the spectral bounds here and
+$\norm{c}_\infty\le k$. The exact scale $s$ has
+$O(\log n\log\log n)$ bits by its rational recurrence. Center every
+solution on its component. Form the next demand by summing edge
+differences with opposite signs at the endpoints. Products, square
+roots, sums and saved potentials outside the solver can all be rounded
+on inverse-polynomial grids. There are polynomially many terms of
+polynomial size in one level, and all nonzero edge lengths
+$\norm{m_e}$ are at least inverse polynomial since
+$\norm{m_e}^2\ge\norm{a_e}^2/\norm U$. Hence sufficiently fine grids
+give the level error in Section~\ref{solve} and negligible error in
+each final reading and its squared average. No exact comparison to a
+true score is needed. The scale arithmetic costs polylogarithmically
+many word operations. Cap intermediate magnitudes above these polynomial
+bounds and abort on overflow.
+
+\section{Arbitrary positive semidefinite terms}\label{psd}
+Here is the deterministic result of the earlier version. Its arithmetic
+bound has no dependence on the condition number of the inputs.
+
+\begin{theorem}\label{psdtheorem}
+Let $A_1,\ldots,A_m$ be positive semidefinite matrices of order $d$.
+For $0<\eps<1$ and an integer $f\ge0$, one can find nonnegative
+multipliers $z_i$, at most $O(d/\eps^2+df/\eps)$ of them nonzero,
+such that for every $|F|\le f$,
 \[
  (1-\eps)\sum_{i\notin F} A_i
- \preceq\sum_{i\notin F} z_i A_i
- \preceq(1+\eps)\sum_{i\notin F} A_i .
+ \sg\sum_{i\notin F} z_i A_i
+ \sg(1+\eps)\sum_{i\notin F} A_i .
 \]
-The weights can be found deterministically in polynomially many
-real arithmetic operations, comparisons and square roots.
-For simple graphs on $n$ vertices the optimal worst-case support
-is $\Theta(\min\{n^2,n/\eps^2+nf/\eps\})$.
+The algorithm uses polynomially many real arithmetic operations,
+comparisons and square roots.
 \end{theorem}
 
-For an edge $uv$ of weight $w$ use $A_i=w(e_u-e_v)(e_u-e_v)^\top$.
-The multiplier $z_i$ is chosen before we know $F$.
+\paragraph{Finding a common reference without a spectral gap bound.}
+We use a determinant exchange argument related to spectral
+spanners~\cite{IMOR}. From a list select at most $2d$ terms with sum
+$S$ such that every unselected $B$ satisfies $B\sg3S$.
+Discard zero terms. Take the whole list if it has at most $2d$ terms. Otherwise
+work in orthonormal coordinates on the image of the total, of rank $r$.
+Start with $2d$ terms spanning that image. Exchange one selected
+and one unselected term whenever this more than doubles $\det S$.
 
-There are two dangers. A deletion could remove nearly all the
-original mass in some direction. Or it could remove a term to which
-the sparsifier gave a very large weight. To separate these issues,
-keep some terms at their original weights. Write $R$ for the sum of
-the others and $G_F$ for the true sum after the deletions. If
-$E_i=(z_i-1)A_i$, the error after deletion is exactly
+At termination some selected term $A$ has $\tr(S^{-1}A)\le1/2$
+by averaging. For $S'=S-A$, the eigenvalues $\lambda_i$ of
+$S^{-1/2}AS^{-1/2}$ sum to at most $1/2$, so
+$\det S'/\det S=\prod_i(1-\lambda_i)\ge1-\sum_i\lambda_i\ge1/2$.
+For any unselected $B$,
 \[
-                  \sum_i E_i-\sum_{i\in F}E_i .
+ \det S'\big(1+\tr((S')^{-1}B)\big)
+ \le\det(S'+B)\le2\det S\le4\det S'.
 \]
-We can spend half the error budget on each sum. It suffices to
-bound the first by $\eps R/2$ in either direction and each $E_i$
-by $\eps R/(2f)$ when $f>0$. The catch is that these bounds use
-one fixed matrix $R$, whereas the guarantee is relative to $G_F$.
-Which terms should we keep exactly so that $R\preceq G_F$ for
-every $F$?
+Hence $B\sg3S'\sg3S$.
 
-\section{Keeping a reference sum valid after deletions}
-From any list we can select at most $2d$ terms whose sum dominates
-every term in the list. Take the entire list if shorter. Otherwise
-work on the image of the total and maximize the determinant of the
-sum $S$ of $2d$ selected terms. Some choice spans the image, since
-at most $d$ terms are needed to span it. The zero-rank case is trivial.
+To bound the number of exchanges, factor the terms into at most
+$md$ rank-one columns by positive semidefinite elimination.
+Greedily choose $r$ columns by maximum distance from the preceding
+span. Take their parent terms and pad to $2d$ distinct terms.
+If the successive distances are $h_j$, the initial determinant is
+at least $\prod_j h_j^2$ by the volume of these columns. In the
+resulting orthonormal basis every column's $j$th coordinate is
+at most $h_j$ in absolute value. Hadamard's inequality on the
+total sum bounds every determinant by $(md)^r\prod_j h_j^2$.
+Thus $O(r\log(2md))$ exchanges suffice.
 
-Some selected $A$ has $\tr(S^{-1}A)\le1/2$ by averaging.
-Deleting it leaves $S'=S-A$ with determinant at least half as
-large, since $\prod(1-\lambda_i)\ge1-\sum\lambda_i$ for the
-eigenvalues of $S^{-1/2}AS^{-1/2}$. For any unselected $B$,
+Remove the selected terms and repeat until we have $3f$ disjoint
+lists or exhaust the input. Give them their original weights.
+If $q$ failures hit the remaining sum $R$, at least $2f+q\ge3q$
+lists survive intact. Assign three intact lists to each missing term.
+Their sums together dominate that term, and hence
+$R\sg\sum_{i\notin F} A_i$. If the input was exhausted the claim
+is immediate. For $f=0$ take the entire input as $R$.
+
+\paragraph{Thinning the remaining terms.}
+Whiten on the image of $R$ by a triangular factorization, skipping
+this step if $R=0$. Freeze terms as in Section~\ref{freeze} with
+$\theta=\eps/(4\max(1,f))$, testing the current term against
+$\theta I$ by positive semidefinite elimination. Use the same
+stopping rule with $d$ in place of $n$ and no rounding.
+
+For clarity we give the partial signing from
+\cite[Section~2]{incremental_sparsification}. Scale the $p$ active
+terms by $1/2$ so their sum is at most $I$ as long as the current
+total is at most $2I$. Put $t=2\sqrt{d/p}$, let $Z$ be the signed
+sum and $P$ the unsigned sum of the terms signed so far.
+Keep $X_\pm=t(I+P)\pm Z$ positive definite with inverse traces
+summing to at most $2d/t$. This holds initially. While more than
+half remain unsigned, averaging gives a remaining $A$ with
+$\tr((X_+^{-1}+X_-^{-1})A)\le 4d/(pt)=t$.
+For either slack $X$, every eigenvalue $q$ of $X^{-1/2}AX^{-1/2}$
+lies in $[0,t]$. Both $1+(t\pm1)q$ are positive and
 \[
- \det S\ge\det(S'+B)
- \ge\det S'\,(1+\tr((S')^{-1}B)).
+ \frac12\left(\frac1{1+(t+1)q}+\frac1{1+(t-1)q}\right)
+ =\frac{1+tq}{(1+tq)^2-q^2}\le1 .
 \]
-Thus $B\preceq S'\preceq S$. This is a determinant exchange proof
-of the spectral spanner property.
+By congruence the average new inverse is at most the old inverse.
+One of the two signs thus preserves the trace bound for the pair.
+At the end $P\sg I$ gives $\norm Z\le2t$.
 
-Set aside one such list, remove it from consideration and repeat
-until we have $f$ lists or run out of terms. Give all selected terms
-their original weights. If we run out, $R=0$ and we are done.
-Otherwise each list dominates every term remaining in $R$.
-
-Suppose $q$ deletions hit $R$. At most $f-q$ lists are damaged,
-so at least $q$ survive intact. Assign a different intact list to
-each missing term. Adding these lists to the surviving terms of $R$
-proves
-\[
-                         R\preceq G_F .
-\]
-This also holds when $f=0$. We can now measure all subsequent
-errors in the fixed metric of $R$.
-
-\section{Limiting the error on an individual term}
-Work on the image of $R$, whitened to identity. Use the same
-symbols for the whitened remaining terms. Set
-$\tau=\eps/(4\max(1,f))$. Even a term of negligible initial
-weight can reach norm $2\tau$ by repeated doublings. This is why
-we set the threshold at half the allowance for one deletion.
-Before each round freeze every term whose current
-norm exceeds $\tau$. Keep its current weight for the rest of the
-algorithm. The test is just whether $\tau I$ minus the term is
-positive semidefinite. While more than
-$K=C d/\eps^2$ positive-weight unfrozen terms remain, use a partial
-signing on those $p$ terms. Delete the negative terms, double the positive
-terms and keep the unsigned terms. Choose the global sign to
-delete at least $p/4$.
-
-Here we use the elementary signing argument of
-\emph{Incremental Spectral Sparsification}~\cite[Section~2]{incremental_sparsification}. For positive semidefinite terms of sum at most $I$, one can sign
-at least half with signed sum of norm at most $4\sqrt{d/p}$.
-For completeness put $t=2\sqrt{d/p}$, $Z$ the signed sum and
-$P$ the unsigned sum of terms already signed. Keep
-$X_\pm=t(I+P)\pm Z$ positive and the sum of their inverse traces
-at most $2d/t$. While more than half are unsigned, some remaining
-$A$ satisfies $\tr((X_+^{-1}+X_-^{-1})A)\le4d/(pt)=t$.
-For either slack, every eigenvalue $q$ of $X^{-1/2}AX^{-1/2}$
-is in $[0,t]$. Both $1+(t\pm1)q$ are positive, and the average
-of their reciprocals is at most one. Averaging the two signs
-therefore preserves the inverse trace bound for some choice.
-Finally $P\preceq I$ gives the signing claim.
-
-As long as the total is at most $2I$, scaling the claim gives
-step error at most $8\sqrt{d/p}$. The active counts decrease by
-a factor at most $3/4$, so summing backwards over any prefix gives
-total error at most $\eps/2$ for large $C$. This also proves the
-assumed bound on the total by induction. Frozen terms have trace
-greater than $\tau$ and never change again, so there are at most
-$2d/\tau$ of them.
-
-An initially large term has zero error. Every other term starts at
-norm at most $\tau$ and ends at norm at most $2\tau$, since the
-first doubling past the threshold freezes it. Consequently
-$\|(z_i-1)A_i\|\le2\tau$ for each term. Removing any $f$ terms
-increases the error by at most $2f\tau\le\eps/2$. Undo whitening
-and use $R\preceq G_F$ to conclude. The following
-implementation needs only polynomially many arithmetic operations
-and square roots. We make no near-linear time claim.
-
-\paragraph{Avoiding determinant maximization.}
-For a list of total rank $r>0$, factor all terms into at most $md$
-rank-one columns in orthonormal image coordinates. Greedily pick
-$r$ columns by maximum distance to the span already chosen, then
-take their parent terms and pad to $2d$ terms if available.
-If the successive distances are $h_j$, this starting determinant
-is at least $\prod h_j^2$. In the resulting orthonormal frame
-every original column has $j$th entry at most $h_j$ in magnitude.
-Hadamard's inequality on the total sum therefore bounds any
-determinant by $(md)^r\prod h_j^2$. Exchange a term whenever
-this more than doubles the determinant. After $O(r\log(2md))$
-exchanges none is possible. Now the same argument gives
-$B\preceq3S$ since $\det(S'+B)\le 2\det S\le4\det S'$ implies
-$\tr((S')^{-1}B)\le3$. Take $3f$ lists in place of $f$.
-If $q$ missing terms belong to $R$, then at least $2f+q\ge3q$
-lists survive. Assign three to each missing term.
-
-\section{Why the bound is sharp}
-Take the unweighted clique and let $d=n-1$. At a vertex with $k$
-retained edges their total weight lies in $[(1-\eps)d,(1+\eps)d]$.
-Delete the heaviest $q=\min(k,f)$ of them. The remaining weight
-must be at least $(1-\eps)(d-q)$, so for $k\le d/4$,
-\[
- q(1-\eps)d/k\le 2\eps d+(1-\eps)q
- \quad\Longrightarrow\quad q/k\le 6\eps .
-\]
-Also $q=k$ is impossible in this case. Thus every vertex needs
-$\Omega(\min(d,f/\eps))$ incident edges.
-
-For the ordinary bound, the difference of the two Laplacians has
-operator norm at most $\eps n$ and squared Frobenius norm at most
-$\eps^2 n^3$. Looking at off-diagonal entries, the sum of squared
-published weights is $O(n^2+\eps^2 n^3)$. Their sum is
-$\Omega(n^2)$ by the degree bounds. Cauchy--Schwarz gives
-$\Omega(\min(n^2,n/\eps^2))$ edges. Combining proves the theorem.
-
-\Needspace{19\baselineskip}
-\paragraph{Why we must plan ahead.}
-Take two stars of $k$ leaves each, with spoke weight $D=12/\eps$,
-a center-to-center edge of weight $Dk$ and a unit matching between
-the leaves. Omitting the matching gives an $\eps$-sparsifier:
-bound each squared matching drop by three times the sum of the
-three squared drops along the star path. After deleting the center
-edge, the cut between stars needs matching weight at least
-$(1-\eps)k$. A leaf degree bounds every matching weight by
-$(1+\eps)(D+1)$. Thus at fixed accuracy this particular starting
-sparsifier requires $\Omega(k)$ insertions to repair. The theorem
-chooses a different starting sparsifier.
+Orient the signing to delete at least $p/4$ terms, doubling terms
+of the opposite sign and leaving unsigned terms unchanged. Restoring
+the scale gives error at most $8\sqrt{d/p}$. The backward geometric
+sum of Section~\ref{freeze} now bounds total error by $\eps/2$ and
+justifies the $2I$ bound inductively. Each frozen term contributes
+more than $\theta$ to the final trace of at most $2d$. Each term's
+error has norm at most $2\theta$ by the last doubling bound.
+The removed errors cost at most $2f\theta\le\eps/2$. Undoing the
+whitening proves Theorem~\ref{psdtheorem}.
 
 \section*{AI Methodology}
-At the author's request, OpenAI's GPT-6 developed the argument
-and wrote this paper.
+Trevor Vaughn supplied the proposal to halve weights with a decreasing
+regularizer and freeze edges in the walk. At his request, OpenAI's
+GPT-6 developed the integration, the one-test specialization and
+the earlier matrix argument, searched the literature and wrote the
+paper. Appendix~\ref{power} follows the trace proof
+of~\cite[Section~4]{polyloglog_sparsification}. The alternative
+reference construction adapts ideas from~\cite{In,Gemini}.
 
+\clearpage
 \bibliographystyle{alpha}
 \bibliography{references}
 \end{document}

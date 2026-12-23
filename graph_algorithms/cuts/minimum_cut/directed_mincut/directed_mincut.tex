@@ -85,13 +85,14 @@ whereas every $r$-arborescence $T$ satisfies
 $\mathbf1_T(\delta^-(S^*))\ge1$. In particular, no distribution on
 arborescences can have inclusion probabilities bounded by $q$.
 
-How can we exploit this impossibility when $L$ exceeds $\lambda$
-by only one? Trying to distinguish $\lambda/L$ from one by sampling
-could cost a factor depending on $\lambda$. Instead count tree arcs
-entering $S^*$ in excess of the mandatory first one. If we could
-move the marginals halfway toward $q$, the expected excess would
-at least halve, since $q$ puts less than one unit on the cut.
-As soon as the excess is zero, even that halfway move is impossible.
+Suppose $L=\lambda+1$. The shortfall from one is just $1/L$.
+How could we detect it without estimating a probability that accurately?
+Consider a tree entering $S^*$ three times. Moving its marginals
+halfway toward $q$ would bring the expected count below
+$(3+1)/2=2$. The \emph{excess} over the mandatory first arc would
+drop from two to less than one. With one entering arc the same
+update would put the expected count below one, which is impossible.
+Thus the shortfall, however small, can eventually force a failure.
 This suggests the following test. Starting from any arborescence
 $T$, repeatedly perform one of two operations.
 \begin{equation}
@@ -107,13 +108,12 @@ The algorithm does not know $S^*$. It needs an update whose failure
 actually produces some cut below $L$.
 
 \paragraph{Why two trees are easier than one.}
-Suppose we could sample another arborescence with edge marginals at
-most $q$. We could average it with $T$, but obtaining that second
-tree would amount to constructing the fractional arborescence packing
-we wanted to avoid. But to sample one of two trees uniformly, all that matters for
-the marginal of an arc is \emph{how many copies} of it the two
-trees use in total. So choose $n-1$ arcs $F$ that may fail to form
-a tree on their own, and require that $T+F$ can be repartitioned
+Sampling a second tree with marginals at most $q$ would already
+solve the packing problem. We have more freedom if we look at
+the \emph{pair} of trees. Upon choosing one uniformly, the chance
+of seeing a given arc depends only on its total multiplicity in
+the pair. Keep the $n-1$ arcs of $T$ and choose $n-1$ more arcs
+$F$ that may contain cycles. We just need to repartition $T+F$
 into two $r$-arborescences. Here $+$ retains both copies of any
 common arc. Choosing one of these two trees uniformly gives
 \begin{equation}
@@ -144,14 +144,10 @@ undirected $u$--$v$ path $P_T(e)$. If $e$ is internal to $S$, its
 entire path lies in $T[S]$, which has only $|S|-1$ edges. Therefore
 at least one selected arc enters $S$ from outside, as desired.
 
-This assignment has the interpretation of a tree exchange:
-adding $e$ to the underlying tree creates a fundamental cycle, and
-any $f\in P_T(e)$ could be exchanged for $e$. We do not perform all
-these exchanges. We use distinct possible exchanges as \emph{witnesses}
-that the $n-1$ selected arcs supply the missing connectivity.
 The assignment is a perfect matching between the selected incoming
-arcs and the edges of $T$, with allowed pair $(e,f)$ whenever
-$f\in P_T(e)$.
+arcs and the edges of $T$. Each matched pair describes a possible
+exchange in the underlying undirected tree. The counting argument
+uses these exchanges only as witnesses.
 
 For example, take $T$ to be the path $r\to a\to b\to c$ and let
 $F$ consist of $c\to a$, $a\to c$ and $r\to b$. The first two arcs
@@ -171,8 +167,7 @@ To enforce the marginal bounds, fractionalize this matching. Give
 every vertex $v\ne r$ one unit of supply, and every tree edge
 $f\in T$ one unit of demand. The unit at $v$ can use an original
 arc $e=(u,v)$ up to capacity $q(e)$ and then reach any demand
-$f\in P_T(e)$. Equivalently, construct a flow network with
-three layers:
+$f\in P_T(e)$. The resulting three-layer network uses the arcs
 \begin{equation}
  s_v\xrightarrow{\ q(e)\ }y_e
  \xrightarrow{\ \infty\ }t_f,
@@ -182,7 +177,7 @@ three layers:
 Here $s_v$ must send one unit for each $v\ne r$, and $t_f$ must
 receive one for each $f\in T$. The flow value is $n-1$ if all
 supplies and demands can be satisfied. Let $h(e)$ be the total
-flow using $s_v\to y_e$; then
+flow using $s_v\to y_e$ when the test succeeds. Then
 \begin{equation}
  h(e)\le q(e),\qquad
  \sum_{e\in\delta^-(\{v\})}h(e)=1\ (v\ne r),\qquad
@@ -281,16 +276,19 @@ holds and the flow is feasible.
 
 \paragraph{Rounding the matching.}
 If the flow is feasible, decompose it into paths $s_v\to y_e\to t_f$,
-with weights $\gamma(v,e,f)$. Aggregate these over the arc labels:
-$x_{vf}=\sum_e\gamma(v,e,f)$. Each nonroot vertex supplies one unit
+with weights $\gamma(v,e,f)$. Sum over arc labels to get the weight
+$x_{vf}=\sum_e\gamma(v,e,f)$ of each pair. Each nonroot vertex supplies one unit
 and each tree edge receives one, so $x$ is a fractional perfect
 matching. Sample an integral perfect matching preserving its pair
 marginals $\Pr[(v,f)\text{ matched}]=x_{vf}$, by randomized
 bipartite matching rounding. Several original arcs may have
 contributed to the same pair. Save the fractional values $x_{vf}$
 before rounding, then for each matched pair $(v,f)$ choose its
-arc $e$ with probability
-$\gamma(v,e,f)/x_{vf}$.
+arc $e$ with probability $\gamma(v,e,f)/x_{vf}$.
+For example, if two arcs sent $1/6$ and $1/3$ to this pair,
+the pair is chosen with probability $1/2$. Conditional on that
+choice, pick the second arc with probability $2/3$. This restores
+its original $1/3$ contribution from this pair.
 Thus, for every original arc $e=(u,v)$,
 \[
  \Pr[e\in F]=\sum_{f:x_{vf}>0}x_{vf}\frac{\gamma(v,e,f)}{x_{vf}}
@@ -316,10 +314,10 @@ tree uniformly. Substituting the marginals in
 \paragraph{Keeping the network small.}
 An explicit network could have $\Theta(mn)$ arcs, since an
 original arc $e=(u,v)$ may be eligible for every tree edge on
-$P_T(e)$. We compress these relations using binary lifting. Root $T$
-and create a node for each dyadic ancestor path: the first $2^j$
-tree edges above a vertex $v$. A block of length one represents its
-tree edge directly; every larger block has arcs to its two halves,
+$P_T(e)$. We compress these relations using binary lifting. Above each vertex $v$, create a node for every block
+of $2^j$ successive tree edges starting at $v$ and going toward the
+root, provided there are that many edges. A block of length one
+represents its tree edge directly. Every larger block has arcs to its two halves,
 so its node can reach exactly the tree edges it represents.
 
 For each original arc $e=(u,v)$, find the lowest common ancestor
@@ -340,8 +338,12 @@ each node therefore yields only $O((m+n)\log n)$ path records in
 $\widetilde O(m)$ time. The first and last layers give the labels
 $(v,e,f)$ directly.
 
-For completeness, the matching can be rounded in near-linear work
-in this support size. Scan the fractional pairs, retaining a forest.
+\paragraph{Rounding in near-linear work.}
+A perfect matching with the right marginals might seem to require
+decomposing the entire fractional matching into integral ones.
+We need just one draw. A cycle of fractional pairs gives two ways
+to change the matching while keeping every row and column sum fixed.
+To find cycles, scan the fractional pairs and retain a forest.
 When a pair closes a cycle, add and subtract alternately around it.
 Let $\alpha,\beta>0$ be the distances to the first integral entry
 in the two directions. Move by $+\alpha$ with probability
@@ -397,8 +399,8 @@ $a\le\lambda$ and an explicit rooted cut $S$ of weight
 $C=w(\delta^-(S))\ge\lambda$. Initially take $a=0$ and
 $S=V\setminus\{r\}$, so $C\le mW$. At each iteration test
 $L=\lceil(a+C)/2\rceil$. If the flow-or-mix process finds a cut
-$S'$ below $L$, replace $S$ by $S'$ and $C$ by its weight;
-otherwise set $a=L$. Each correct test halves the search interval.
+$S'$ below $L$, replace $S$ by $S'$ and $C$ by its weight.
+Otherwise set $a=L$. Each correct test halves the search interval.
 When $a=C$, the stored cut is minimum.
 
 How many exchange steps should a test use? An initial interval of
@@ -419,7 +421,9 @@ lower-bound updates are correct.
 Then termination at $a=C$ proves optimality. The call count follows
 from the chosen $t$ and the network size from tree-path compression.
 To compute global min-cut, run the rooted algorithm in $G$ and its
-reversal with half the error probability, and return the lighter cut.
+reversal with half the error probability each. Complement the
+side returned in the reversal to recover its entering cut in $G$.
+Return the lighter of the two cuts.
 Replace infinity by $n$ and multiply the auxiliary capacities and
 demands by $L$. They are now integers bounded by $nmW$. For
 polynomially bounded weights, almost-linear maximum flow gives
@@ -468,6 +472,8 @@ the claimed time.
 
 At the author's request, OpenAI's GPT-6 Pro wrote this exposition of the
 reduction of Fleischmann, Li, Saranurak, and Wang~\cite{FLSW}.
+OpenAI Codex revised the tree update and the reconstruction of arc
+marginals.
 
 \begingroup
 \raggedright

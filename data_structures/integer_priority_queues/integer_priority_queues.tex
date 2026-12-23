@@ -47,11 +47,13 @@ simulating a constant number of words as one. An item keeps its
 identifier when its priority decreases. Ignore a decrease to the
 same priority. We first prove the bound in terms of $n$.
 
-Suppose we set aside the $8b$ smallest keys and let $p$ be the largest
-of them. When should we start looking for their replacements? An
-insertion or decrease can only increase the number of keys at most $p$.
-By the time fewer than $7b$ remain, we have had at least $b$ deletions
-to prepare the next smallest keys.
+Imagine keeping the $8b$ smallest keys in a separate list.
+The list changes while we prepare a refill. How long can we count
+on it? Save only its largest key $p$ for the argument. An insertion
+or a decrease can change \emph{which} keys occupy the first $8b$
+places, but neither can reduce the number at most $p$. To get below
+$7b$ such keys takes more than $b$ deletions. We can use those
+deletions to prepare the refill.
 
 Partition the key space into consecutive intervals $L_0,\ldots,L_h$
 in increasing order. Level $L_i$ has target size $8b_i$, where $b_0$
@@ -181,18 +183,20 @@ Choose a sufficiently large constant power of two $r_0$ and set
  r_{i+1}=2^{\lceil 1.1\log_2 r_i\rceil},\qquad
  b_i=r_i^5,\qquad T_i=r_i^4 .
 \]
-We can now insert or erase $T_i$ keys at scale $b_i$ in $O(T_i)$
-time. Moving to the right is cheap because the receiving level
-allows longer blocks and more rows. In the other direction a single
-block might exceed the new capacity, and a whole row might have no
-place to go. We will put the next refill into the smaller format
-\emph{before} the boundary moves.
+At scale $b_i$ we can insert or erase $T_i$ keys in $O(T_i)$
+time. Consider a refill across the boundary between $L_i$ and
+$L_{i+1}$. Sending keys to the right is cheap. The larger level
+accepts longer blocks and more rows. Coming back, even a single
+block may be too long. How much of $L_{i+1}$ must we convert
+\emph{before} the refill? The size lemma answers this question.
+At most $4b_i$ keys can move left, and they must be the smallest.
 
-For $i>0$, keep the smallest keys of $L_i$ in a collection of scale
-$b_{i-1}$, called its \emph{front}. The front holds at most $4b_{i-1}$
-keys. Keep the remaining keys in a collection of scale $b_i$, called
-its \emph{rear}. Thus the two collections meeting at a boundary have
-the same scale, as in Figure~\ref{fig:front}.
+Accordingly split each $L_i$ for $i>0$ into two collections.
+The \emph{front} holds its smallest keys, at most $4b_{i-1}$ of
+them, at scale $b_{i-1}$. The \emph{rear} holds the rest at
+scale $b_i$. Read Figure~\ref{fig:front} across the boundary.
+The rear on the left and the front on the right now agree on
+the format of a block.
 
 \begin{figure}[ht]
 \centering
@@ -220,12 +224,13 @@ by cutting and concatenating rows of the same scale.}\label{fig:front}
 Give a level one unit of work per insertion or erasure there.
 A decrease therefore gives two units, possibly to the same level.
 Only a deletion can reduce the number of keys below a fixed boundary.
-Give one additional unit per deletion to every level,
-even a level with no edits. These units must prepare up to $4b_i$
-keys at $L_{i+1}$ in the $b_i$ deletions guaranteed by
-Lemma~\ref{lem:size}. Each unit must therefore bring in four keys
-and replace up to one erased key. At $L_i$,
-process a batch every $T_i$ units by Algorithm~\ref{alg:batch}.
+There is a second clock. Give every level one additional unit
+whenever a key is deleted anywhere in the queue. Why pay even a
+level with no edits? Boundary $i-1$ may need up to $4b_{i-1}$ keys
+from the front of $L_i$. Lemma~\ref{lem:size} gives us at least
+$b_{i-1}$ deletions to prepare them. So each unit should supply
+four keys toward this request and cover at most one erasure. This explains the $5T_i$ in Algorithm~\ref{alg:batch}.
+Run it at $L_i$ after every $T_i$ units there.
 
 \begin{algorithm}[H]
 \caption{Processing a batch at $L_i$ for $i>0$}\label{alg:batch}
@@ -292,16 +297,19 @@ a dynamic fusion node~\cite{PT} on their separators locates the level
 of a key and updates a separator in constant time.
 
 \proofstep{Batches.}
-Perform the work of a full batch during the next $T_i$ units at its
-level, using constant time per unit. Log later edits separately. Give
-each insertion, including the insertion half of a decrease, a fresh list
-cell and retain it until its erasure is processed. Thus an erasure can
-name the cell even before it has been assigned a row. For example, if a key decreases twice while the first insertion
-is pending, the second erasure names the cell for the intermediate
-key. It cancels that insertion if both are in the same batch, and
-otherwise unlinks the cell once the earlier batch has assigned it
-a row. A check has to finish at most one running batch and one
-partial batch per level.
+A key may have disappeared by the time its insertion is processed.
+Give every insertion, including the insertion half of a decrease,
+its own list cell. An erasure names this cell even if it has no row
+yet. Retain the cell until that erasure is processed.
+
+Now spend constant time per unit at a level to process a full
+batch during the next $T_i$ units. Log later edits separately.
+Suppose an item decreases twice in quick succession. The second
+erasure names the intermediate cell. Within one batch it cancels
+the corresponding insertion. Across batches it unlinks the cell
+from the row the earlier batch assigned it. A boundary check
+therefore has at most one running batch and one partial batch to
+finish per level.
 
 \proofstep{Checks.}
 A check takes effect just after its scheduled update. While computing
@@ -325,9 +333,12 @@ $L_i$ exists and
 \[
                         t\equiv b_i/2+2^i\pmod{b_i}.
 \]
-For $i>0$ the computation takes $O(2^i T_{i+1})$ updates and logs
-at most that many events. Replay takes at most that many further slots
-since new events pay for themselves. As $4\cdot 1.1^2<5$ and
+For $i>0$ a boundary gets one slot every $2^{i+1}$ updates.
+Its $O(T_{i+1})$ slots of computation therefore span
+$O(2^i T_{i+1})$ updates. The log may now contain that many events.
+Replay empties it in at most that many additional slots because
+each new event pays for itself. We pay the spacing between slots
+a second time. Since $4\cdot1.1^2<5$ and
 $\log r_i=\Theta(1.1^i)$, the entire check lasts
 \[
   O(4^i T_{i+1}) = O\bigl(4^i r_{i-1}^{4\cdot 1.1^2}\bigr)
@@ -394,6 +405,8 @@ deletions from the two queues, completing the proof of Theorem~\ref{thm:main}.
 At the author's request, OpenAI's GPT-6 Pro simplified Thorup's integer
 priority queue~\cite{Thorup} and wrote the analysis and exposition
 presented here.
+OpenAI Codex revised the refill argument and the account of
+pending operations.
 
 \Needspace{10\baselineskip}
 \begingroup

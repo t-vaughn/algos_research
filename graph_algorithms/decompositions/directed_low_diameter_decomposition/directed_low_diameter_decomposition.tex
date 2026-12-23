@@ -68,14 +68,23 @@ The radius must also be random. For an arc of length $w$, the
 radii that put the tail just inside the out-ball and the head just
 outside span at most $w$. The danger is that the arc could face this
 risk at many centers. We give a whole batch of centers the same
-radius. Only the \emph{first} center reaching an endpoint in either
-direction gets to decide their order.
+radius. At the first contact with either endpoint we can decide
+whether this batch orders the endpoints backwards. If a single piece
+contains both, we defer the question to that piece.
 
 The factor multiplying $\ell_e/D$ is the \emph{loss}. We match the loss
 of Bringmann et al.~\cite{BFHL25}. Following
 Li~\cite{Li25} and Li, Mowry and Rao~\cite{LMR25}, we use larger
 samples of centers at smaller radii. Searching in both directions at
 each center lets us use the same rule in every recursive call.
+
+\paragraph{Which centers may continue?}
+Take the path $p\to q\to v$ with each length $3r/4$ and no other
+arcs. At radius $r$ the first center $p$ claims $q$ but misses $v$.
+If $q$ is the next center in this batch, let it claim $v$ anyway.
+This keeps the list of centers that can reach $v$ independent of
+the order in which we try them. At a batch boundary we start over
+on the unclaimed vertices. Then $q$ is gone.
 
 \paragraph{The batches.}
 Set $k_i=2^{2^i}$ for $i\ge0$. Let $L$ be the least positive integer
@@ -106,10 +115,12 @@ still unclaimed vertices in the order
 \[
  \text{in only},\quad\text{both},\quad\text{still unclaimed},\quad\text{out only}.
 \]
-Later centers refine only the unclaimed part. Thus if $p$ acts
-before $q$, the in-only piece of $p$ precedes that of $q$, whereas
-the out-only piece of $p$ comes \emph{after} that of $q$. Recursion
-refines the one-sided pieces.
+Later centers refine only the unclaimed part. Thus the in-only pieces
+appear in processing order, and the out-only pieces in reverse.
+On the path above, the final order is $p,v,q$. The arc $q\to v$
+goes backwards even though $q$ claimed $v$. The earlier center $p$
+had already put $q$ after all the still unclaimed vertices.
+Recursion refines the one-sided pieces.
 Delete exactly the backward arcs in the final order. The last batch samples
 all of $S$, so each remaining vertex is claimed at the latest by itself.
 A center cannot belong to either of its own one-sided pieces. Every recursive call
@@ -149,13 +160,16 @@ $u$ is out-only, so is $v$. If $v$ is in-only, so is $u$. And if one
 endpoint is two-way, the other cannot remain unclaimed. Both intervals have
 length at most $w$ by the triangle inequality.
 
-Here the distance of $p$ to the target is
+Which ranking makes the first contact a record? Ranking by
+$d(p,u)$ alone misses a center reached first by $v$. Use the
+minimum of all four distances
 \[
- \min\{d(p,u),d(p,v),d(u,p),d(v,p)\}.
+       \min\{d(p,u),d(p,v),d(u,p),d(v,p)\}.
 \]
-The first center touching either endpoint must be a record. Any
-center with an earlier rank has distance no larger and would also
-touch an endpoint. The records are independent of the radius.
+Any center with an earlier rank than $p$ could also touch an
+endpoint at the chosen radius. Thus the first to do so precedes
+all centers of earlier rank in the sample order. It is a record.
+We can expose \emph{all} records before drawing the radius.
 Each has at most $2w$ of bad radii in an interval of width $D/(2L)$. Thus
 \[
  \pr[\text{arc forced backward in this batch}\mid\text{past}]
@@ -172,13 +186,14 @@ A search need only visit vertices at which it strictly improves this distance.
 Indeed, if an earlier center reaches a vertex at least as cheaply, it can
 follow the same suffix of any shortest path.
 
-In each direction, save the index of the first center that gives the
-vertex a finite distance, using infinity if there is none. The earlier
-index wins. Equal finite indices make the vertex two-way. If centers 2 and 5
-first reach the vertex in the outward and reverse searches,
-respectively, it belongs to the out-only piece of center 2. A still
-closer center can improve the search distance without changing
-either first index. Two infinite indices leave the vertex unclaimed.
+Each direction therefore needs two entries at a vertex. Update
+the distance on every improvement. Record the center index only
+on the first improvement, leaving it infinite if there is none.
+Compare the two indices after both passes. Two infinities leave the
+vertex unclaimed, equal finite indices make it two-way, and otherwise
+the earlier index wins in its direction. On the path, $q$'s own
+outward search lowers its distance to zero and reaches $v$.
+The first outward index at $q$ still belongs to $p$.
 For a fixed vertex, every improvement is a record, now for the distance from
 a center to this vertex in the search graph. Each improvement scans its
 incident arcs in that direction once. Thus the expected number of scans per
@@ -242,10 +257,16 @@ Choose an absolute constant $i_0$ large enough that
 $\sum_{i\ge i_0} k_i e^{-\sqrt{k_{i-1}}}\le 1/4$.
 Choose a constant $0<\delta<1/4$ so small that
 $\sum_{i<i_0}4\delta k_i\le 1/4$.
-By the two bounds, with probability at least $1/2$ every early piece has
-size at most $(1-\delta)N$ and every late piece has size at most
-$N/\sqrt{k_{i-1}}$ in its batch $i$. Here we count only one-sided pieces.
-In particular $\E[\log(N/N')]\ge \tfrac12\log(1/(1-\delta))$.
+Outside these two exceptional events every early one-sided
+piece has size at most $(1-\delta)N$. In a late batch $i$, use
+$x=1/\sqrt{k_{i-1}}$ in \eqref{late}. Then the size bound is
+\[
+          N/\sqrt{k_{i-1}}=N/k_i^{1/4}
+\]
+because $k_i=k_{i-1}^2$. Either kind of piece has size at most
+$(1-\delta)N$ on this event of probability at least $1/2$.
+Finishing sets $N'=1$ and also meets this bound.
+Thus $\E[\log(N/N')]\ge\tfrac12\log(1/(1-\delta))$.
 
 For $J=i\ge i_0$, we have $\log(N/N')\ge \tfrac14\log k_i$
 unless the late size bound fails in batch $i$. This also holds when $v$
@@ -257,8 +278,10 @@ finishes, since reaching batch $i$ requires $N>k_{i-1}$. Thus
 The last two terms are absolute constants, proving \eqref{progress}.
 Along the calls containing $v$, the logarithmic decreases sum to $\log n$.
 Taking expectations gives $O(\log n)$ total expected charge per vertex.
-For each arc $e=u\to v$, every batch in which it is still at risk
-charges $\log k_i$ to $u$. Thus
+For each arc $e=u\to v$, we know at the \emph{start} of a batch
+whether both endpoints remain together in $U$. On this event the
+batch charges $\log k_i$ to $u$. Multiply the conditional separation
+bound by this event's indicator, take expectations and sum. Thus
 \[
  \pr[e\in F]\le O(L\ell_e/D)\,\E[\text{total charge to }u]
     =O(\log n\log\log(4n))\,\ell_e/D.
@@ -322,8 +345,14 @@ For $0<a<1/4$, convexity gives
  \E[k_J^a X]\le (1-4a)\E[X]+4a\E[k_J^{1/4} X]\le 1
 \]
 for a sufficiently small absolute constant $a>0$.
-Multiplying along a vertex's calls by successive conditioning, the $X$ factors
-telescope to $1/n$. Hence $\E[\exp(a\sum\log k_J)]\le n$.
+Iterate this inequality along a vertex's calls, using a
+factor one after it finishes. The product of the $X$ factors is
+exactly $1/n$, since we started at $n$ and end at one. Hence
+\[
+ \frac1n\E\exp\left(a\sum_{\rm calls}\log k_J\right)\le1 .
+\]
+The charge includes all earlier batches as well, but in each call
+it is less than $2\log k_J$.
 Markov's inequality and a union bound give total charge $O(\log n)$
 simultaneously for all vertices with high probability.
 
@@ -351,7 +380,8 @@ on word operations with high probability.
 \section*{AI Methodology}
 
 At the author's request, OpenAI's GPT-6 developed the algorithm,
-analyzed it, and wrote this paper.
+analyzed it, and wrote this paper. OpenAI Codex revised the explanation
+of center order, search records and conditional charges.
 
 \bibliographystyle{alpha}
 \bibliography{references}

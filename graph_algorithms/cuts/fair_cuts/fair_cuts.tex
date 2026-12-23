@@ -132,12 +132,10 @@ Only the application at the end needs a construction of $R$.
 
 Assume $s$ and $t$ are connected. Otherwise return the component
 of $s$ and the zero flow. Write $b=\one_s-\one_t$ and
-$d(X)=\sum_{v\in X}d(v)$. A cut of capacity $100$ and a flow of value $99$ certify a good
-approximation to the minimum cut. They say little about fairness.
-The missing unit could all be on one unit edge, leaving it unused.
-To rule this out we measure the shortfall in units of the
-\emph{smallest edge}. For a source side $S$ and a flow $|f|\le c$,
-the \emph{slack}
+$d(X)=\sum_{v\in X}d(v)$. A cut of capacity $100$
+and a flow of value $99$ can leave a whole unit edge unused.
+To control every edge, measure the shortfall in units of the
+\emph{smallest edge}. For a source side $S$ and $|f|\le c$, the slack
 \[
                     \Phi=\delta(S)-(Bf)(S)
 \]
@@ -147,41 +145,46 @@ at least a $1-\omega$ fraction of \emph{every} crossing capacity
 to be used outwards.
 
 \paragraph{An exact step.}
-If the cut were minimum and the flow conserved, we could hope to
-send another $\Phi$ units. Asking for the entire amount has a
-drawback. If we fail by a tiny margin, the new cut might improve
-the old one by just that margin. Following Li and Li~\cite{LL25faircuts},
-ask for half, $a=\Phi/2$. Specifically, seek a replacement flow
+If the cut were minimum and the flow conserved, we could send
+another $\Phi$ units. How much should we request when we know
+neither of these things? For $0<a\le\Phi$, seek a replacement flow
 $f'$ in the original graph with
 \begin{equation}\label{eq:replacement}
                      Bf'=d:=Bf+ab,\qquad |f'|\le c .
 \end{equation}
-Success halves the slack on $S$. Otherwise max-flow/min-cut
+Success leaves slack $\Phi-a$ on $S$. Otherwise max-flow/min-cut
 gives a set $X$ with $d(X)>\delta(X)$, so
 \[
            0\le \delta(X)-(Bf)(X)<a\,b(X).
 \]
-It follows that $X$ is itself a source side with less than
-half the old slack. This argument only uses the capacity bounds
-on $f$. It still works when the old flow violates conservation.
+Thus $b(X)=1$, so $X$ is itself a source side with slack below $a$
+for the \emph{old} flow. Either answer leaves slack at most
+$\max\{\Phi-a,a\}$. Balancing the two terms gives the half request
+$a=\Phi/2$ of Li and Li~\cite{LL25faircuts}. The argument only used
+the capacity bounds on $f$. It still works if $f$ violates conservation.
 
 \paragraph{Allowing errors.}
 Start with $S=\{s\}$ and $f=0$. Keep the correction demand $e$,
 initially zero, so that $Bf+e$ is a nonnegative multiple of $b$.
-In the next test we again use $d=Bf+ab$. We leave $e$ out of
-the request, so that a violated cut still certifies progress by the
-exact argument above. If a replacement misses its target by
+Why not request $Bf+e+ab$ to fix everything in one step?
+A violated set $X$ would give only
+$\delta(X)-(Bf)(X)<e(X)+a\,b(X)$. A positive $e(X)$ could
+explain the violation even when $b(X)=0$. Keep the request
+$d=Bf+ab$ instead. The exact cut argument then still applies.
+If a replacement misses its target by
 $h=d-Bf'$, the two changes are
 \begin{equation}\label{eq:two-changes}
                   e'=e+h,\qquad \Phi'=\Phi/2+h(S).
 \end{equation}
 Indeed $Bf'+e'=Bf+e+ab$. The target rises by $a$ even if
-$h(S)>\Phi/2$ makes the slack \emph{increase}. We therefore have
-two different uses for an error bound. The current cut cares
-about $h(S)$ relative to $\Phi$. Restoring conservation at the end
-cares about the congestion of routing the \emph{sum} of the errors.
-For instance, opposite errors on successive replacements cancel
-in the repair, even if we changed the cut between the two replacements.
+$h(S)>\Phi/2$ makes the slack \emph{increase}. For this step we need to bound $h(S)$ relative to $\Phi$.
+For the final repair we need to bound the congestion of routing
+the \emph{sum} of the errors.
+For example, suppose the first error is $\one_u-\one_v$ with $u$
+inside and $v$ outside the cut. It adds one to the slack. After a
+cut change both vertices might be inside, so an opposite error
+on the next replacement contributes zero to that cut's slack.
+The two errors still cancel exactly in the final repair.
 
 \paragraph{Pricing the slack.}
 Allow a loss of $\omega c_i$ on each crossing edge before repair
@@ -193,8 +196,9 @@ $\Delta=\omega c_{\min}$ and repair congestion at most $\omega$.
 
 Since an exact step halves the slack,
 measure the work left by $\log(1+\Phi/\Delta)$.
-While $\Phi>\Delta$, a violated cut decreases this quantity by at
-least $\log(4/3)$. For a replacement, \eqref{eq:two-changes}
+While $\Phi>\Delta$, a cut answer replaces $\Phi$ by at most
+$\Phi/2$. Since $(\Phi/2+\Delta)/(\Phi+\Delta)\le3/4$, this saves
+at least $\log(4/3)$. For a replacement, \eqref{eq:two-changes}
 and $\log x\le x-1$ give
 \begin{equation}\label{eq:price}
         \log\frac{\Phi'+\Delta}{\Phi+\Delta}
@@ -217,15 +221,12 @@ such that $h=d-Bf'$ satisfies
          \le\tfrac18+\log\frac{\pi'_i}{\pi_i}
                           \qquad\text{for every }i.
 \end{equation}
-The coefficient of $h(S)$ matches \eqref{eq:price}. Adding the
-two inequalities will eliminate the error on the current cut.
-The remaining error on row $i$ can accumulate only as fast as
-$\log\pi_i$ grows. Starting uniformly leaves just $\log p$ room
-for this growth. Together with the initial slack this gives a
-bound $L$ on the final
-$\lambda\|Re\|_\infty$. Since the repair algorithm of~\cite[Lemma~7]{congestion_approximators} routes
-$e$ at congestion $3Q\|Re\|_\infty$, choose $\lambda$ to make
-$3QL/\lambda\le\omega$.
+Substituting \eqref{eq:test} into \eqref{eq:price} leaves $1/8$
+for progress. On any fixed row the log probabilities telescope
+to at most $\log p$ from a uniform start. Together with the initial
+log slack this gives a budget $L$ for $\lambda\|Re\|_\infty$.
+By~\cite[Lemma~7]{congestion_approximators}, we can route $e$
+at congestion $3Q\|Re\|_\infty$, so we need $3QL/\lambda\le\omega$.
 
 \begin{algorithm}[H]
 \caption{A fair cut from a congestion approximator}\label{alg:trial}
@@ -253,11 +254,10 @@ Combining \eqref{eq:price} with \eqref{eq:test} gives
        \le -\tfrac18+\log\frac{\pi'_i}{\pi_i}.
 \]
 This also holds on a cut answer, since $e$ and $\pi$ stay
-fixed. Keep the same row $i$ throughout the sum. Then the errors
-add to $(Me_k)_i$ and the log probabilities telescope. Maximizing
-separately at each step would lose both cancellations.
-Sum over $k$ steps, using $\pi_i^{(0)}=1/p$ and
-$\pi_i^{(k)}\le1$. Taking the maximum over the signed rows gives
+fixed. Sum over $k$ steps for the row attaining $\|Re_k\|_\infty$
+at the \emph{end} of this prefix. Its errors add to $(Me_k)_i$,
+and $\log(\pi_i^{(k)}/\pi_i^{(0)})\le\log p$. Changing rows
+during the sum would lose both cancellations. We obtain
 \begin{equation}\label{eq:budget}
         k/8+\log(1+\Phi_k/\Delta)+\lambda\|Re_k\|_\infty
                       \le L.
@@ -266,15 +266,10 @@ All three terms are nonnegative. Thus we finish within $8L$
 steps. The repair in the last step has congestion at most
 $3Q\|Re\|_\infty\le3QL/\lambda\le\omega$.
 
-At termination every crossing edge carries at least
-$(1-\omega)c_i$ outwards. The correction restores conservation
-and can cost at most $\omega c_i$ on any edge. Scaling down by
-$1+\omega$ makes the flow feasible and leaves at least
-\[
-            \frac{1-2\omega}{1+\omega}c_i
-                           \ \ge\ \frac{c_i}{1+\rho}
-\]
-outwards on each crossing edge by our choice of $\omega$.
+Each crossing edge carries at least $(1-\omega)c_i$ outwards.
+The repair restores conservation and costs at most $\omega c_i$ on
+each edge. Scaling by $1/(1+\omega)$ restores feasibility and
+leaves at least $(1-2\omega)c_i/(1+\omega)\ge c_i/(1+\rho)$ outwards.
 
 \paragraph{Time for a fair cut.}
 For $\rho\ge(m+2)^{-2}$, the capacity assumption gives
@@ -326,7 +321,8 @@ with probability at most $(m+2)^{-a}$ for any fixed $a>0$.
 The AI Methodology section of \emph{Cut--Matching with
 Attenuation}~\cite{cut_matching} describes how AI was used in the original
 work. OpenAI's GPT-6 Pro further simplified and improved the fair-cut
-algorithm and wrote this version.
+algorithm and wrote this version. OpenAI Codex revised the derivation of
+the request size and the error budget.
 
 \begingroup
 \raggedright

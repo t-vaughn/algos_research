@@ -66,14 +66,17 @@ retained rows. We store dense matrices.
 
 \section{When to discard a vector}
 
-Keep both gaps
+What would justify keeping the next vector? A direction in
+which the lower approximation is about to fail. Raising that
+vector's weight buys room in this direction but spends some of the
+room below the upper bound. Track both gaps
 \[
              U=(1+\eps)G-S,\qquad V=S-(1-\eps)G
 \]
-positive definite on $\im G$. We want a way to count the rows we keep.
-A small gap can force us to keep the next vector. If keeping it widens
-the gap, the same reason for keeping a vector should become less pressing.
-We measure the two gaps together by $\Phi=\pd U\,\pd V$.
+and keep them positive definite on $\im G$. We want a single
+quantity that can pay for every retention. Try the product of
+the two determinants on this span, $\Phi=\pd U\,\pd V$.
+The next decision will use only its growth factor.
 
 Discard zero vectors. Keep a vector outside the old span with weight one.
 For a nonzero arrival $a$ in the old span, put
@@ -89,12 +92,13 @@ $(z-1+\eps)aa^\top$. By the determinant lemma the factor of growth is
 Positivity of the individual factors is equivalent to preserving both
 gaps on the span, by conjugating each update by the old inverse square root.
 
-Keeping $a$ at weight one always increases the product, since
-$F(1)\ge1+\eps s$. We want a gain of order $\eps^2$ each time we
-retain a vector. This already works for $s\ge\eps$, so take $z=1$
-in that case. For $s<\eps$, first try discarding the vector.
-If this would decrease the product, we must make the gain larger
-by giving $a$ \emph{more} than unit weight. The rule is
+For arrivals in the old span, aim for a factor $1+\Omega(\eps^2)$
+whenever we keep one and no decrease when we discard it. At unit weight both gaps widen
+and $F(1)\ge1+\eps s$. Thus for $s\ge\eps$ simply set $z=1$.
+
+For $s<\eps$ check $F(0)$ first. Even equality lets us discard.
+If the test fails, unit weight may earn too little to count the
+retention. Give the vector extra weight according to
 \[
             z=\begin{cases}
              0 & F(0)\ge1,\\
@@ -128,12 +132,15 @@ by a factor of at least $1+3\eps^2/4$.
 
 \section{When the rank increases}
 
-Suppose the new vector has component $b\ne0$ orthogonal to the old
-span. Both gaps gain $\eps aa^\top$. In an orthonormal basis extended
-by $b/\|b\|$, subtracting multiples of the last row and column leaves
-the old gap and the scalar $\eps\|b\|^2$. Thus $\Phi$ changes by a
-factor $\eps^2\|b\|^4$. These factors may be tiny individually.
-Their product is $\eps^{2r}\det(B^\top B)^2$ by Gram--Schmidt.
+At an arrival outside the span the old determinant lemma
+misses one dimension. Write $b$ for the new vector's component
+orthogonal to the old span. We use weight one, so both gaps gain
+$\eps aa^\top$. Append $b/\|b\|$ to the old basis. Eliminating
+the last row and column gives a pivot $\eps\|b\|^2$ and restores
+the old gap exactly. The two determinants together pick up
+$\eps^2\|b\|^4$. A single pivot can be arbitrarily small. Keep
+them all in the product. Gram--Schmidt then gives
+$\eps^{2r}\det(B^\top B)^2$.
 
 If $k$ rows have been kept, we conclude
 \[
@@ -183,10 +190,13 @@ setting
 \[
      P=\log\frac{\Phi}{\eps^{2r}(\pd G)^2}.
 \]
-It starts at zero, never exceeds zero and is unchanged on a rank
-increase. For an edge in the span the denominator of the fraction
-grows by $(1+t)^2$. Can keeping the edge pay for that entire increase?
-Put $y=G^\dagger a$. By Cauchy--Schwarz,
+A rank increase changes numerator and denominator by the same
+factor. In the old span, the denominator grows by $(1+t)^2$.
+The potential starts at zero and never exceeds zero. To charge
+only the small arrivals, we must first show that a large one
+never lowers it. How can we compare $t$ with the two quantities
+$u,v$ used in the decision? Test both inverse forms on the
+\emph{same} voltage $y=G^\dagger a$. Cauchy--Schwarz gives
 \[
   u\,y^\top Uy\ge (a^\top y)^2=t^2,\qquad
   v\,y^\top Vy\ge t^2.
@@ -198,12 +208,14 @@ one and
 \[
  F(1)=1+\eps s+\eps^2uv\ge(1+t)^2 .
 \]
-These arrivals cannot decrease $P$.
-For $t<\eps^2$, the previous proof gives
+Thus the potential cannot drop on a large arrival. On a small
+one, $t<\eps^2$, the numerator earns at least $\eps^2/2$ in
+logarithm whenever we retain the edge, and the denominator costs
+$2\log(1+t)\le2t$ whether we retain it or discard it. Hence
 $\Delta P\ge (\eps^2/2)\mathbf 1_{\{z>0\}}-2t$.
-Since $P$ ends nonpositive, the number of retained edges with
-$t<\eps^2$ is at most $4\sum_{t_i<\eps^2} t_i/\eps^2$. Charging
-each other edge one unit gives
+Summing from $P=0$ to $P\le0$ bounds the small retained count by
+$4\sum_{t_i<\eps^2}t_i/\eps^2$. Charge each other arrival one unit,
+including rank increases. This gives
 \[
         k\le 4\sum_i\min\{1,t_i/\eps^2\}.
 \]
@@ -252,6 +264,8 @@ with advance knowledge of the stream.
 At the author's request, OpenAI's GPT-6 developed the deterministic
 rule and its analysis from the online barriers of Cohen, Musco and
 Pachocki, and wrote this note.
+OpenAI Codex revised the derivation of the retention rule and the
+count at rank increases.
 
 \bibliographystyle{alpha}
 \bibliography{references}

@@ -33,273 +33,257 @@
 \maketitle
 For an $n$-vertex directed graph, the all-pairs shortest paths (APSP)
 problem asks for every ordered pair's distance, with value $+\infty$
-when no path exists. Let $\kappa\ge1$ be the constant in the
+when no path exists. We count exact additions, subtractions and
+comparisons of reals and operations on words of $O(\log n)$ bits, with uniform random words available.
+Let $\kappa\ge1$ be the constant in the
 selected-entry bound~\eqref{eq:apsp-selected-bound} below.
 
 \begin{theorem}
 \label{thm:apsp-from-selected}
-There is a Las Vegas algorithm for APSP in directed graphs with
+There is a Las Vegas algorithm for APSP in simple directed graphs with
 arbitrary real edge weights and no negative cycles, with expected running time
 \[
 \widetilde O\bigl(n^{3-1/(16\kappa+2)}\bigr).
 \]
 \end{theorem}
 
-\section{Finding the candidates that beat a sample}
+For a multigraph, first keep only the lightest arc for each ordered
+pair of distinct vertices. This takes $O(m+n^2)$ time. Loops can
+be discarded because there are no negative cycles.
+
+\section{Which middle vertices can we skip?}
 \label{subsubsec:apsp}
-\begin{proof}
-In one distance squaring we try every possible middle vertex
-for each ordered pair. We will group the middle vertices and take
-the minimum of the answers from all groups. Within one group of
-$d$ vertices this is a thin min-plus product,
-\[
-C_{ij}=\min_{k\in[d]}\{A_{ik}+B_{kj}\},\qquad
-A\in\mathbb R^{n\times d},\quad B\in\mathbb R^{d\times n}.
-\]
-Scanning all $d$ candidates for each pair costs $n^2d$. To save a
-factor $t$, write $d=rt\le n$ and budget $O(n^2r)$ for the scans. We take
-$t\ge2$ integral and $r$ a multiple of $t$. We will choose $r$ once
-we know the cost of locating the candidates worth scanning.
 
-\paragraph{Sampling and recovery.}
-Choose a uniformly random $r$-element set $S\subseteq[d]$. For each
-output pair $(i,j)$, compute its best sampled candidate
+Squaring a distance matrix tries every possible middle vertex
+for every pair. Group the middle vertices, solve each group
+separately and take the entrywise minimum. For a group of size
+$d\le n$ the problem is a thin min-plus product
 \[
-p_{ij}\in\arg\min_{k\in S}\{A_{ik}+B_{kj}\},
+ C_{ij}=\min_{k\in[d]}\{A_{ik}+B_{kj}\},\qquad
+ A\in\mathbb R^{n\times d},\quad B\in\mathbb R^{d\times n}.
 \]
-using $O(n^2r)$ time in total. Reusing the \emph{same} sample for all pairs lets us split the
-output table into at most $r$ lists, one for each possible winner.
-Once we fix the winner, every test against that winner will reduce
-to comparing one row value with one column value.
+We use finite entries throughout. Section~\ref{sec:distances}
+explains how to recognize unreachable pairs.
 
-Call $k$ an \emph{improvement} for $(i,j)$ if
-$A_{ik}+B_{kj}<A_{i,p_{ij}}+B_{p_{ij},j}$, and let $q_{ij}$
-count its improvements. Order the $d$ candidates by value, breaking
-ties by index. The $r$ sampled positions divide the remaining
-$d-r$ positions into $r+1$ gaps, including those before the first
-and after the last. Each tuple of nonnegative gap sizes summing to
-$d-r$ specifies exactly one sample. By symmetry each gap has
-expected size $(d-r)/(r+1)$. Every improvement precedes the first sampled
-position, so
+Scanning every candidate costs $n^2d$. To save a factor of $t$,
+write $d=rt$ and allow $r$ inspections per pair on average, up to
+a constant. Take $t\ge2$ integral and $r$ a multiple of $t$. What
+can we learn by spending this much on a sample?
+
+Choose a uniform $r$-element subset $S$ of $[d]$, for instance by
+taking the first $r$ positions of a random permutation. Find
+\[
+ p_{ij}\in\arg\min_{k\in S}\{A_{ik}+B_{kj}\}
+\]
+for each pair in $O(n^2r)$ total time. Break ties by index.
+Call $k$ an \emph{improvement} if it strictly beats this sampled
+winner at $(i,j)$. Write $q_{ij}$ for the number of improvements.
+
+Fix one pair and order its $d$ candidates by value, breaking ties
+as before. The sampled positions cut the remaining $d-r$ positions
+into $r+1$ gaps, including the gaps at the two ends. Each tuple
+of nonnegative gap sizes summing to $d-r$ specifies exactly one
+sample. By symmetry the first gap has expected size $(d-r)/(r+1)$.
+It contains every improvement, possibly along with some ties. Hence
 \begin{equation}
-\mathbb E[q_{ij}]\le\frac{d-r}{r+1}<\frac dr=t,
-\qquad
-\mathbb E\sum_{i,j}q_{ij}\le n^2t.
-\label{eq:apsp-improvement-bound}
+ \mathbb E q_{ij}\le\frac{d-r}{r+1}<t,\qquad
+ \mathbb E\sum_{i,j}q_{ij}\le n^2t.
+ \label{eq:apsp-improvement-bound}
+\end{equation}
+This holds even though we use the \emph{same} sample for every pair.
+
+So we can afford to inspect $b=r/t$ candidates per improvement.
+Partition $[d]$ into $d/b=t^2$ fixed blocks $K$ of size $b$.
+Call $K$ \emph{active} for a pair if it contains an improvement.
+It suffices to know one bit per pair and block. Given these bits,
+scan each active block once and take the minimum of the sampled
+answer and all values inspected. Every possible improvement is covered,
+and several improvements in the same block still cost just one scan.
+The expected total scan time is
+\begin{equation}
+ O\left(b\,\mathbb E\sum_{i,j}q_{ij}\right)=O(n^2bt)=O(n^2r).
+ \label{eq:apsp-inspection}
 \end{equation}
 
-We can therefore afford to inspect $r/t$ candidates for every
-improvement. This suggests looking for whole blocks at a time.
-Partition $[d]$ into $t^2$ fixed blocks $K$ of size $b=r/t$.
-A block is \emph{active} for $(i,j)$ when it contains an improvement.
-Once we know the active blocks, we inspect every candidate in each
-such block and take the minimum together with the sampled candidate.
-This gives the exact minimum, since any candidate that could beat it
-lies in an active block. Each active block contains at least one
-improvement, so \eqref{eq:apsp-improvement-bound} bounds the expected
-inspection time by
-\begin{equation}
-O\left(b\,\mathbb E\sum_{i,j}q_{ij}\right)
-=O(n^2bt)=O(n^2r).
-\label{eq:apsp-inspection}
-\end{equation}
-How can we test the blocks without scanning all their candidates?
-For a fixed $p\in S$, we need answers only for the pairs whose sampled
-winner is $p$. These sets of pairs partition the output, so we can
-afford many products if their cost depends on how few entries we ask for.
+\paragraph{What the shared sample buys.}
+How can we find these bits more cheaply than scanning all blocks?
+For each $p\in S$ form the list
+\[
+ W_p=\{(i,j):p_{ij}=p\},\qquad w_p=|W_p|.
+\]
+Fixing $p$ lets us separate a test on a pair into one row value
+and one column value. It also creates a danger. For every block
+we could end up building $r$ tables of answers, at a cost of
+$r n^2$ per block just to write them down. But we need only $w_p$
+entries from table $p$, and these counts sum to $n^2$.
 
-We use the square-output case of Theorem~1 in
+We will express each table using an ordinary product with a short
+list of corrections. We use the square-output case of Theorem~1 in
 \emph{Selected-Entry Matrix Multiplication}~\cite{selected_entry_matrix_multiplication}
-with $\tau=1/8$. For a constant $\kappa\ge1$, if $D^\kappa\le n$, any
-$w$ specified entries of $XY$, for $X\in\mathbb Z^{n\times D}$ and
-$Y\in\mathbb Z^{D\times n}$ with polynomially bounded entries, take time
+with $\tau=1/8$. For a constant integer $\kappa\ge1$, if $D^\kappa\le n$,
+any $w\ge1$ distinct specified entries of $XY$, for
+$X\in\mathbb Z^{n\times D}$ and $Y\in\mathbb Z^{D\times n}$
+with polynomially bounded entries, can be found deterministically in time
 \begin{equation}
-\widetilde O\bigl(nD^\kappa+nD^{1/8}\sqrt w\bigr).
-\label{eq:apsp-selected-bound}
+ \widetilde O\bigl(nD^\kappa+nD^{1/8}\sqrt w\bigr).
+ \label{eq:apsp-selected-bound}
 \end{equation}
-To use this bound with arbitrary real weights, we turn the comparisons
-into products of Boolean matrices, adapting the construction of
-Karingula and Lovett~\cite{KL26}.
+The first term charges for each product we start. The second lets us
+save on products for which we need few entries. We will need both
+terms when choosing the sample size.
 
-\paragraph{Compressing comparisons.}
-Fix a possible sampled candidate $p\in S$ and an index $k\in[d]$.
-For this $p,k$, the test that $k$ improves $p$ separates as
+\section{Counting strict improvements with integer products}
+\label{sec:detect}
+
+The distances are real. We adapt the comparison construction
+of Karingula and Lovett~\cite{KL26} to supply the integer inputs
+of~\eqref{eq:apsp-selected-bound}. Fix $p\in S$ and $k\in[d]$.
+To decide if $k$ beats $p$, compare
 \begin{equation}
-A_{ik}+B_{kj}<A_{ip}+B_{pj}
-\quad\Longleftrightarrow\quad
-\underbrace{A_{ik}-A_{ip}}_{x_i}
-<\underbrace{B_{pj}-B_{kj}}_{y_j}.
-\label{eq:apsp-separate}
+ A_{ik}+B_{kj}<A_{ip}+B_{pj}
+ \quad\Longleftrightarrow\quad
+ \underbrace{A_{ik}-A_{ip}}_{x_i}
+ <
+ \underbrace{B_{pj}-B_{kj}}_{y_j}.
+ \label{eq:apsp-separate}
 \end{equation}
-Thus we need the comparison matrix
-$M^{p,k}_{ij}=[x_i<y_j]$, formed from one list of row values
-and one list of column values. There are $rd$ such matrices, so
-we can spend $O(n^2/d)$ per matrix on explicit comparisons. This
-allows $O(n/d)$ exceptional columns per row.
+We have $rd$ such comparisons of two lists. Dividing our $n^2r$
+budget among them allows $O(n^2/d)$ exceptional pairs for each $p,k$.
+We can spend that evenly, allowing $O(n/d)$ exceptions per row.
+So sort the $2n$ tagged values
+and cut the order into $d$ consecutive buckets of size at most
+$\lceil 2n/d\rceil$.
 
-Sort the $2n$ tagged values $x_i$ and $y_j$ in nondecreasing order,
-placing every $y$-item before every $x$-item when their values are equal.
-Partition the resulting order into $d$ consecutive buckets of size at
-most $s=\lceil 2n/d\rceil$. Let $\alpha_i$ and $\beta_j$ denote the
-bucket indices of $x_i$ and $y_j$, respectively.
-
-What if a run of equal values straddles a bucket boundary?
-The tie rule puts every $y$ of that value before every $x$, so
-a tie can never give $\alpha_i<\beta_j$. Thus for items in
-different buckets the comparison of bucket numbers gives the
-\emph{strict} comparison of the values. Within a bucket we still
-need the original values. In symbols,
+Let $\alpha_i,\beta_j$ be the buckets of $x_i,y_j$. We would like
+to certify $x_i<y_j$ when $\alpha_i<\beta_j$. A run of equal
+values may cross a bucket boundary. Put \emph{all} the $y$-items
+of that value before any of its $x$-items. This rules out a false
+positive across the boundary. For two values in the same bucket,
+test them directly. In symbols,
 \begin{equation}
-[x_i<y_j]
-=[\alpha_i<\beta_j]
- +[\alpha_i=\beta_j]\,[x_i<y_j].
-\label{eq:apsp-bucket-identity}
+ [x_i<y_j]=[\alpha_i<\beta_j]+
+ \underbrace{[\alpha_i=\beta_j]\,[x_i<y_j]}_{E^{p,k}_{ij}}.
+ \label{eq:apsp-bucket-identity}
 \end{equation}
-Only comparisons within a bucket need to be checked explicitly.
+For each $x_i$, enumerate the $y_j$ in its bucket and list the
+ones that pass. Over all $p,k$ we examine
+$O(rd\cdot n^2/d)=O(n^2r)$ pairs.
 
-To express the first term as a matrix product, define the Boolean
-matrices
+For the first term of~\eqref{eq:apsp-bucket-identity}, row $i$
+can simply select row $\alpha_i$ of a table of column tests. Set
 \[
-U^{p,k}_{i,h}=[\alpha_i=h],
-\qquad
-V^{p,k}_{h,j}=[h<\beta_j],
-\qquad h\in[d].
+ U^{p,k}_{i,h}=[\alpha_i=h],\qquad
+ V^{p,k}_{h,j}=[h<\beta_j],\qquad h\in[d].
 \]
-Each row of $U^{p,k}$ has exactly one nonzero, so
-$(U^{p,k}V^{p,k})_{ij}=[\alpha_i<\beta_j]$. Defining
-\[
-E^{p,k}_{ij}=[\alpha_i=\beta_j]\,[x_i<y_j],
-\]
-we obtain the identity
+Then $(U^{p,k}V^{p,k})_{ij}=[\alpha_i<\beta_j]$. To count
+improvements across a block $K$, we need the \emph{sum} of these
+products. A single product suffices. Concatenate the $U$ matrices
+horizontally and stack the $V$ matrices vertically, both in the
+same order of $k\in K$. The resulting matrices $X^{p,K},Y^{p,K}$
+have entries in $\{0,1\}$ and inner dimension
+$D=bd=(r/t)rt=r^2$. We have
 \begin{equation}
-M^{p,k}=U^{p,k}V^{p,k}+E^{p,k}.
-\label{eq:apsp-comparison-factorization}
-\end{equation}
-The two terms have disjoint support. Moreover, each row item shares
-its bucket with at most $s$ column items, giving
-\begin{equation}
-\operatorname{nnz}(E^{p,k})\le ns=O(n^2/d).
-\label{eq:apsp-sparse-correction}
-\end{equation}
-We can find these nonzeros simply by examining row--column pairs
-within each bucket. Thus an entire matrix of strict comparisons is
-represented by a Boolean product with inner dimension $d$, together
-with $O(n^2/d)$ explicitly listed corrections.
-
-\paragraph{Detecting active blocks.}
-Recall that a block $K$ is active for $(i,j)$ when some $k\in K$
-improves its sampled candidate $p_{ij}$. Fix a possible sampled
-candidate $p\in S$ and a block $K$. Concatenate the comparison
-factorizations, placing the $U$ matrices side by side and
-stacking the corresponding $V$ matrices in the same order.
-\[
-X^{p,K}=[\,U^{p,k}\,]_{k\in K},\qquad
-Y^{p,K}=\begin{bmatrix}V^{p,k}\end{bmatrix}_{k\in K}.
-\]
-These Boolean matrices have inner dimension
-\[
-D=|K|d=bd=r^2.
-\]
-Summing \eqref{eq:apsp-comparison-factorization} over the block gives
-\begin{equation}
-\sum_{k\in K}[A_{ik}+B_{kj}<A_{ip}+B_{pj}]
-=(X^{p,K}Y^{p,K})_{ij}+\sum_{k\in K}E^{p,k}_{ij}.
-\label{eq:apsp-active-block}
-\end{equation}
-The left-hand side counts the improvements in $K$. Since all terms
-on the right are nonnegative, $K$ is active for a pair with
-$p_{ij}=p$ precisely when either the selected product entry or one
-of the explicit corrections is positive.
-
-The corrections are inexpensive to process. By
-\eqref{eq:apsp-sparse-correction}, over all $p\in S$ and $k\in[d]$
-there are only
-\[
-O\left(rd\cdot\frac{n^2}{d}\right)=O(n^2r)
-\]
-nonzero corrections. For each, we mark the block containing $k$ as
-active for $(i,j)$ if $p_{ij}=p$. For the product contribution,
-write
-\[
-W_p=\{(i,j):p_{ij}=p\},\qquad w_p=|W_p|.
-\]
-For every $p\in S$ and block $K$, compute just the $w_p$ entries
-of $X^{p,K}Y^{p,K}$ indexed by $W_p$, and mark the blocks with
-positive answers. Skip empty lists $W_p$. Keep a flag for
-each pair and block, so several corrections and a positive product
-entry can still cause only one scan. For example, an improvement
-within a bucket can activate a block even if the product entry is
-zero. By~\eqref{eq:apsp-active-block} these two tests find exactly
-the active blocks for every sample. Only the number of scans is
-random.
-
-\paragraph{Running time.}
-The sets $W_p$ partition all $n^2$ output pairs, and hence
-Cauchy--Schwarz gives
-\[
-\sum_{p\in S}\sqrt{w_p}
-\le \sqrt{r\sum_{p\in S}w_p}
-=n\sqrt r.
-\]
-For each of the $t^2$ blocks we use \eqref{eq:apsp-selected-bound}
-once per $p\in S$. With $D=r^2$ the sum of the costs is at most
-\[
-\widetilde O\left(
- nt^2rD^\kappa+nt^2D^{1/8}\sum_{p\in S}\sqrt{w_p}
-\right)
-=\widetilde O\left(nt^2r^{2\kappa+1}+n^2t^2r^{3/4}\right).
-\]
-To fit the second term into our scan budget, we need
-$t^2r^{3/4}\le r$, or $r\ge t^8$. The first term grows with $r$,
-so take $r=t^8$. Then $b=t^7$, $d=t^9$ and $D=t^{16}$.
-
-Initializing and reading the flags costs $O(n^2 t^2)$, within
-$O(n^2r)$ now that $r=t^8$. The same budget pays for sampling,
-the expected scans and the explicit corrections. Sorting the $rd$ lists costs $\widetilde O(nrd)$.
-Constructing the Boolean inputs takes $O(nrt^2D)=O(nt^{26})$,
-within the first term since $\kappa\ge1$.
-Here we use $d=t^9\le n$ to absorb the sorting cost. Therefore a
-thin product takes expected time
-\begin{equation}
-\widetilde O\left(nt^{16\kappa+10}+n^2t^8\right).
-\label{eq:apsp-thin-cost}
+ \sum_{k\in K}[A_{ik}+B_{kj}<A_{ip}+B_{pj}]
+ =(X^{p,K}Y^{p,K})_{ij}+\sum_{k\in K}E^{p,k}_{ij}.
+ \label{eq:apsp-active-block}
 \end{equation}
 
-\Needspace{6\baselineskip}
-For square min-plus multiplication, partition the $n$ candidate
-indices into $O(n/d)$ groups, compute the corresponding thin
-products, and take their entrywise minimum. If the last group is short,
-repeat any one of its candidates to fill it. This takes expected time
-\[
-\widetilde O\left(
- n^2t^{16\kappa+1}+\frac{n^3}{t}
-\right).
-\]
-Choosing $t=\Theta(n^{1/(16\kappa+2)})$, with a sufficiently small
-constant, balances these terms and ensures both
-$D^\kappa\le n$ and $d\le n$. We obtain
-\[
-\widetilde O\left(n^{3-1/(16\kappa+2)}\right)
-\]
-expected time for a square min-plus product.
+\Needspace{11\baselineskip}
+\paragraph{One block at a time.}
+Initialize each running minimum to the sampled value.
+Keep the sampled winners and their lists fixed. For each block $K$,
+start an $n\times n$ table of zero flags. For every $p$ with a
+nonempty list, do the following.
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=4pt]
+ \item Build the factors for $p,K$. On each positive correction
+       $E^{p,k}_{ij}$, set the flag for $(i,j)$ if $p_{ij}=p$.
+ \item Request just the entries in $W_p$ of $X^{p,K}Y^{p,K}$.
+       Set the flag of each pair with a positive answer.
+\end{enumerate}
+For each flagged pair inspect all of $K$ and lower its running
+minimum if possible. Reuse the flag table for the next block.
 
-Finally, APSP follows from $O(\log n)$ repeated min-plus
-squarings. To handle missing edges using finite matrix entries,
-let $H=\max\{1,\max_e|w_e|\}$, replace each missing edge by
-$M=(4n+1)H$, and set the diagonal to zero. Every finite shortest
-path has a simple representative of at most $n-1$ edges and weight
-at most $nH$. On the other hand, every walk of at most $2n$ edges
-that uses a replacement edge has weight greater than $nH$.
-The zero diagonal lets us pad any shorter walk. Stop once the
-allowed number of edges first reaches $n-1$, which keeps it below
-$2n$. Thus we report values exceeding $nH$ as infinite and return
-the other values unchanged.
-\end{proof}
+For instance, suppose a pair has sampled value $7$ and one block
+contains candidates of values $5$ and $3$. The comparison for $5$
+may cross a bucket boundary and the one for $3$ may stay inside
+one bucket. Both set the same flag. Even if an earlier block has
+lowered the running minimum to $4$, we still compare against $7$
+and the scan still finds $3$. By~\eqref{eq:apsp-active-block}
+these flags are exact for every choice of $S$. Randomness affects
+how much work we do.
+
+\section{Choosing the sample size}
+
+The assumption $D^\kappa\le n$ will be checked below. For each
+block we start at most $r$ products. For the cost depending on
+the requests, the fact that the $W_p$ partition the output gives
+\[
+ \sum_{p\in S}\sqrt{w_p}\le\sqrt{r\sum_{p\in S}w_p}=n\sqrt r.
+\]
+Applying~\eqref{eq:apsp-selected-bound} to all $t^2$ blocks and
+substituting $D=r^2$ gives total product time
+\[
+ \widetilde O\left(
+ nt^2rD^\kappa+nt^2 D^{1/8}\sum_{p\in S}\sqrt{w_p}
+ \right)
+ =\widetilde O\left(nt^2r^{2\kappa+1}+n^2t^2r^{3/4}\right).
+\]
+To fit the second term into our scan budget we need
+$t^2r^{3/4}\le r$, or $r\ge t^8$. The first term divided by the
+budget grows with $r$, so use $r=t^8$. Then $b=t^7$, $d=t^9$
+and $D=t^{16}$.
+
+Clearing and reading the flags costs $O(n^2t^2)$ over all blocks.
+The same $O(n^2r)$ budget covers sampling, computing the winners,
+listing corrections and the expected scans. Sorting the $rd$
+lists takes $\widetilde O(nrd)$, which fits up to logarithms since
+$d\le n$. Building the factors takes $O(nrt^2D)$, covered by the
+first product term since $\kappa\ge1$. Thus a thin product takes
+expected time
+\begin{equation}
+ \widetilde O\left(nt^{16\kappa+10}+n^2t^8\right).
+ \label{eq:apsp-thin-cost}
+\end{equation}
+
+For a square min-plus product, take the minimum over
+$\lceil n/d\rceil$ groups. In a short last group, repeat any
+one of its candidates to fill the remaining positions. The gap
+argument still applies to the positions, with ties broken by index.
+Including the entrywise minima, the expected time is
+\[
+ \widetilde O\left(n^2 t^{16\kappa+1}+\frac{n^3}{t}\right).
+\]
+The two terms balance at $t^{16\kappa+2}=n$. Round $t$ down,
+using the direct algorithm if this gives $t<2$. The integer choice is found by binary
+search with exact integer powers. Both
+$D^\kappa=t^{16\kappa}\le n$ and $d=t^9\le n$ hold, and the
+expected time is $\widetilde O(n^{3-1/(16\kappa+2)})$.
+
+\Needspace{12\baselineskip}
+\section{From products to distances}\label{sec:distances}
+
+Set the diagonal to zero and square the weight matrix repeatedly
+in the min-plus sense. Each squaring doubles the permitted number
+of edges. The diagonal lets us pad a shorter walk. Without negative
+cycles every finite distance is realized by a simple path, so we
+can stop as soon as the limit reaches $n-1$.
+
+To justify using only finite entries, take
+$H=\max(\{1\}\cup\{|w_e|:e\in E\})$ and fill each missing
+off-diagonal entry with $(4n+1)H$. At termination the limit is
+below $2n$. Even if every other edge contributes $-H$, a walk
+using a replacement edge therefore costs more than $nH$.
+Every finite distance is at most $nH$. Return $+\infty$ for
+entries above this threshold and the computed value otherwise.
+The $O(\log n)$ squarings with fresh samples preserve the expected time bound of
+\cref{thm:apsp-from-selected}.\hfill$\square$
 
 \section*{AI Methodology}
 
 At the author's request, OpenAI's GPT-6 Pro developed and analyzed the
-reduction to selected-entry matrix multiplication and wrote this paper.
+reduction to selected-entry matrix multiplication and wrote the original paper.
+OpenAI Codex revised the exposition and the implementation of the
+active-block test.
 
 \begingroup
 \raggedright

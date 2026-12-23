@@ -60,10 +60,12 @@ time for polynomially bounded integer weights.
 
 \section{Replacing one sparsifier by another}\label{replace}
 
-Rebuild a sparsifier every $L$ arrivals and keep the newest block
-exactly. If the sparsifier has at most $K$ terms, a rebuild costs
-at most $L+2K$ changes. For $L\ge 2K$ we can afford this many
-changes during the next block. Can we make them two at a time?
+Suppose a static sparsifier has at most $K$ terms. Every $L$
+arrivals, rebuild on the prefix and keep the newest block exactly.
+A transition can erase $K$ old terms, remove the $L$ terms of the
+block and install $K$ new ones. For $L\ge2K$ this fits the
+$2L$ edits available during the next block. The count leaves a
+question open. What will we publish after just the first two edits?
 
 Suppose a bundle of parallel edges has total weight one. The old
 sparsifier puts all the weight on one edge. The new one puts weight
@@ -73,20 +75,18 @@ add at most one new edge in the same step. The total drops by at least
 $1-1/q$, too much for both totals to lie in $[1-\eps,1+\eps]$ when
 $2\eps<1-1/q$.
 
-For this bundle there is a simple schedule. Each time we add a new edge, reduce the old weight
-by $1/q$. We edit the same edge $q$ times, yet the whole transition
-takes only $2q$ edits. What would be expensive is to divide
-\emph{every} weight into many small pieces.
+For the bundle, install one edge of weight $1/q$ and subtract
+$1/q$ from the old edge. After $j$ steps the old edge carries
+$1-j/q$ and the new edges together carry $j/q$. The sum is exact.
+Even editing the old edge $q$ times costs us only $2q$ edits.
+The danger is having to do that for every edge.
 
-For general matrices, interpolating between old and new weights
-keeps the approximation throughout, but even one interpolation step
-can touch every term. We only need to track the interpolation in
-\emph{sum}. At the halfway point, for instance, we want to have
-removed about half the old matrix and added about half the new one.
-Try to put each term entirely in the first half or entirely in the
-second. Split only the terms we cannot place this way. Then repeat
-within each half. How many extra pieces can we afford over the
-entire recursion?
+For general matrices the same interpolation suggests a midpoint
+test. Can we remove about half the old sum and add about half
+the new sum, assigning most terms wholly to one half of the schedule?
+Split the terms we cannot place and repeat inside each half. We pay
+for the extra pieces over the entire schedule but have to bound
+the error at each prefix separately.
 
 \begin{lemma}\label{order}
 Let $S$ be the sum of $p$ positive semidefinite terms of order $d$.
@@ -101,8 +101,9 @@ so far satisfies
 \]
 \end{lemma}
 
-The groups match by the fraction of the sum they represent.
-They need not contain the same number of pieces.
+Group numbers measure how much of the matrix we have moved.
+A single old piece of the bundle can therefore match a group of
+many new pieces.
 
 \paragraph{The transition.}
 Let $A$ and $B$ be weighted lists whose sums both approximate $H$
@@ -164,10 +165,12 @@ First we derive Lemma~\ref{order} from this halving rule. We then
 prove the rule and the static sparsification bound together.
 
 \begin{proof}[Proof of Lemma~\ref{order}]
-Halve the list recursively to depth $J$ and read the leaves from
-left to right. Suppose we allow $b_j$ splits at each node of depth
-$j$, starting with $j=0$ at the root. There are $2^j$ nodes at this
-depth, but a prefix cuts through at most one of them.
+Halve to depth $J$ and read the leaves from left to right.
+At depth $j$, starting with the root at $j=0$, allow $b_j$
+splits per node. Count the splits at all $2^j$ nodes. For the
+error of one prefix, however, ignore every node wholly included
+or wholly excluded. Its two children sum exactly to their parent.
+At most one node at this depth is left to charge.
 
 To see exactly what this saves, let a node of sum $T$ have children
 of sums $T/2+E$ and $T/2-E$. Take a prefix comprising a fraction $u$
@@ -250,10 +253,13 @@ does not increase. Finally $P\preceq I$, so positivity of the slacks
 gives $-2tI\preceq Z\preceq2tI$.
 
 \begin{proof}[Proof of Lemma~\ref{split}]
-Whiten on the image of $S$ so the sum is identity. Repeatedly apply
-the partial signing to the unsigned terms while their number exceeds
-$b$. Send each newly signed term to the indicated list. Divide the
-remaining terms equally. Reading the calls backwards, their sizes
+Whiten on the image of $S$ so the sum is identity. While more than
+$b$ terms remain unsigned, apply the partial signing to them and
+send each newly signed term to the indicated list. Keep the
+\emph{original} whitening throughout. The unsigned sum is still at
+most identity, so every signing bounds its contribution in the
+same coordinates. Finally divide the unsigned terms equally.
+Reading the calls backwards, their sizes
 exceed $b,2b,4b,\ldots$. The discrepancy from half is at most
 $2\sqrt{d/b}\sum_{i\ge0}2^{-i/2}<8\sqrt{d/b}$.
 Undo the whitening. Ordinary elimination and Cholesky factorization
@@ -262,8 +268,9 @@ on the image suffice, including for singular sums.
 
 
 \paragraph{A static sparsifier.}
-Whiten the current sum afresh at each round. While the list has
-$p>K$ terms, use the same partial signing. Reverse all signs if
+Here we double some terms, so the new sum need no longer be at
+most identity. While the list has $p>K$ terms, whiten the current
+sum afresh and use the same partial signing. Reverse all signs if
 necessary so at least a quarter are negative. Delete those terms,
 double the positive ones and leave the unsigned ones alone.
 The change, in the whitened coordinates, is exactly the signed sum, so the relative error is at
@@ -272,6 +279,7 @@ grow by at least $4/3$ each time. The errors therefore sum to
 $O(\sqrt{d/K})$, and for large enough $C$ the product of the
 approximation factors lies in $[1-\eta,1+\eta]$.
 
+\Needspace{10\baselineskip}
 \section{Why weighted graphs need two changes}\label{weighted}
 
 \begin{theorem}\label{lower}
@@ -314,8 +322,11 @@ weight, counting reappearances as increases.
 \paragraph{Old matchings still matter.}
 At the end of phase $t$, fix $i\le t$. Partition the vertices
 by fixing every bit except $i+1,\ldots,t$. Each part has
-$h=2^{t-i}$ vertices. Pair the parts differing in bit $i$.
-Between the two parts of a pair there are exactly $h$ edges,
+$h=2^{t-i}$ vertices. Pair the parts differing in bit $i$. For example, two phases
+after matching $i$ arrives, each part is a square on the two
+new bits. The four edges flipping bit $i$ join it to its paired
+square. In general the two parts of a pair have exactly $h$ edges
+between them,
 all from matching $i$. Each part has boundary weight $h d_i$,
 since the heavier matchings are internal. Applying the bilinear
 bound to the two part indicators shows that their published
@@ -339,7 +350,9 @@ lower bounds start at $nl/12$ in total. An edge of matching $i$
 can lower this count only at times $i,i+1,\ldots,i+l-1$, by at most
 $1/6,2/6,\ldots,2^{l-1}/6$, respectively. Charging an increase even
 before it happens lets us use this same sum for every edge.
-We can therefore afford $2^l$ of order $k$, the number of phases.
+In total the discounts cost less than $2^l s/6$. Summing the
+support bound over $k-l+1$ phases gives us $(k-l+1)s$ on the
+other side, so we can afford $2^l$ of order $k$.
 Put $l=\lfloor\log_2 k\rfloor$. Sum over the last $l$ matchings
 and then over $t=l,\ldots,k$. Since $\sum_i r_i\le s$, this gives
 \[
@@ -458,10 +471,12 @@ where $G_e$ is the weighted edge Laplacian.
 Both operations cost $\softO(p+n)$ expected work. For the first,
 return the input unchanged if $\theta\le n^{-1/2}$ or if it already
 has at most $n/(\alpha\theta)^2$ edges, with $\alpha$ as below. For the second,
-run only the first phase at parameter $2\sqrt{n/p}/\alpha$, where
-$\alpha$ is the small constant in that paper. This forces the
-phase, gives $\rho=3\sqrt{n/p}$, and the output multipliers on the original edges are
-$1+z_e\in[0,2]$. For both work claims use the per-phase cost,
+the phase runs only if $p>n/(\alpha\theta)^2$, and its error is
+of order $\rho=\sqrt{n/p}+\alpha\theta$. Here $\alpha$ is the
+small constant in that paper. Take $\theta=2\sqrt{n/p}/\alpha<1$.
+The stopping threshold becomes $p/4$ and $\rho=3\sqrt{n/p}$.
+Stop after this one phase and read the output multipliers on the
+original edges as $1+z_e\in[0,2]$. For both work claims use the per-phase cost,
 \emph{before} its simplification in terms of accuracy. The walk
 length is $O(\log n)$, the word precision parameter is $O(\log n)$,
 and the number of edges decreases geometrically. Thus even small
@@ -479,10 +494,12 @@ other $1-z_e$, each applied to half the edge. On the next call
 we can move only the weight still available on \emph{both} sides.
 
 First disregard rounding. For each edge matrix $A_e$ at a node of
-sum $S$, allocate $(1+x_e)A_e/2$ to the left and the rest to the
-right, starting at $x_e=0$. On the $p$ unfinished indices let
-$r_e=1-|x_e|$. While $p>b_j$ run the second operation on the
-matrices $r_e A_e$ and set
+sum $S$, allocate $(1+x_e)A_e/2$ to the left and $(1-x_e)A_e/2$
+to the right, starting at $x_e=0$. A transfer of $r_e A_e/2$ in
+either direction is safe exactly when $0\le r_e\le1-|x_e|$.
+An edge finishes when $|x_e|=1$. While the number $p$ of unfinished
+edges exceeds $b_j$, take $r_e=1-|x_e|$ on these edges, run the
+second operation on the matrices $r_e A_e$ and set
 \[
                     x_e\gets x_e\pm r_e z_e .
 \]
@@ -557,10 +574,18 @@ Let $B_i$ be the new static answer through block $i$, with $B_0$
 empty. During block $i+1$ process the frozen block $i$, compute
 $B_i$, and plan the transition from $B_{i-1}$ plus block $i$ to
 $B_i$. During block $i+2$ execute that plan. The preceding transition has then finished, so the starting list
-is ready. For example, while block
-three arrives we replace block one by $B_1$. At the same time we
-plan how to replace $B_1$ and block two by $B_2$. We know $B_1$
-in full before we publish even the first edit that installs it.
+is ready. The first four blocks illustrate exactly which list is available.
+\[
+\begin{array}{c|l|l}
+ \text{arriving block}&\text{plan being computed}&\text{edits being published}\\ \hline
+ 1&\text{none}&\text{none}\\
+ 2&1\to B_1&\text{none}\\
+ 3&B_1+2\to B_2&1\to B_1\\
+ 4&B_2+3\to B_3&B_1+2\to B_2
+\end{array}
+\]
+Here a bare number denotes a block kept exactly. During block three
+the planner uses all of $B_1$ even if its first edit is still pending.
 
 Every more recent block remains exact. The delay adds at most one
 extra block of support. The planner uses a saved copy of its input,
@@ -581,6 +606,9 @@ even for adaptive streams. This proves Theorem~\ref{fast}.
 
 At the author's request, OpenAI's GPT-6 developed the algorithms
 and proofs and wrote this paper.
+OpenAI Codex revised the explanation of the edit schedule and the
+accounting for prefixes, including the implementation with a delayed
+transition.
 
 \bibliographystyle{alpha}
 \bibliography{references}

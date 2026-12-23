@@ -95,7 +95,9 @@ first show how to change the scores to bridge this gap.
 
 \section{How much variation can a circulation collect?}
 
-Give each vertex a real score $z_v$. Write
+For a real score $z_v$ on each vertex, a sweep measures the mass
+separated by the thresholds. A circulation measures the variation
+across its arcs. To compare these two quantities, write
 \[
  \dev(z)=\min_c\sum_v m_v|z_v-c|,\qquad
  A(z)=\max_{f\in\mathcal F}\sum_{uv}f_{uv}|z_u-z_v|.
@@ -137,23 +139,31 @@ the right side is $q_v\ge0$ and $\sum_v m_v q_v=A(z)$.
 To see why these prices give an upper bound, multiply the arc
 inequalities by $f_{uv}$ and sum. Conservation cancels all the $p$ terms.
 
-Both $p+z$ and $p-z$ have every directed drop bounded by the
-corresponding price. Thus for either score the integral of the cut
-numerator is at most $A(z)$. At least one score has deviation at least
-$\dev(z)$. Indeed, subtracting a median from each score and applying
-the triangle inequality gives
-$2\dev(z)\le\dev(p+z)+\dev(p-z)$. Integrate the expansion inequality for that score.
+Which score should we sweep? The absolute value in the dual
+inequality gives two choices. Every directed drop of either $p+z$
+or $p-z$ is bounded by the corresponding price. Thus the integral
+of the cut numerator is at most $A(z)$ for either choice.
+
+Let $a,b$ be weighted medians of $p+z,p-z$ respectively.
+Then $(a-b)/2$ is a candidate center for $z$. Subtracting the
+centered scores gives
+\[
+ 2\dev(z)\le\sum_v m_v|2z_v-a+b|
+ \le\dev(p+z)+\dev(p-z).
+\]
+Sweep the score with the larger deviation. Integrating its
+expansion inequality proves the lemma.
 \end{proof}
 
 \section{Keeping the original lengths}
 
-The circulation in the definition of $\lambda$ has to work for
-every test function at once. In the variation lemma we would like
-to choose the circulation \emph{after} seeing the scores. Minimax
-lets us reverse this order if we also allow a distribution of scalar
-test functions. We store them as coordinates of vectors $x_v$,
-scaling each coordinate by the square root of its probability.
-The resulting guarantee is
+The variation lemma starts with scores and then chooses a
+circulation. To bound $\lambda$ we have to pick one circulation
+before the test function is revealed. What does the other player
+gain if we reverse these choices by minimax? They may mix scalar
+test functions. Store one coordinate per function in $x_v$, scaled
+by the square root of its probability. Then squared distances are
+exactly the average squared differences. The resulting guarantee is
 \begin{equation}\label{vectors}
  \sum_v m_v x_v=0,\qquad \sum_v m_v\|x_v\|^2=1,\qquad
  \max_{f\in\mathcal F}\sum_{uv}f_{uv}\ell_{uv}^2=2\lambda,
@@ -191,10 +201,13 @@ Since $|z_u-z_v|\le(|y_u|+|y_v|)|y_u-y_v|$, Cauchy--Schwarz gives
  &\le \sqrt{2\lambda}\,
        \left(2\sum_{uv}f_{uv}(y_u^2+y_v^2)Z_{uv}^2\right)^{1/2}.
 \end{align*}
-The first factor is valid even for the circulation maximizing $A(z)$
-after we draw $g$. Let $R$ be the maximum of the last radicand
-over $\mathcal F$. For $h=\phi$ or $\psi$, Lemma~\ref{variation}
-and Jensen's inequality give
+We are about to take an expectation. We cannot fix $f$ before
+doing so, since the maximizing circulation has seen $g$. This
+is where retaining the original lengths pays off. The first
+factor is bounded by $\sqrt{2\lambda}$ for \emph{every} feasible
+circulation. Maximize only the last radicand over $\mathcal F$,
+calling the result $R$. For $h=\phi$ or $\psi$,
+Lemma~\ref{variation} and Jensen's inequality give
 \begin{equation}\label{main}
  h/2\le \E A(z)\le\sqrt{2\lambda\,\E R}.
 \end{equation}
@@ -229,9 +242,10 @@ proves Theorem~\ref{thm}.
 
 \section{Finding a cut without solving another linear program}
 
-We could compute $A(z)$ after every projection and sweep the two
-scores in Lemma~\ref{variation}. If we already have dual prices for
-the original squared lengths, we can reuse them instead.
+The proof suggests computing $A(z)$ anew for every projection,
+just to get the two scores to sweep. In fact the dual prices for
+the original squared lengths already give us a starting point.
+We only have to pay for changing the lengths to projected drops.
 Write $p,q$ for the prices from the proof of Lemma~\ref{variation}
 with $|z_u-z_v|$ replaced by $\ell_{uv}^2$. Their cost is now
 $2\lambda$ by~\eqref{vectors}. For any $t>0$,
@@ -293,6 +307,8 @@ $1/\psi$ inside the logarithm in~\cite[Theorem 1.5]{LTW}.
 
 At the author's request, OpenAI's GPT-6 developed the proof and
 wrote this paper.
+OpenAI Codex revised the derivation of the two sweeps and the
+minimax step.
 \bibliographystyle{alpha}
 \bibliography{references}
 \end{document}

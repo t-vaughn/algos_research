@@ -79,7 +79,8 @@ per extra edge.
 
 Suppose we could choose a few roots and declare travel between them
 free. We could then stop growing each tree as soon as it reaches
-a root. This shortcut is legitimate for potentials that vanish at
+a root. For example, an edge joining two roots now has zero
+path length, however far apart the two trees are. This shortcut is legitimate for potentials that vanish at
 all the roots. What happens to the other potentials? Each root costs
 us at most one dimension, and the sparsification step can pay for
 that dimension with a constant number of edges. We therefore spend
@@ -98,38 +99,13 @@ We pay for this saving with a factor $O(J)$ in the condition
 number. Thus $S=O(n\log(2r))$ and a sufficiently small multiple of
 $k$ roots let us take $J$ of order $r\log(2r)$.
 
-\paragraph{Related bounds.}
-Kolla, Makarychev, Saberi and Teng~\cite{KMST} use
-a low-stretch spanning tree and a subgraph sparsification theorem.
-Their logarithm depends on $n$. Jambulapati, Reis and Tian~\cite{JRT}
-give randomized nearly-linear-time algorithms, including one using the
-low-distortion subgraphs of Jambulapati and Sidford~\cite{JS}.
-In our notation, Corollary 1 of~\cite{JRT} bounds the
-condition number by the smaller of $r\log n$ up to
-polylogarithmic factors in $\log n$, and
-$r^{1+o(1)}(\log n)^{o(1)}$.
-The distinction between $\log n$ and $\log(2r)$ matters even for
-$k=n/\log n$. Our upper bound in that case is
-$O(\log n\log\log n)$, and the lower bound is
-$\Omega(\log n\log\log n)$.
+\section{Paying one dimension per root}\label{sec:assembly}
 
-There is a subtlety in comparing lower bounds.
-Theorem 4.5 of the arXiv version of~\cite{KMST} states a lower
-bound of order $r\log n$ for Ramanujan graphs. Taken uniformly
-in $k$, this cannot hold. For $k=n$, the theorem of Batson,
-Spielman and Srivastava~\cite{BSS} gives a constant bound for
-every graph. A trace of order $n\log n$ for the inverse
-eigenvalues alone does not imply the asserted eigenvalue step.
-For example, the sequence $\lambda_i=i/n$, $1\le i<n$, has
-$\sum_i1/\lambda_i=\Theta(n\log n)$ but no
-$\lambda_i=O(i/(n\log n))$ with a uniform constant.
-Our lower bound uses the lengths of paths in the support chosen
-by the sparsifier.
+We first give the two operations that the algorithm needs and
+derive the edge budget. Sections~\ref{sec:forest10} and~\ref{sec:reduce}
+implement the operations.
 
-
-\section{A forest with small stretch after identifying the roots}
-\label{sec:forest10}
-
+\paragraph{Choosing where to stop a tree.}
 For ease of exact arithmetic use dyadic lengths
 $\ell_e=2^{-\lfloor\log w_e\rfloor}$, so
 $1\le w_e\ell_e<2$. With a forest $F$ we keep a set $A$ of
@@ -153,7 +129,102 @@ $|A|\le n/b$ and
 \]
 It can be found in deterministic polynomial time for rational weights.
 \end{lemma}
-\begin{proof}
+
+\paragraph{Spending the remaining edges.}
+Keep the strengthened forest fixed and approximate the remaining
+edges by changing their weights. In the metric of the combined
+graph, the sum of the squared lengths of their weighted incidence
+vectors is a trace. We need the number of retained edges to
+depend on that trace even when the edges span the whole space.
+
+\begin{lemma}\label{lem:trace}
+Let $U=\sum_{i=1}^m u_i u_i^\top\preceq H$ for $H\succ0$, and put
+$\tau=\tr(H^{-1}U)$. There is a nonnegative reweighting $U_*$ of
+at most $C(1+\tau)$ summands for an absolute constant $C$, with
+\[
+                  -H/2\preceq U_*-U\preceq H/2 .
+\]
+For rational $H$ and $u_i=\sqrt{w_i}b_i$ with positive rational
+$w_i$ and rational $b_i$, the algorithm takes polynomial bit time.
+\end{lemma}
+
+\begin{proof}[Proof of Theorem~\ref{th:main}]
+We work on the orthogonal complement of the original kernel.
+Equivalently for computation we may ground one vertex per component.
+Apply Lemma~\ref{lem:trace} to $U=H=L_G$. This gives $O(n)$
+edges and a constant relative approximation. Call the input $G_0$ and write $G$ for this first approximation.
+Then $L_{G_0}/2\preceq L_G\preceq 3L_{G_0}/2$. Discard loops and
+combine parallel edges, assigning any final weight to a single
+representative. If no edges remain we are done.
+
+\paragraph{The two charges.}
+Take the constant $C$ in Lemma~\ref{lem:trace} to be a positive integer. We can afford
+its additive $C$ when $k\ge2C$. Aim to spend $k/4$ edges on the
+roots and $k/4$ on the stretch, leaving the remaining $k/2$
+for that additive cost.
+\begin{enumerate}
+\item To get $C|A|\le k/4$, set $b=\lceil 4Cr\rceil$ and apply
+Lemma~\ref{lem:forest10}. Compute $S$ with the zero-cost jumps.
+There are $O(n)$ edges, so $S=O(n\log(2r))$.
+\item To get $CS/J\le k/4$, multiply forest conductances by
+$J=\max\{1,4CS/k\}$. Set $U=L_G-L_F$ and $H=U+J L_F$.
+\end{enumerate}
+The point of quoting these costs in edges is the following estimate.
+\begin{equation}\label{eq:trace}
+                \tr(H^{-1}U)\le |A|+S/J\le k/(2C).
+\end{equation}
+In an $H$-orthonormal basis $x_1,\ldots,x_{n-c}$ this trace is
+$\sum_j x_j^\top Ux_j$, since $\sum_j x_jx_j^\top=H^{-1}$.
+Choose the first basis vectors to span the space of potentials
+vanishing on $A$. Each of the at most $|A|$ basis
+vectors outside that subspace contributes at most one since
+$U\preceq H$. For each off-forest edge $e$ and every $x$ in
+the subspace, the jump between roots costs zero, so
+\[
+ (b_e^\top x)^2\le d_e\sum_{f\in P_e}(b_f^\top x)^2/\ell_f
+       \le (d_e/J)x^\top Hx .
+\]
+We cannot charge $d_e/J$ separately to each of the $h$ basis
+vectors in the subspace. Instead use the inequality once, in the
+direction where the edge drop is largest. For
+$x=\sum_{j=1}^h(b_e^\top x_j)x_j$, both $b_e^\top x$ and
+$x^\top Hx$ equal $\sum_{j=1}^h (b_e^\top x_j)^2$. Hence this
+whole sum is at most $d_e/J$. Multiplying by $w_e$ and summing over
+the edges proves~\eqref{eq:trace}.
+
+\paragraph{Returning the graph.}
+If $k\ge2C$, apply Lemma~\ref{lem:trace} to $U,H$. It keeps at
+most $C+k/2\le k$ edges outside the forest. The forest uses at
+most $n-c$. Return four times the weights in $J L_F+U_*$.
+Indeed
+\[
+   L_{G_0}\preceq 2H\preceq4(J L_F+U_*)\preceq6H
+             \preceq6J L_G\preceq9J L_{G_0}.
+\]
+Since $J=O(r\log(2r))$, this proves the required bound.
+
+If $k<2C$, the root set is empty. The same path inequality gives
+$U\preceq S L_F$ directly. Return the forest alone, scaling its weights by $2(1+S)$.
+The same comparison with $G_0$ works since $1+S=O(r\log(2r))$
+in this case.
+
+
+For positive real inputs the existence statement also follows by
+rational approximation. Pass to a subsequence with fixed support
+and converging weights, which are bounded by the diagonal upper
+bounds after normalization.
+\end{proof}
+
+\section{Growing the forest}\label{sec:forest10}
+
+A single root may serve many cells. What if a path to that
+root has to cross them all? We will
+give each cell a single attachment to a later cell or to a root.
+Traversing a cell and its attachment will cost at most a constant
+times the decrease in distance to the nearest root. This will
+let us sum the distances regardless of the number of cells.
+
+\begin{proof}[Proof of Lemma~\ref{lem:forest10}]
 The metric is shortest-path distance with lengths $\ell$.
 In components of fewer than $b$ vertices use a low-stretch tree
 directly, as in the cell construction below, and take no roots. In the other components let $r_v$ be the distance to the
@@ -193,9 +264,11 @@ removed all its remaining descendants are removed as well.
 All predecessor paths to surviving vertices survive.
 
 A shortest directed path can first go up to an ancestor $u$ of $p$
-and then use ordinary arcs. Indeed, every arc costs at least the
-drop in $a$, and the direct ascent attains this bound at each
-ancestor. Thus, writing $d$ for physical distance in the remaining
+and then use ordinary arcs. To see this, stop just after the last
+added upward arc. Its head is an ancestor of $p$. Every arc costs
+at least the drop in $a$, so replacing the prefix by the direct
+ascent to this ancestor can only help. If no added arc occurs,
+use $u=p$. Thus, writing $d$ for physical distance in the remaining
 graph, we have
 \[
  s(v)=\min_{u\text{ ancestor of }p}
@@ -212,11 +285,13 @@ are nonnegative. Its physical length is
 Here we used maximality of $a(p)$. Thus $|C|<b$, every $v\in C$
 has $a(v)\ge 3R/4$, and $C$ contains no roots.
 
+\paragraph{Choosing the attachment.}
 Let $q$ be the last ancestor on the path up from $p$ still in $C$,
 and $q'$ its parent. Set $c_*=R-t$. Since $s(u)=R-a(u)$ on this
 path we have $a(q')<c_*\le a(q)$. For the witness above,
 $2\eta(u,v)\le a(u)-c_*$ and $2(a(u)-a(v))\le\eta(u,v)$.
-Combining gives $\eta(u,v)\le 2(a(v)-c_*)/3$.
+Thus $2\eta(u,v)\le \eta(u,v)/2+a(v)-c_*$, giving
+$\eta(u,v)\le 2(a(v)-c_*)/3$.
 The route from $q$ down to $u$ and then to $v$ lies in $C$.
 Its length plus the attachment edge $q'q$ is at most
 \begin{equation}\label{eq:portal10}
@@ -226,6 +301,7 @@ Its length plus the attachment edge $q'q$ is at most
 The cheaper ascent is what lets us pay for this route by the
 decrease in distance to the roots.
 
+\paragraph{Choosing the radius.}
 We select the radius to pay for edges between cells. The paths to
 the roots will have length $O(R)$ at either endpoint of a crossing
 edge, so cutting $e$ here can cost $O(R/\ell_e)$ in stretch.
@@ -282,10 +358,14 @@ polynomial bit length, and the tree procedure in~\cite{Haj} uses
 polynomial bit time.
 \end{proof}
 
-\Needspace{13\baselineskip}
-\section{Reducing a sum of small trace}
-We include a proof of the trace bound we need. Its inverse
-potential follows Batson, Spielman and Srivastava~\cite{BSS}.
+\section{Reducing a sum of small trace}\label{sec:reduce}
+To prove Lemma~\ref{lem:trace}, we will keep half the terms unchanged
+and give the others signs. The multiplier $1+\sigma_i$ deletes
+a negative term and doubles a positive one. We want an error
+controlled by the fixed matrix $H$. Allowing a little more,
+proportional to the terms already signed, lets us pay for either
+choice of the next term's sign on average. We use an inverse
+potential following Batson, Spielman and Srivastava~\cite{BSS}.
 \begin{lemma}\label{lem:fixed}
 Let $b_1,\dots,b_m$ be vectors and $H\succ0$. Put $U=\sum_i b_i^\top H^{-1}b_i$. If $0<\theta\le1/2$ and $\theta^2\ge8U/m$, we can deterministically select $\lceil m/2\rceil$ indices $I$ and signs on them satisfying
 \[
@@ -314,18 +394,7 @@ The average of the first factor over the two signs is
 Thus one sign keeps the total potential nonincreasing. At termination the two positive slacks prove the claim. Every slack can be built directly from the input and the signs. After clearing denominators, determinant bounds give polynomial bit lengths for all inverse entries and comparisons.
 \end{proof}
 
-
-\begin{lemma}\label{lem:trace}
-Let $U=\sum_{i=1}^m u_i u_i^\top\preceq H$ for $H\succ0$, and put
-$\tau=\tr(H^{-1}U)$. There is a nonnegative reweighting $U_*$ of
-at most $C(1+\tau)$ summands for an absolute constant $C$, with
-\[
-                  -H/2\preceq U_*-U\preceq H/2 .
-\]
-For rational $H$ and $u_i=\sqrt{w_i}b_i$ with positive rational
-$w_i$ and rational $b_i$, the algorithm takes polynomial bit time.
-\end{lemma}
-\begin{proof}
+\begin{proof}[Proof of Lemma~\ref{lem:trace}]
 We want to choose the overall sign of each update to keep the trace
 from increasing. That choice could keep nearly all the edges if most
 signs agree. One extra coordinate will ensure that either choice
@@ -346,8 +415,10 @@ products are rational and all comparisons can use squares.
 Extend the signs by zero outside the selected indices.
 Testing the last coordinate gives
 $|\sum_i\sigma_i c_i^2|\le3\theta M$. Since at least $M/2$
-labels are signed and $1\le c_i^2\le2$, at least $M/8$ signs
-of each kind occur for large enough $C$. Choose their common
+labels are signed and $1\le c_i^2\le2$, fewer than $M/8$ signs
+of one kind would leave more than $3M/8$ of the other, making
+the absolute difference exceed $3M/8-2M/8=M/8$. Taking $C$
+large enough for $3\theta\le1/8$ rules this out. Choose their common
 orientation to make $\sum_i\sigma_i u_i^\top H^{-1}u_i\le0$.
 Multiply each current weight by $1+\sigma_i$. This preserves
 the trace bound. Testing the first coordinates gives
@@ -362,55 +433,33 @@ All surviving weights are multiplied only by powers of two
 over $O(\log(2m))$ rounds.
 \end{proof}
 
-\section{Paying one dimension per root}
+\section*{Related bounds}
+Kolla, Makarychev, Saberi and Teng~\cite{KMST} use
+a low-stretch spanning tree and a subgraph sparsification theorem.
+Their logarithm depends on $n$. Jambulapati, Reis and Tian~\cite{JRT}
+give randomized nearly-linear-time algorithms, including one using the
+low-distortion subgraphs of Jambulapati and Sidford~\cite{JS}.
+In our notation, Corollary 1 of~\cite{JRT} bounds the
+condition number by the smaller of $r\log n$ up to
+polylogarithmic factors in $\log n$, and
+$r^{1+o(1)}(\log n)^{o(1)}$.
+The distinction between $\log n$ and $\log(2r)$ matters even for
+$k=n/\log n$. Our upper bound in that case is
+$O(\log n\log\log n)$, and the lower bound is
+$\Omega(\log n\log\log n)$.
 
-\begin{proof}[Proof of Theorem~\ref{th:main}]
-We work on the orthogonal complement of the original kernel.
-Equivalently for computation we may ground one vertex per component.
-Apply Lemma~\ref{lem:trace} to $U=H=L_G$. This gives $O(n)$
-edges and a constant relative approximation. For the rest of the
-proof write $G$ for that graph. Combining parallel edges is harmless.
-
-Let $C$ be the constant of Lemma~\ref{lem:trace}.
-Put $b=\lceil 4Cr\rceil$ and apply Lemma~\ref{lem:forest10}.
-Write $U=L_G-L_F$, $J=\max\{1,4CS/k\}$ and $H=U+J L_F$.
-We claim
-\begin{equation}\label{eq:trace}
-                \tr(H^{-1}U)\le |A|+S/J\le k/(2C).
-\end{equation}
-In an $H$-orthonormal basis $x_1,\ldots,x_{n-c}$ this trace is
-$\sum_j x_j^\top Ux_j$, since $\sum_j x_jx_j^\top=H^{-1}$.
-Choose the first basis vectors to span the space of potentials
-vanishing on $A$. Each of the at most $|A|$ basis
-vectors outside that subspace contributes at most one since
-$U\preceq H$. For each off-forest edge $e$ and every $x$ in
-the subspace, the jump between roots costs zero, so
-\[
- (b_e^\top x)^2\le d_e\sum_{f\in P_e}(b_f^\top x)^2/\ell_f
-       \le (d_e/J)x^\top Hx .
-\]
-We cannot charge $d_e/J$ separately to each of the $h$ basis
-vectors in the subspace. Instead use the inequality once, in the
-direction where the edge drop is largest. For
-$x=\sum_{j=1}^h(b_e^\top x_j)x_j$, both $b_e^\top x$ and
-$x^\top Hx$ equal $\sum_{j=1}^h (b_e^\top x_j)^2$. Hence this
-whole sum is at most $d_e/J$. Multiplying by $w_e$ and summing over
-the edges proves~\eqref{eq:trace}.
-
-If $k\ge2C$, Lemma~\ref{lem:trace} now gives at most $k$ edges
-approximating $U$ to additive error $H/2$. Adding back $J L_F$
-gives a graph between $H/2$ and $3H/2$. Since
-$L_G\preceq H\preceq J L_G$ and $S=O(n\log(2r))$, scaling to
-account also for the initial reduction proves the bound.
-
-If $k<2C$, the root set is empty. The same path inequality gives
-$U\preceq S L_F$ directly. The forest alone therefore suffices
-since $1+S=O(r\log(2r))$ in this case.
-For positive real inputs the existence statement also follows by
-rational approximation. Pass to a subsequence with fixed support
-and converging weights, which are bounded by the diagonal upper
-bounds after normalization.
-\end{proof}
+There is a subtlety in comparing lower bounds.
+Theorem 4.5 of the arXiv version of~\cite{KMST} states a lower
+bound of order $r\log n$ for Ramanujan graphs. Taken uniformly
+in $k$, this cannot hold. For $k=n$, the theorem of Batson,
+Spielman and Srivastava~\cite{BSS} gives a constant bound for
+every graph. A trace of order $n\log n$ for the inverse
+eigenvalues alone does not imply the asserted eigenvalue step.
+For example, the sequence $\lambda_i=i/n$, $1\le i<n$, has
+$\sum_i1/\lambda_i=\Theta(n\log n)$ but no
+$\lambda_i=O(i/(n\log n))$ with a uniform constant.
+Our lower bound uses the lengths of paths in the support chosen
+by the sparsifier.
 
 \section{The lower bound for reweighted subgraphs}\label{sec:lower10}
 
@@ -501,7 +550,10 @@ the rejected edges. We claim
 
 Let $F(t)=|\{e\in D:l_e\le t\}|$. It is the cycle rank of the
 subgraph comprising all edges of length at most $t$, which is
-unchanged on expanding the paths. For $t\le\log r$, keep just
+unchanged on expanding the paths. Indeed, when Kruskal finishes
+all ties at $t$, its accepted edges form a spanning forest of
+this entire prefix. Expanding an edge adds equally many vertices
+and edges. For $t\le\log r$, keep just
 the cyclic components of this expansion. Their total number of
 vertices $s$ is at most $\sum_{l_e\le t}l_e\le3k\log r\le n/\sqrt r$.
 Each contains at least $g_0$ vertices. The second property of $G$
@@ -543,7 +595,7 @@ trees hanging from its interior the new value at their attachment.
 This changes at most $n/16$ entries, so the resulting $x$ satisfies
 $\sum_v(x_v-\bar x)^2=\Omega(n)$. All edges outside these segments
 and their hanging trees retain their old values at both ends.
-The hanging trees cost zero. A segment with $s$ edges has drops of
+Trees hanging from the changed interiors cost zero. A segment with $s$ edges has drops of
 magnitude at most $1/s$, so its energy is at most
 $128/s\le128\cdot32/l_e$. By~\eqref{eq:chords10},
 \[
@@ -556,7 +608,8 @@ Their ratio proves the theorem.
 \section*{AI Methodology}
 
 At the author's request, OpenAI's GPT-6 developed the algorithm
-and the upper and lower bound arguments and wrote this paper.
+and the upper and lower bound arguments, wrote this paper and
+revised its exposition.
 The forest construction adapts Hajiaghayi's decomposition~\cite{Haj}.
 
 \bibliographystyle{alpha}

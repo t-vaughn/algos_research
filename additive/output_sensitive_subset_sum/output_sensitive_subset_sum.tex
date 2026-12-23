@@ -33,23 +33,24 @@ We can compute $\SSS(X,t)$ deterministically in time
 $\softO(n+s^{5/4})$.
 \end{theorem}
 
-Suppose we already know the sums $B$ attainable using some of the
-items. We have a new batch of items with distinct values forming a
-set $A$, and want to use at most one of them. We keep $B$ and add
+Suppose $B$ lists the sums already attainable. We receive a batch
+of items and want to allow at most one item from it. If $A$ is the
+set of distinct values in the batch, the update keeps $B$ and adds
 \[
               A\pr B=\{a+b:a\in A,\ b\in B,\ a+b\le t\}.
 \]
-If every new item weighs at most $t/2$, we know something extra.
-Although the update uses only one new item, the final output contains
-the sum of \emph{any two distinct values} in $A$. This gives a second
-way to charge the work of the update.
+Which of these sums can we charge for computing the update? All of
+them. But the final output pays for more. If every item in the batch
+weighs at most $t/2$, then $a+a'$ also belongs to the final output
+for any two distinct $a,a'\in A$. The update itself need never
+produce that sum. We insist on distinct values because $A$ alone
+cannot tell us whether two copies of $a$ are available.
 
-We first exploit these two kinds of sums in the rectangle algorithm
-of Bringmann and Nakos~\cite{BN}. Then we arrange the subset sum
-computation so that every expensive restricted addition is a
-one-item update. The other additions use unrestricted sparse
-convolution. The main issue is how to add a large number of light
-items to a partial sum already close to the target.
+First we use both charges in the rectangle algorithm of Bringmann
+and Nakos~\cite{BN}. Then we arrange to use just this one-item update
+whenever truncation makes addition expensive. The difficulty comes
+when many light items can extend an old sum already close to $t$.
+The remaining additions use unrestricted sparse convolution.
 
 \section{Charging an update to two kinds of sums}
 Let $A,B$ be sets of nonnegative integers. Suppose an unknown set of
@@ -70,11 +71,11 @@ The difficulty is paying for values \emph{above} $t$.
 For now take a guess $g\ge s$. Allow each rectangle the time needed
 for a full sumset of size $g$. On success discard sums above $t$.
 A timeout tells us the full sumset has more than $g$ values. Split
-the rows in half and cut the columns just after the last valid entry
-in the last row of the upper half, allowing an empty prefix.
-By monotonicity the upper left rectangle is entirely valid, so its
-convolution finishes within budget. Ignore the invalid lower right
-rectangle and recurse on the other two. Skip empty rectangles
+the rows in half. In the last row of the upper half, find the
+prefix of valid entries, possibly empty. Cut the columns there.
+The upper left rectangle now finishes within budget because every
+entry is valid. The lower right rectangle has no valid entry.
+Recurse on the upper right and lower left. Skip empty rectangles
 and handle a single row directly.
 
 At a given depth list the rectangles that timed out as $A_i\times B_i$
@@ -93,17 +94,17 @@ precedes $(i,j)$ then $k<l<j$.
 This order matters because \emph{both} $A_k+B_j$ and $A_l+B_j$
 are then valid, even though $A_j+B_j$ timed out.
 
-Choose $X+Y$ uniformly among $g+1$ distinct full sums of
-$A_j+B_j$, fixing one representation per sum. Add an independent
-uniform $S\in A_i$. Given $S$ we still need $\log_2(g+1)$ bits to
-specify $S+X+Y$. Where can these bits be stored? The pair
-$(S+X,Y)$ must carry at least that much information. We will see
-that the small size of $A_i+B_j$ forces it to carry even more.
-Yet there are only $s$ possible values of $S+X$ across all pairs
-$i<j$. If many rectangles share such a value, we can write it as
-a sum from two earlier rows. We will charge first appearances to
-the $s$ values and repeated appearances to the two valid sumsets
-provided by the earlier rows.
+Fix $i<j$. Choose $X+Y$ uniformly among $g+1$ distinct full sums
+of $A_j+B_j$, with one representation per sum. Independently draw
+$S$ uniformly from $A_i$. Even after we reveal $S$, describing
+$S+X+Y$ still takes $\log_2(g+1)$ bits. Thus $(S+X,Y)$ must carry
+at least that much information. The small size of $A_i+B_j$ will
+force it to carry more.
+
+What pays for $S+X$? Across all $i<j$ it takes at most $s$ values.
+We can pay for a first appearance directly. A repeated appearance
+gives a second representation using two earlier rows. We will use
+the two valid sumsets supplied by those rows to pay for the repeat.
 
 \begin{lemma}\label{overlap}
 At one depth there are $\softO(g^{1/4})$ timeouts.
@@ -259,9 +260,9 @@ current list and $Z$ the new group. We need all sums
 \[
              y+z\le t,\qquad y\in B,\quad z\text{ a subset sum of }Z.
 \]
-Keep the original $B$ fixed while treating different ranges of the
-remaining capacity $t-y$. Take the union of the answers for those
-ranges. Throughout the algorithm put
+Use the same input list $B$ for every range of the remaining
+capacity $t-y$. Only after all ranges have been treated do we take
+their union as the list for the next scale. Throughout, put
 \[
  L=64+\lceil\log_2(n+t+2)\rceil,\qquad r=L^2,\qquad b=L^{16}.
 \]
@@ -278,13 +279,15 @@ the largest prime are polylogarithmic by the standard bound
 $p_j=O(j\log(2j))$ on the $j$th prime.
 
 For each coloring start afresh with the indicated partial sums.
-For each color take the set $A$ of its distinct item values and
-replace the running set $B'$ by $B'\cup(A\pr B')$. Use the old
-$B'$ for this entire update. Finally take the union over colorings.
-For example, with $t=21$, a partial sum of $11$ and items $4,4,5$,
-a coloring separating the two fours lets us reach $19$. We can
-never reach $21$ from $11$ by using the five twice. Only its own
-color offers it, and we process that color once. Thus every sum
+Process its colors one at a time. For one color collect its distinct
+values in $A$, compute $A\pr B'$ from the current list $B'$, then
+merge the result into $B'$. Take the union over colorings.
+
+Why wait to merge? With $t=21$, start at $11$ and take items
+$4,4,5$. Separating the fours into two colors lets us reach $19$.
+Writing sums back during the update for the five could let us use
+$16$ to reach $21$, spending the only five twice. Reading the old
+list throughout that update prevents this. Thus every sum
 produced uses distinct occurrences, and every desired extension
 appears for at least one coloring.
 The extra pair sums needed in Section~1 belong to the global answer
@@ -300,11 +303,12 @@ witness for each sum be balanced. Requiring this of every witness
 would fail even for identical items, since we could choose all
 our items from the same bin.
 
-A perfectly even split of weight $v$ would put $v/r$ in each bin.
-The allowance $v/(r-1)$ gives us room for imbalance. In return,
-omitting one bin brings the maximum combined weight back down to
-$v$. We will omit a second bin in the analysis so that the same
-bound works for a whole range of capacities.
+A perfectly even split of weight $v$ would put $v/r$ in each
+bin. Allow $v/(r-1)$ instead. We can now afford some imbalance
+and still know that \emph{any} $r-1$ bins together weigh at most
+$v$. We will use that observation twice. In the recursive call
+one omitted bin suffices. Here a whole range of capacities shares
+a computation, so we omit two bins in the analysis.
 
 Compute all subset sums in each bin up to $\lfloor t/(r-1)\rfloor$
 once. For the remaining capacities at least $2bw$, form groups with
@@ -434,6 +438,8 @@ proves Theorem~\ref{main}.
 At the author's request, OpenAI's GPT-6 developed and analyzed this
 algorithm and wrote the paper. The proof uses the rectangle algorithm
 and balancing methods cited above.
+OpenAI Codex revised the account of rectangle updates and the use
+of distinct occurrences.
 
 \bibliographystyle{alpha}
 \bibliography{references}

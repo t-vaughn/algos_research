@@ -132,13 +132,19 @@ unit certified at $t$. For the current sides, minimizing the
 uncertified amount $\sum_t H_t(w_t-d_t)$ is equivalent to maximizing
 the endpoint reward $\sum_t H_td_t$.
 
-Even with unlimited time there is a question here. If we maximize
-the sum, could one terminal lose flow to help the others?
-We will see from the dual that there is a packing with
-$d_t=\lambda_t$ for every $t$. The same dual will tell us how to
-replace the pair commodities by just $\lceil\log_2|T|\rceil$ of them.
-The rewards will matter again when we have to settle for an
-approximate packing.
+Could maximizing this sum starve one terminal to help another?
+We will see from the dual that a single packing can attain
+$d_t=\lambda_t$ for every $t$. The same dual will let us replace
+the pair commodities by just $\lceil\log_2|T|\rceil$ of them.
+
+The difficulty returns when we can afford only an approximate
+packing. The three applications need different information from it.
+For isolating cuts we will change the rewards until we can certify
+each terminal separately (\cref{iso:section}). For Steiner cut we
+will need the \emph{other endpoint} of each path to see which
+terminals we may safely delete (\cref{st:section}). For the tree
+we will need an extra flow inside each side we intend to contract
+(\cref{iso:terminal-fairness,sec:gomory-hu}).
 
 \subsection{The Path Packing and Its Length Dual}
 
@@ -323,13 +329,17 @@ work, with
 \end{lemma}
 \begin{proof}
 Apply~\eqref{eq:ball-sweep} to $D(v,w)=\|x_v-x_w\|_\infty$.
-We can compute the depths without trying every terminal at every
-vertex. Positive depth for $t$ means
+A direct sweep seems to require a depth calculation for each
+vertex and each terminal. Instead, suppose a vertex lies strictly
+inside the ball of $t$. Then
 $\|x_v-H_ts_t\|_\infty<H_t$, so every coordinate of $x_v$ has
-the sign prescribed by $s_t$. Look up this sign word in a table of
-size $2^d<2|T|$. If a coordinate vanishes or there is no matching
-positive-reward terminal, all depths are zero. Otherwise evaluate
-$(H_t-\|x_v-H_ts_t\|_\infty)_+$ for the unique candidate.
+the sign prescribed by $s_t$. Look up this sign word in a table
+of size $2^d<2|T|$. If a coordinate vanishes or there is no matching
+positive-reward terminal, all depths are zero. Otherwise check
+the unique candidate by computing
+$(H_t-\|x_v-H_ts_t\|_\infty)_+$. This last check matters. For
+$H_t=1$ and $s_t=(+,+)$, both $(1/2,1)$ and $(2,1)$ have the
+right signs, but only the first has positive depth.
 For each terminal sweep its positive-depth vertices in decreasing
 order, admitting ties together, and take a cheapest level. Finding
 the depths costs $O(nd)$, sorting costs $O(n\log n)$, and the sweeps
@@ -450,8 +460,11 @@ At the starting potentials its payoff is
  P(F)=\langle x^0,BF\rangle=\sum_t H_tv_t,\qquad
  v_t=\langle s_t,\operatorname{div}_F(A_t)\rangle .
 \]
-The projected outflow $v_t$ across $A_t$ includes any imbalance at
-its nonterminals. If $F$ conserves flow there, $v_t=\langle s_t,(BF)_t\rangle$.
+If $F$ conserves flow off $T$, then $v_t=\langle s_t,(BF)_t\rangle$
+as before. Otherwise $v_t$ also counts imbalance on the nonterminals
+in $A_t$. We must subtract enough to cover any advantage from these
+imbalances. Charging a separate penalty for each commodity could
+cost a factor $d$. What can the tree detect in a single test?
 A change in the tree potentials tests for imbalance on each subtree
 through the identity
 \[
@@ -615,12 +628,16 @@ only the sum of the terminal gaps. For instance, suppose the current
 cut capacities are $2,100,100$ and the certified lower bounds are
 $1,100,100$. The total gap is below one percent of the total cost,
 yet the first cut could cost twice its optimum.
-We will choose the endpoint rewards from the current cut capacities
-and change them as terminals become certified. Throughout, the
-quotient identifies the full original $T$. A terminal whose reward
-becomes zero must still lie outside the other isolating sides.
-Prepare its quotient tree once, at quality $Q=O(q)$ given the
-original quality-$q$ tree.
+To charge the same for a one-percent error on any terminal, we
+should reward one unit of flow at the first terminal fifty times
+as much as at the other two. We use this weighting once the
+current capacities are close to optimal.
+
+There are two distinct decisions about a terminal. Setting its
+reward to zero lets the next solve focus elsewhere. Removing it
+from $T$ would let a new side swallow the terminal itself. Keep
+the full original $T$ in the quotient throughout, and prepare its
+tree once at quality $Q=O(q)$ from the original quality-$q$ tree.
 
 \begin{theorem}\label{iso:theorem}
 Given the original approximator, a pairwise disjoint family of
@@ -685,12 +702,15 @@ overlap contains no terminal, and posimodularity gives
                  \le\delta_G(C_t)+\delta_G(C_u).
 \]
 Thus at least one of the two removals is free. Remove $X$ from
-just that side. Each vertex
-belongs to at most one old and one rounded side, so it is in at most
-one such overlap. Group the overlap vertices by their pair of
-owners using two counting sorts. Scanning the edges incident to a
-group gives the two changes in capacity under the current ownership.
-All groups together take $O(m)$ work. Rounding and computing the
+just that side. A vertex can have at most two owners, one old and one
+rounded, so no vertex participates in two different overlaps.
+Group vertices by their pair of owners using two counting sorts.
+Process one group at a time. To price removing $X$ from $C_t$,
+subtract the weight from $X$ to the exterior of $C_t$ from the
+weight from $X$ to $C_t\setminus X$. Use the \emph{current}
+memberships. An earlier removal at a neighboring group may have
+changed which edges are internal. The scans cost $O(m)$ altogether.
+Rounding and computing the
 projected outflows take $O(md+m\log m)$.
 
 We have $\sum_tH_tw'_t\le\mathcal E(x)$ and
@@ -931,8 +951,11 @@ keep the old incumbent, even if it no longer separates the active
 terminals. In both cases we have an actual cut for the original
 $T$. Return if $u'\le u/2$. In the remaining case $u\le2u'$.
 
-The strict improvement test matters. At equality a singleton leaf
-is a valid answer whose restriction to $G$ is empty.
+For example, suppose a call with $u=12$ returns only singleton
+leaves. All cost $12$, but they restrict to the empty set in $G$.
+Keep the old cut and use the flow for deletion. A new value of $9$
+would update the cut \emph{and} still require a deletion. At $6$
+we could return immediately.
 
 We now compare the flow at \emph{every} leaf to $u'$, including leaves
 whose cut was more expensive. Orient the edge at $t'$ toward $t$ and
@@ -1310,8 +1333,15 @@ we can intersect the returned side with $B$ for free, but have no
 such guarantee for $C$. Only the proof uses $C$, which we fix before
 exposing the sample.
 
-The algorithm chooses $p=2^{-\lceil\log_2 r\rceil}$ with probability
-$1/(J+1)$. At this rate $v$ is the only sample in $C$ with
+For instance, suppose we start with $16$ terminals in $B$ and
+replace it by a side with $5$. If the search stops here, we need
+only sample $v$ alone among the five. Even if other terminals
+of $B$ are sampled, the leaf must capture at least three terminals
+of $B$. Requiring all fifteen other terminals of $B$ to be absent
+would ask more of the sample than the proof needs.
+
+In general the algorithm chooses $p=2^{-\lceil\log_2 r\rceil}$
+with probability $1/(J+1)$. At this rate $v$ is the only sample in $C$ with
 probability $p(1-p)^{r-1}=\Omega(1/r)$, including probability one
 when $r=1$. On this event $C$ is an admissible isolating side.
 The side $S$ returned for $v$ consequently satisfies
@@ -1777,11 +1807,14 @@ $\xi$ and carries the remaining divergence into the next error bound.
 
 \subsection{The Predictor and Corrector}
 
-The two calls in one iteration start at the same $z=(p,y)$.
-The predictor uses the current gradient $g(z)$. The corrector uses
-the gradient observed at the predictor and retains the result as
-the next base point. All row distributions and active edge
-allocations stay positive from the uniform initialization.
+One iteration updates the edge allocations and two sets of row
+weights. Start both calls at the same base $z=(p,y)$. Only the
+gradient, the trial rows and the parameters change between calls.
+The predictor contributes to the answer and supplies the gradient
+for the corrector. The corrector supplies the next base, and its
+remaining row error moves the auxiliary distribution $\bar y$.
+All row distributions and active edge allocations stay positive
+from the uniform initialization.
 
 \begin{algorithm}[htbp]
 \caption{Predictor--corrector iteration for the multicommodity flow game}
@@ -1974,6 +2007,8 @@ $\nu\ge\mu$.
 
 The author gave OpenAI's GPT-6 Pro an overview of the algorithm. The model
 worked out the details, analyzed the algorithm, and wrote this paper.
+OpenAI Codex revised the terminal certificates, overlap updates,
+sampling examples and instructions for the flow iteration.
 
 \begingroup
 \raggedright

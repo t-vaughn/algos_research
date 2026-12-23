@@ -38,26 +38,30 @@ Below $n-1\le m<n^2$ counts the remaining edges. Break ties by input
 order. We use exact arithmetic and make no bit complexity claim.
 
 \section{An order for every minimum cut}
-A tree that crosses a minimum cut at most twice would reduce the search
-to choosing one or two tree edges. If each optimum has fewer than three
-crossings on average under a tree distribution, the distribution
-contains such a tree for each optimum, but it
-may have too many trees to inspect. What can we keep from the entire
-distribution?
+Suppose we have a distribution on trees in which every optimum
+crosses fewer than three tree edges on average. For any fixed optimum,
+some tree has just one or two crossings. Knowing this tree would leave
+only the problem of locating the crossings. The obstacle is the size
+of the distribution. Even a cheap scan of the graph for each tree
+could cost quadratic time.
 
-Double the edges of a tree and traverse it. Each cut edge accounts for
-two changes of side. Reading just one visit to each vertex can only
-reduce this number. We will average the resulting cycles, then use
-their edge weights to build one tree with $O(L)$ crossings for
-\emph{every} optimum. Why settle for $O(L)$ when we need two? In the order of first
-visits, each shore of an optimum is now a union of $O(L)$ intervals.
-If we round the capacity between every two intervals accurately,
-we preserve every optimum. Other cuts could become cheaper. A light
-path along the order protects us against exactly those cuts on which
-the rounding could have large error, since they cross the path many
-times. We can then afford to inspect the trees of a second packing
-on this rounded graph (Section~\ref{recover}).
+How much information about the first packing do we actually need?
+Double the edges of each tree and traverse it. Each cut edge accounts
+for two changes of side. Deleting visits cannot increase that count.
+The average of the resulting cycles therefore gives us a graph in
+which \emph{all} optimal cuts have constant boundary. We can afford to
+separate a constant number of pairs across such a boundary in return
+for pairing off a constant fraction of the vertices. Repeating on the
+survivors builds one tree with $O(L)$ crossings for every optimum.
 
+Why accept $O(L)$ crossings when we need two? Read the tree in
+order of first visits. Each optimum now consists of $O(L)$ intervals.
+Rounding capacities between intervals accurately will preserve these
+cuts. A light path along the order will protect us against other cuts
+becoming too cheap. The rounded graph admits a second packing, this
+time small enough to inspect tree by tree (Section~\ref{recover}).
+
+\paragraph{Building the order.}
 Start with $U=V$ and a forest of isolated vertices. We call the
 vertices in $U$ terminals. Until only one terminal remains, do the
 following.
@@ -116,11 +120,13 @@ $k-1$ over $p\ge0$.
 We want to charge the current tree its price for each unit of time
 it runs. The sum $\sum_e a_ez_e$ stays flat throughout that time and
 jumps when we reprice an edge. Interpolate each term linearly in its load
-between successive multiples of $a_e$, obtaining the continuous potential
+between successive multiples of $a_e$, obtaining
 \[
- \Phi=\sum_e \rho^{k_e}\bigl(1+(\rho-1)(y_e/a_e-k_e)\bigr)
+ \Phi=\sum_e \rho^{k_e}\bigl(1+(\rho-1)(y_e/a_e-k_e)\bigr).
 \]
-has derivative $(\rho-1)\sum_{e\text{ in tree}}z_e$ between events.
+At a price change the factor in parentheses falls from $\rho$ to one
+and the leading power gains a factor $\rho$. Thus $\Phi$ is continuous,
+and between events its derivative is $(\rho-1)\sum_{e\text{ in tree}}z_e$.
 The tree price bound and $\sum_e a_ez_e\le\Phi$ give
 $\Phi'\le 2(\rho-1)\Phi/\kappa$. It starts below $n^2$ and ends at least $\rho^K$.
 Consequently
@@ -166,10 +172,11 @@ retained markers in each subsequence. To account for projected arcs,
 view a cyclic list as a linear list with a closing arc. Joining two lists
 with retained markers creates just the arc from the last marker of the
 first to the first marker of the second. Splitting undoes this. Account
-separately for the closing arc when opening or closing a tour. At time
-$t'$ enter $-t'$ for each created arc and $+t'$ for each destroyed arc.
-Close out all remaining arcs at $T_0$. Summing by unordered pair and
-dividing by $T_0$ gives exactly the desired weights. There are $O(mL)$
+separately for the closing arc when opening or closing a tour. To weight these changes by duration, charge an arc $-t$ on
+creation and $+t'$ on destruction. Its net charge is exactly its
+lifetime $t'-t$, even for an arc created and destroyed within one
+exchange. Start at zero, close every remaining arc at $T_0$ and
+divide the sum for each unordered pair by $T_0$. There are $O(mL)$
 records and the time per terminal set is $O(mL^2)$ including sorting.
 
 \section{Pairing terminals}\label{parents}
@@ -320,9 +327,11 @@ We skip a start with high score. In exchange, we will have to show that few vert
 on the small side of a target can acquire high scores unless we
 have already set aside many vertices there.
 
-Keep a separate local estimate $u$ for the current test only. If the
-search for a part fails, we add $\beta$ to the running input at $i$,
-even though the local test spent $1.5s$.
+Two inputs will grow at different rates. The running estimate $a$
+records what we learned from earlier starts. The local estimate $u$
+asks a question about $i$ alone, and disappears after that question
+is answered. Even when we spend $1.5s$ units locally, at most $\beta$
+units at the successful start will go into the running input.
 
 Why test several input sizes? A unit spread evenly over $k$ vertices
 would reach height one on all of them after scaling by $k$. We look
@@ -467,12 +476,16 @@ enter, grouping ties, in $O(k(L+Q))$ work including sorting.
 Since $k\le100(j+1)^2|Z|$ and the parts are disjoint, the sum
 of these $k$ is $O(L^2|C|)$.
 
-To pay for a success $i$, use~\eqref{gain} with
-$S=\{v:\beta p_i(v)>1\}$, of size at most $\beta\le s$.
-Charge the increment $\beta p_i(v)$ to each $v\in D\setminus S$.
-This pays at least $.19\beta$ per success. A vertex pays at most
-two in total, since it pays only while $A_v<1$ and each charge is
-at most one. Thus there are $O(|C|/\beta)$ successes, each costing
+Why does spending $1.5s$ at every successful start fit the budget?
+Most of the charge must land on vertices with some room left in
+their running scores, and no single charge there should exceed one.
+For the first condition use $D$ in~\eqref{gain}. For the second,
+exclude $S=\{v:\beta p_i(v)>1\}$. Its size is at most $\beta\le s$
+since $p_i$ has mass one. Charge the increment $\beta p_i(v)$ to each $v\in D\setminus S$.
+This pays at least $.19\beta$ per success. A vertex can be charged only
+while $A_v<1$. Its last charge is at most one and all previous
+charges are already in $A_v$. So no vertex pays more than two in
+total. Thus there are $O(|C|/\beta)$ successes, each costing
 $O(Q\gamma s)$. Maintaining $a$ itself costs $O(Q\gamma |C|)$
 since its total input is $|B|+\beta|I_+|=O(|C|)$.
 
@@ -492,12 +505,21 @@ therefore uses only $O(L)$-bit rationals on the rounded graph.
 
 \section{Exact recovery from the order}\label{recover}
 
-Here $r$ denotes the largest leaf bound, rounded up to at least one,
-over all terminal rounds. There are at most $20L$ such rounds. Each introduces at most $20r$
-crossings of any given optimum. Consequently every optimum has at most
-$q=800rL$ changes in the order. To use this fact, round the original
-capacities and add a light path in the order. The path will keep every cut worth
-at least $\lambda$ while adding little to an optimum.
+Let $r$ be the maximum of the integer leaf bounds over the terminal
+rounds. There are at most $20L$ rounds. Each contributes at most
+$20r$ tree edges across any optimum, and the traversal uses each twice.
+Thus $q=800rL$ changes suffice. Here is how to recover a minimum cut.
+
+\begin{enumerate}
+\item Use the order to round the capacities and add a path. The
+resulting graph $J$ must have minimum cut at least $\lambda$, while
+an original optimum must still cost less than $1.07\lambda$ in $J$.
+\item Pack trees in $J$ after scaling to integers. Since $2.5\cdot1.07<3$,
+the packing must contain a tree crossing this optimum at most twice.
+\item Inspect every such tree using the \emph{original} capacities.
+Return the cheapest cut found. The optimizer of $J$ itself could
+be a different cut.
+\end{enumerate}
 
 \subsection{Rounding on interval rectangles}
 
@@ -626,8 +648,11 @@ real indices on each chain.
 
 Compute all $b_i$ by ordinary interval additions. Initialize a
 value at each $j$ to $b_j$ and sweep $i$ through the real indices.
-Upon entering an interval of $P_e$, add $-2c_e$ on the \emph{whole
-tree path} $P_e$. Undo this on leaving the interval. For each $i$,
+Whenever $i$ enters an interval of $P_e$, add $-2c_e$ on the
+\emph{whole tree path} $P_e$. For example, if $P_e$ gives intervals
+$[2,4]$ and $[7,8]$, the pair $i=3,j=8$ must also get this discount.
+Undo both intervals at $i=5$ and restore both at $i=7$. In general,
+undo the path addition whenever $i$ leaves a path interval. For each $i$,
 temporarily exclude $i$ from the minimum and add $b_i$ to the
 minimum over the remaining indices, including $0$. This gives the
 best cost with first index $i$. Remember a minimizing pair and
@@ -669,9 +694,11 @@ so the claimed bound follows.
 
 \section{Total work}
 
-The first packing costs $O(mL^3)$. Each projection costs $O(mL^2)$
-and produces $M=O(mL)$ pairs. The total work to construct the order is
-dominated by
+There are two ways we spend time on trees. First, we need to
+combine information from many trees without ever scanning each tree.
+The first packing costs $O(mL^3)$. Each projection replays its
+exchanges in $O(mL^2)$ time and produces $M=O(mL)$ pairs.
+The work of turning these projections into an order is dominated by
 \[
  \underbrace{O(L)}_{\text{terminal rounds}}\cdot
  \underbrace{O(mL)}_{\text{projected size}}\cdot
@@ -679,17 +706,19 @@ dominated by
  \underbrace{O(L^4)}_{\text{work per unit of size}}
  =O(mL^7).
 \]
+Second, we inspect every tree in the much smaller packing.
 Rounding takes $O(mL^2)$. Since $K_*=O(L^3)$, the second packing
 uses $O(L^4)$ trees, each costing $O(mL)$ to generate and $O(mL^2)$
 to inspect. Thus exact recovery costs $O(mL^6)$.
-Including preprocessing proves Theorem~\ref{main}. The constants are large, in particular the absolute leaf bound.
+Including preprocessing proves Theorem~\ref{main}. To bring the
+whole algorithm down to the recovery cost, we have to save one
+factor of $L$ while constructing the order.
 
 \appendix
 \section{Giving more mass to successful starts}\label{faster}
 
 \begin{samepage}
-We can save one more logarithm. The key observation is that successful
-starts see very little of one another. At the time of a success we
+Successful starts see very little of one another. At the time of a success we
 know this only for the \emph{earlier} starts. Symmetry turns this
 one-sided information into a bound on the largest final score.
 \par
@@ -780,6 +809,7 @@ The algorithm and analysis are primarily the work of OpenAI's GPT-6 Pro,
 with technical contributions from the author. The model also wrote the
 paper. OpenAI's GPT-6 subsequently sharpened the rectangle rounding
 bound, simplifying the faster algorithm.
+OpenAI Codex revised the two packing arguments, the scan and the path updates.
 
 \Needspace{20\baselineskip}
 \bibliographystyle{alpha}

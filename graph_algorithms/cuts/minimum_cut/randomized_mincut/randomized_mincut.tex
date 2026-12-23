@@ -53,6 +53,8 @@ in $O(m\log n)$ time with probability at least $1-n^{-a}$.
 
 Mu-Xia Sun~\cite{Sun} first achieved this time bound and also
 constructed a cactus representing all minimum cuts. Here we seek one cut.
+Discard loops and combine parallel edges by summing their weights,
+using two bucket sorts. We now have $n-1\le m\le n^2$.
 
 \section{A minimum cut as an interval}\label{sec:order}
 Fix a minimum cut $C$. Following Karger~\cite{Karger}, suppose we
@@ -124,19 +126,22 @@ edges on a cycle, as in the picture. We do not know $A$ or $B$.
 Fortunately we can add many edges at once. The only requirements
 are that we miss $C$ and add an \emph{odd} number between $A$ and $B$.
 
-Indeed, each outer component then has an even number of edges
-leaving it. We can correct the parity of every vertex by doubling
-some tree edges. In the resulting graph every cut has even size,
-so neither outer boundary can have changed parity. Each contains
-just one tree edge. Both crossing edges must therefore remain
-single, and every Euler tour crosses $C$ exactly twice.
+To see why odd is the right target, count the edges leaving $A$.
+There is one tree edge, plus the added edges from $A$ to $B$.
+An Euler tour needs the count to be even. We can fix all odd vertex
+degrees by doubling some tree edges. The count at $A$ was already
+even, and exactly one tree edge can change it. That edge must
+therefore stay single. The same holds at $B$, so every Euler tour
+of the corrected graph crosses $C$ exactly twice.
 
 \section{The algorithm}\label{sec:algorithm}
 
-We want to miss all $\lambda$ units of $C$ with constant probability,
-yet hit a set of weight $\lambda/2$ with constant probability too.
-This suggests sampling in proportion to weight at scale $\lambda$.
-A constant-factor estimate suffices. Find $U$ with
+We now have two sampling tasks. First we need trees that cross
+$C$ at most twice. Given such a tree, we need fresh edges to
+complete its tour. In the second task we want to miss all $\lambda$
+units of $C$ yet hit a set of weight $\lambda/2$, both with constant
+probability. This suggests sampling in proportion to weight at scale
+$\lambda$. A constant-factor estimate suffices. Find $U$ with
 $\lambda\le U\le8\lambda$ as in \Cref{sec:scale}. Cap each probability
 at $1/2$ so that even a single heavy edge can randomize the parity.
 We use the same probabilities to build trees and complete tours.
@@ -213,13 +218,16 @@ shows that the edges between them have total sampling probability
 at least $\mu d_t/2$. A sampled edge joining two components may go
 to an earlier forest. A single edge may fit in all $r$ forests but
 reduce just one deficit. Counting it toward all $r$ would overstate
-progress by a factor of $r$. Instead weight successive deficits
-geometrically. Then the weight of the first eligible forest alone
-is a constant fraction of the weight of \emph{all} eligible forests.
+progress by a factor of $r$. Give the first eligible forest enough weight to pay
+for all the others. If forest $t$ has weight $q^{t-1}$,
+the tail starting there weighs at most $q^{t-1}/(1-q)$.
 Following Sun, set
 \[
               \Phi=\sum_{t=1}^r q^{t-1}d_t,\qquad q=9/10 .
 \]
+The resulting charge loses a factor ten. In return an unfinished
+forest near the front will still be expensive enough to detect
+after $r$ passes.
 
 \Needspace{8\baselineskip}
 \begin{lemma}\label{lem:pass}
@@ -239,9 +247,12 @@ flip and adding gives
      \E[\Phi-\Phi']\ \ge\
      (1-q)\E\sum_{t=1}^r q^{t-1}\!\sum_{e:\,t\in I_e}p_e .
 \]
-Every edge between final components of $F_t$ also joined different
-components when inspected. Thus the inner sum is at least $\mu d'_t/2$
-for the final deficit $d'_t$, giving $\E[\Phi-\Phi']\ge(\mu/20)\E\Phi'$.
+We need a lower bound on the inner sum, even though the
+components change as we scan. Use the \emph{final} components of
+$F_t$. Any edge between two of them was eligible for $F_t$ when
+inspected, whatever its own coin showed. Thus on every outcome
+the inner sum is at least $\mu d'_t/2$ for the final deficit $d'_t$.
+Taking expectations gives $\E[\Phi-\Phi']\ge(\mu/20)\E\Phi'$.
 \end{proof}
 
 \paragraph{Completing the trees.}
@@ -401,8 +412,11 @@ contracting across $C$, two vertices on opposite sides are connected
 in all $k$ forests. Each forest uses a distinct copy across $C$,
 so $\lambda\ge k\eta=d/8$. Thus $\lambda\le U\le8\lambda$.
 
-Every copy of a surviving edge went into the first $k-1$ forests,
-so none of these edges reached the cap. Allowing for rounding, the total
+An edge surviving contraction has endpoints in different
+components of $F_k$ even at the end of the round. Thus every copy
+found a place before $F_k$. There are only $k-1$ earlier forests
+and parallel copies cannot share a forest, so $c_e<k$ on every
+surviving edge. Allowing for rounding, the total
 surviving weight is at most $\eta((k-1)(N-1)+M)\le Nd/4$. Each
 singleton contributes at least $d$ to the sum of surviving degrees,
 so there are at most $N/2$ singletons and at most $3N/4$ vertices
@@ -420,10 +434,16 @@ starts. Finally append $D_j=\deg(j)$.
 
 If $D_h\le D_i$ for $h<i$, start $i$ can never beat start $h$
 at any later endpoint. Every prefix decrease that reaches $i$
-also reaches $h$. Thus we can forget $D_i$ as soon as an earlier
-start ties or beats it. Write $f_i=\min_{h\le i}D_h$ and keep
-the last value of $f$ together with the positive drops
-$g_i=f_{i-1}-f_i$ for $i>1$. A common addition changes only the
+also reaches $h$. For instance, take the successful tour in
+\Cref{fig:tour}. With right endpoint $a$, the starts $u,a$ give
+cuts of weights $4,3$. Extending to $b$ adds three to both and
+subtracts four from both for $ab$. The new start $b$ gives three.
+The values are now $3,2,3$, so $b$ loses to $a$, and we have
+found the cut $\{a,b\}$.
+
+Keep the prefix minima $f_i=\min_{h\le i}D_h$. In the example
+they are $3,2,2$. Only their last value and the positive drops
+$g_i=f_{i-1}-f_i$ for $i>1$ need to be stored. A common addition changes only the
 last value. When we append $D_j$, the new drop is
 $\max\{f_{j-1}-D_j,0\}$ for $j>1$, and the new last value is
 $\min\{f_{j-1},D_j\}$.
@@ -465,8 +485,7 @@ $O(m)$ time per tree. Together with \Cref{sec:scale} this proves
 \Cref{thm:main}.
 
 We count arithmetic on weights and sums, including rounding a bounded
-quotient, in constant time. Word-sized integer weights suffice. Combine
-parallel edges by two bucket sorts so that $m\le n^2$. For bounded
+quotient, in constant time. Word-sized integer weights suffice. For bounded
 randomness, round probabilities to multiples of $2^{-b}$. Coupling
 each flip to its rounded version with the same uniform draw, the
 probability that any outcome changes is at most $2mr\,2^{-b}$.
@@ -476,6 +495,8 @@ Use exponent $a+1$ above and take $b=O_a(\log n)$ sufficiently large.
 
 At the author's request, OpenAI's GPT-6 Pro developed and analyzed the
 simpler minimum cut algorithm presented here and wrote this paper.
+OpenAI Codex revised the parity and packing arguments and traced
+the interval sweep on the opening graph.
 
 \Needspace{15\baselineskip}
 \begingroup

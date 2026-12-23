@@ -89,23 +89,21 @@ so some fixed matrix has this property.
 
 We still draw independent signs $\sigma_j$, but use them only as
 targets, as in sign descent for spectral sparsification~\cite{V}.
-Start at $x=0$. Suppose $\sigma_j=1$. Increasing $x_j$ by $h$ earns
-$h$ units of progress toward this target. What should we pay for the
-change to the rows?
+Consider one column $j$ with target $\sigma_j=1$. Increasing
+$x_j$ by $h$ earns $h$ toward the target. To price the resulting
+imbalance, give more weight to rows with large positive sums and
+include the negative of each row. Let $g_j$ be the weighted average
+of column $j$, scaled to the same units as progress. Increasing
+$x_j$ costs $hg_j$ and decreasing it costs $-hg_j$.
 
-A large positive row sum is in danger of growing too large, so give
-its row a high weight. Include the negative of each row as well.
-Let $g_j$ be the weighted average of column $j$, scaled to put it
-in the same units as progress. We charge $hg_j$ for increasing
-$x_j$ and $-hg_j$ for decreasing it. If $g_j=2$, for example, we
-gain more by moving \emph{away} from the target than by following it.
-If $g_j=1$ neither direction gains anything. In general, taking a
-step $hs$ for $s\in\{-1,1\}$ gains
+At $g_j=2$ we lose $h$ by following the target and earn $h$ by
+moving away. At $g_j=1$ both choices break even. In general a
+step $hs$, $s\in\{-1,1\}$, earns
 \[
-                    hs(\sigma_j-g_j)
+                     hs(\sigma_j-g_j)
 \]
-before we account for the change in the weights. We take the better
-step if $|\sigma_j-g_j|\ge1/2$ and otherwise wait.
+before the weights change. Take the better step if this buys at
+least $h/2$, including equality. Otherwise wait.
 
 Why should any column let us move? The weights know all the targets
 and can keep changing. But at any one time the \emph{same} weighted
@@ -197,16 +195,18 @@ Both endpoints lie on the grid, so a step of length $h$ from the
 interior cannot go past an endpoint. The two inequalities we need
 are $b\ge\log(2m)$ and $bh\le L_0\le L$. Unmarked logarithms are natural.
 
-At the start of a phase save the point $x^0$ and write $y=x-x^0$ on
-the $p$ remaining coordinates. If none remain, return $x$. If $p\le L$,
-round them arbitrarily and finish. Otherwise set aside the
-$\lfloor p/32\rfloor$ remaining columns with the most nonzeros for
-this phase. Otherwise the same long column could survive every
-phase, forcing us to keep paying to read it. A column set aside is
-still interior. It stays fixed for this phase but competes for a
-place among the longest columns again next phase. Run \Cref{alg:phase}.
-On failure restore $x^0$ and try again with fresh randomness.
-On success begin the next phase.
+\paragraph{Starting and restarting a phase.}
+Save the current point $x^0$ and write $y=x-x^0$ on the $p$
+remaining coordinates. Return $x$ if none remain. For $p\le L$,
+round them arbitrarily and finish.
+
+A long column that stays interior could cost us a scan in every
+phase. Set aside the $\lfloor p/32\rfloor$ longest remaining
+columns by number of nonzeros. They stay fixed just for this phase.
+Run \Cref{alg:phase}. A skip consumes one iteration and retains
+the target and weights. A failed attempt restores $x^0$ and starts
+the attempt afresh, including the draw of the target. Only a success
+changes the phase and makes us choose the longest columns again.
 
 \begin{algorithm}[H]
 \caption{One attempt to fix at least $p/16$ coordinates}\label{alg:phase}
@@ -269,11 +269,13 @@ This bounds the discrepancy throughout the attempt for every target.
 
 
 \subsection{Why we reach endpoints}
-Call a target good if it satisfies \Cref{lem:target}. Until success,
-at least $p/8-p/32-p/16=p/32$ coordinates of a good target allow a
-move, after accounting for the columns set aside and those already at
-endpoints. The lemma applies even though the weights depend on all the
-earlier moves toward the same target.
+The target is drawn once, whereas the row weights change after
+every move. This is why \Cref{lem:target} had to cover all
+distributions at once. Fix a target satisfying that lemma. Until
+success it offers at least $p/8$ columns with sufficient gain under
+the \emph{current} distribution. Even after excluding the columns
+set aside and those already at endpoints, at least
+$p/8-p/32-p/16=p/32$ choices remain. Call such a target good.
 
 Fix a good target and let $T$ count the iterations performed. Given
 that an iteration is reached, it produces a move with probability at
@@ -292,18 +294,19 @@ $O(1)$ sizes in each interval $(2^{-r-1}n,2^{-r}n]$, gives total discrepancy
 \]
 
 \subsection{Running time}\label{sec:time}
-Even if a phase costs only one scan of its remaining columns, a
-nonzero could be scanned in $\Theta(\log n)$ phases. To account
-for work, imagine the nonzeros stacked at the bottom of each
-column. We charge for reaching height $d$ only in phases where a
-constant fraction of the remaining columns reach that height.
+Reading every active column once per phase could charge a single
+long column $\Theta(\log n)$ times. Instead charge for a
+\emph{height}. Think of the nonzeros in each column as stacked
+from the bottom up. If we ever read the $d$th nonzero, how many
+columns must reach height $d$?
 
-Use counting sort on column lengths once and filter the list after each
-phase. A timestamp on each row makes its weight implicitly one until
-first read in an attempt. Initialize $W=2m$ and add each weight change
-to it. Let $d_p$ be the length of the longest column we may read in
-a phase of size $p$. An attempt costs $O(Kp\,d_p)$, including the cost
-of saving and restoring $x^0$ on these $p$ coordinates.
+Let $d_p$ be the longest column we may read in a phase of size $p$.
+Counting sort the columns by length once and filter the order
+after each phase. At the start of an attempt set $W=2m$. A time
+stamp on each row makes its weight implicitly one until first
+read. Add each subsequent weight change to $W$. Thus retries
+never require a scan of the rows. An attempt costs $O(Kp\,d_p)$,
+including saving and restoring $x^0$ on these $p$ coordinates.
 
 Let $n_d$ count the original columns of length at least $d$. If $d_p\ge d$,
 the columns set aside and one more give $n_d\ge\lfloor p/32\rfloor+1>p/32$.
@@ -342,6 +345,8 @@ the same parameters on retries.
 The author asked OpenAI's GPT-6 Pro to try variants of sign
 descent~\cite{V} for Spencer's theorem. The model developed and analyzed
 the algorithm and wrote this paper.
+OpenAI Codex revised the derivation of the move and the handling
+of skips and retries.
 
 \begingroup
 \raggedright

@@ -47,24 +47,26 @@ as in Lau, Wang, and Zhou~\cite{lwz}. By their Lemma~4.2, it suffices to
 preserve the degrees exactly and approximate both $L=D-A$ and $U=D+A$
 within $1\pm\eps$ in Loewner order.
 
-Why both? With degrees fixed, replacing $A$ by $A'$ changes the
+We count exact arithmetic operations, comparisons and square roots.
+
+With degrees fixed, replacing $A$ by $A'$ changes the
 two quadratic forms by opposite amounts. We must satisfy the tighter
 of the two error bounds for each $x$, so we need
 \[
  |x^\top(A'-A)x|\leq\eps\min\{x^\top Lx,x^\top Ux\}
  =\eps\bigl(x^\top Dx-|x^\top Ax|\bigr).
 \]
-An edge $e=uv$ of weight $c_e$ contributes $c_e(x_u-x_v)^2$ to the
-first quadratic form and $c_e(x_u+x_v)^2$ to the second. On a bipartite component, for instance, let $x$ equal $1$ on one
-side and $-1$ on the other. Every edge contributes $4c_e$ to
-the first form and zero to the second. Near this choice of $x$,
-a small relative error in the first form could still be large
-compared with the entire second form.
+For instance, give the two sides of a bipartite component values
+$1$ and $-1+\delta$. An edge of weight $c_e$ contributes
+$c_e(2-\delta)^2$ to the first form and only $c_e\delta^2$ to
+the second. We must meet the second tolerance even as $\delta$ tends to zero.
 
 Sparsifying the two forms separately as in~\cite{bss} could give two different
 weights for the same edge. Instead give each edge one matrix with
-two diagonal blocks. Normalize each block by its own sum, so that
-an additive error of $\eps$ in either block will suffice.
+two diagonal blocks. The same multiplier now changes both forms.
+The degrees will be linear equations on these multipliers. We need
+the following more general statement because the cost of a matrix
+block will depend on its trace.
 
 \begin{theorem}[Matrix sparsification]\label{thm:main}
 Let $A_1,\ldots,A_m\succeq0$ have sum $S\preceq I$, and let $C$ be a matrix with $m$ columns and rank $r$. For every $0<\eps<1$, we can find in deterministic polynomial time a vector $w\in\R^m_{\geq0}$ satisfying
@@ -76,7 +78,10 @@ where $\norm{\cdot}$ denotes the operator norm.
 \end{theorem}
 
 To apply \cref{thm:main}, write $b_e=e_u-e_v$ and
-$\bar b_e=e_u+e_v$, where $e_u$ is the unit vector at $u$. Take
+$\bar b_e=e_u+e_v$ for $e=uv$, where $e_u$ is the unit vector at $u$.
+The two quadratic forms on this edge are $c_e(b_e^\top x)^2$ and
+$c_e(\bar b_e^\top x)^2$. Normalize each block by its own sum to
+turn relative error into additive error. Take
 \[
  A_e=c_e\bigl(L^{\dagger/2}b_eb_e^\top L^{\dagger/2}\bigr)\oplus
      c_e\bigl(U^{\dagger/2}\bar b_e\bar b_e^\top U^{\dagger/2}\bigr)
@@ -97,13 +102,18 @@ Sections~2--3 of \emph{Simple Deterministic Polynomial-Time Algorithms
 for Linear-Size Spectral Sparsification}~\cite{linear_size_sparsification}.
 We adapt the inverse potential of~\cite[Lemma~3 of version~2]{sign}.
 
-When $p$ weights are positive, consider multiplying each by a factor
-$1+x_i$ with $|x_i|\leq1$. At vertex $v$ the change in degree is
-$\sum_{e\ni v}c_ew_ex_e$, a linear function of $x$. We can set all
-these changes to zero by restricting $x$ to a subspace. If many
-coordinates reach either end of the interval, one of $x$ and $-x$
-deletes many edges. We need to reach those endpoints while keeping
-both matrix blocks close to their starting values.
+On a four-cycle, adding $\delta$ to two opposite edge weights and
+subtracting it from the others preserves all four degrees. For unequal
+weights this calls for unequal \emph{relative} changes. At a vertex
+$v$ the equation on the relative changes $x_e$ is
+$\sum_{e\ni v}c_ew_ex_e=0$ with the \emph{current} weights $c_ew_e$.
+
+With $p$ positive weights, take these equations as a subspace of
+$\R^p$ and allow $-1\le x_i\le1$. Reaching $-1$ deletes a term.
+Reaching $+1$ can be just as useful. Reversing the entire vector
+preserves every equation and the size of the matrix error, and
+turns every $+1$ into a deletion. So it suffices to reach either
+endpoint on a constant fraction of the coordinates.
 
 \begin{lemma}[Partial coloring]\label{lem:color}
 Let $p\geq16$, $A_1,\ldots,A_p\succeq0$ have sum $S\preceq I$, and let $H\subseteq\R^p$ be a linear subspace of codimension at most $p/16$. In deterministic polynomial time we can find $x\in H\cap[-1,1]^p$ with at least $p/4$ entries of magnitude one and
@@ -115,12 +125,10 @@ Let $p\geq16$, $A_1,\ldots,A_p\succeq0$ have sum $S\preceq I$, and let $H\subset
 \begin{proof}
 Set $t=32\sqrt{\Tr S/p}$. If $t=0$ or $t\geq1$, the error bound holds for every $x\in[-1,1]^p$, since $-S\preceq\sum_i x_iA_i\preceq S$. In these cases we obtain the required coloring by moving in $H$ and fixing coordinates as they reach the boundary. Assume $0<t<1$.
 
-Think of a four-cycle with equal weights. Increasing two opposite
-edges and decreasing the other two by the same amount preserves all
-four degrees. In any graph with more edges than vertices, the
-degree equations have a nonzero solution for the changes in the
-weights. What if the error bound allows only a
-tiny step in that direction, too short to delete even one edge?
+Even on a cycle, going all the way to the boundary can be expensive.
+With equal weights the alternating change can leave just a matching,
+disconnecting the cycle. What if the matrix bound lets us take only
+a tiny step, too short to delete even one edge?
 
 We will count such steps by the squared length of the coloring. For
 a unit direction $y$ perpendicular to $x$,
@@ -137,11 +145,15 @@ Starting at $x=0$, maintain positive definite slacks
 \begin{equation}\label{eq:color-slacks}
  X_\pm=tI+\frac{t\norm{x}_2^2}{p}S\pm\sum_i x_iA_i
 \end{equation}
-and keep the potential below its initial value:
+and require that the potential never exceed its initial value.
 \[
  \Phi=\sum_\pm\Tr(SX_\pm^{-1})\leq\frac{2\Tr S}{t}=\frac{pt}{512}.
 \]
-As $S\preceq I$ and $\norm{x}_2^2\leq p$, positivity of the slacks gives discrepancy at most $2t$. Weighting the inverse by $S$ makes its initial cost proportional to $\Tr S$.
+As $S\preceq I$ and $\norm{x}_2^2\leq p$, positivity of the slacks gives discrepancy at most $2t$. Weighting the inverse by $S$ makes its initial cost proportional to
+$\Tr S$. This also explains the scale of $t$. We will need to
+exclude indices with cost of order $t$ or more, while leaving a
+constant fraction of the $p$ indices free. Thus we want
+$\Tr S/t$ small compared to $pt$.
 
 \paragraph{Bounding the change in potential.}
 Fix the current coloring $x$ and let $X=X_+\oplus X_-$. Define
@@ -155,7 +167,7 @@ where $|B_i|$ is the matrix absolute value. Since $A_i\succeq0$ and $X$ is block
 \]
 Consider a step $x^{\rm new}=x+\delta y$ with $\norm{y}_2=1$, $y\perp x$, and $0<\delta\leq1/p$. The squared norm of the coloring increases by $\delta^2$, so the new slack and its normalization are
 \begin{align*}
- X^{\rm new}&=X+\eta(S\oplus S)+\delta\sum_i y_i(A_i\oplus -A_i),\qquad \eta=\frac{t\delta^2}{p},\\
+ X^{\rm new}&=X+\eta(S\oplus S)+\delta\sum_i y_i(A_i\oplus -A_i),\qquad \eta=\frac{t\delta^2}{p},\\*
  X^{-1/2}X^{\rm new}X^{-1/2}&=I+\eta B+\delta D(y).
 \end{align*}
 Since $-B\preceq D(y)\preceq B$ and $\norm{B}\leq\Phi$, both $\eta\norm{B}$ and $\delta\norm{D(y)}$ are at most $\Phi/p<1/512$. In particular, $X^{\rm new}\succ0$, and by cyclicity of trace,
@@ -201,7 +213,16 @@ Take an orthonormal basis $y_1,\ldots,y_q$ of the direction subspace and extend 
 \]
 As $q\geq p/2$, some basis vector $y=y_j$ satisfies $h(y)\leq(t/16p)\Tr B^2$, as required.
 
-Choose its sign as above and take the largest $\delta\leq1/p$ for which $x+\delta y$ remains in the cube. The potential does not increase. Each step either saturates another coordinate or increases $\norm{x}_2^2$ by $1/p^2$. Since saturated coordinates are fixed and $\norm{x}_2^2\leq p$, at most $p+p^3$ steps are needed to reach $p/4$ saturated coordinates. Each step uses only polynomial-time linear algebra.
+Choose the sign \emph{before} setting the step size. The two signs
+can put different coordinates closest to saturation, but the potential
+estimate holds for every $\delta\leq1/p$ of the chosen sign. Take the
+largest such step that stays in the cube. The potential does not increase. Each step either saturates another coordinate or increases $\norm{x}_2^2$ by $1/p^2$. Since saturated coordinates are fixed and $\norm{x}_2^2\leq p$, at most $p+p^3$ steps are needed to reach $p/4$ saturated coordinates. The normalized matrices require only ordinary linear algebra.
+In each block of a positive definite slack $X=RR^\top$ we may
+use $R^{-1}$ on the left and its transpose on the right. This differs
+from symmetric normalization only by orthogonal conjugation. For
+the graph matrices use the same procedure on the image of each sum.
+Triangular factorization and orthonormal bases cost polynomially
+many operations.
 \end{proof}
 
 \begin{algorithm}[H]
@@ -232,6 +253,7 @@ Choose its sign as above and take the largest $\delta\leq1/p$ for which $x+\delt
 \end{algorithmic}
 \end{algorithm}
 
+\section{From one coloring to the final weights}
 \begin{proof}[Proof of \cref{thm:main}]
 The lemma charges for the trace of the \emph{current} sum. Even
 an operator error of $\eps$ could raise the trace by $\eps$ times
@@ -244,7 +266,18 @@ If $r=0$ and $\Tr S\leq\eps$, take $w=0$. Otherwise start with $w=\mathbf1$. Whi
 \]
 where $x$ is extended by zero on inactive indices. The subspace has codimension at most $r+1$, so the support threshold ensures the lemma's size and codimension requirements. Reverse $x$ if necessary so that at least $p/8$ entries equal $-1$, and set $w_i\gets(1+x_i)w_i$. This preserves $Cw$ and the trace of the weighted sum, and reduces the support by a factor at most $7/8$.
 
-As long as $\norm{\sum_i w_i A_i-S}\leq\eps$, the matrices $w_iA_i/2$ sum to at most $I$, and \cref{lem:color} bounds the change in the weighted sum by $O(\sqrt{\Tr S/p})$. By geometric shrinkage, the sum of these bounds through a phase of support $p$ is $O(\sqrt{\Tr S/p})\leq\eps$ by the choice of $C_0$. Inductively \cref{lem:color} applies in every phase, and the algorithm terminates with the claimed error and support in polynomial time.
+As long as $\norm{\sum_i w_i A_i-S}\leq\eps$, the matrices $w_iA_i/2$
+sum to at most $I$. Thus \cref{lem:color} bounds the change in the
+unscaled sum by $K\sqrt{\Tr S/p}$ for an absolute $K$. Fix any
+prefix of the phases and let $p$ be the support just before its last
+update. Going backwards, the support grows by at least $8/7$ per
+phase. Hence the total error in the prefix is at most
+\[
+ K\sqrt{\frac{\Tr S}{p}}\sum_{j\geq0}(7/8)^{j/2}
+ \leq \frac{K\eps}{(1-\sqrt{7/8})\sqrt{C_0}}\leq\eps
+\]
+for large enough $C_0$. This proves inductively that the next
+application is valid. Geometric shrinkage gives polynomial total work.
 \end{proof}
 
 \section{Ultrasparsification}
@@ -266,7 +299,7 @@ For a connected spanning subgraph $H$ of $G$ with inherited weights, let $\sigma
 The author asked OpenAI's GPT-6 Pro to extend the argument of Lemma~3 in
 version~2 of the author's sign descent paper~\cite{sign}. The model
 adapted the inverse potential to unit-circle sparsification, proved the
-result, and wrote this paper.
+result, and wrote this paper. OpenAI's GPT-6 revised the exposition.
 
 \begingroup
 \raggedright

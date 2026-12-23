@@ -46,15 +46,17 @@ at most $n^{-2}$.
 \end{theorem}
 
 \section{Making a sum into a disjoint union}
-If the binary expansions of two numbers have no common one-bit,
-addition simply takes the union of their one-bit positions. A given
-witness need not have this property. For example, $3+5=8$ has a
-carry in the very first position. We give each summand a random
-shift and give the target the sum of the shifts. This gives every
-fixed witness a chance to become a carry-free addition. We also
-multiply all three numbers by the same random scalar. This leaves
-us some randomness to separate the witness from false matches
-even after we fix the two shifted summands.
+The equation $3+5=8$ looks unpromising for subset convolution.
+Both summands use bit zero, so their union gives $7$. We would
+like to see the same witness in a different encoding. If the two
+inputs land at $3$ and $12$, for example, the target should land
+at $15$. We could then find it by taking a disjoint union.
+
+This asks for two kinds of randomness. Two independent shifts can
+place the summands wherever we like, provided we shift the target
+by their sum. But after specifying both images we still want to
+randomize the images of competing pairs. For that purpose, first
+multiply all three numbers by one random scalar.
 
 Take a power of two $P=2^d$ and an integer $t\le d/2$.
 In each trial, independently pick a uniform prime $p\in(P,2P]$, a uniform
@@ -73,13 +75,13 @@ In particular, if $a+b=c$, both input hashes are below $P$, and $\pi(x(a))\cap\p
 then $z(c)=x(a)+y(b)<P$ and
 $\pi(z(c))=\pi(x(a))\cup\pi(y(b))$.
 
-Keep only input hashes below $P$ with exactly $t$ one-bits. Now a
-target hash below $P$ with $2t$ one-bits can arise from a disjoint
-union in $\binom{2t}{t}$ ways. Trying the splits one at a time
-repeats work across targets. Computing the answer for all $2^d$
-masks wastes work on targets we never see. We will share the part
-of the calculation indexed by small sets, then finish it separately
-for each requested mask.
+Keep an input only when its hash is below $P$ and has exactly
+$t$ one-bits. In the example $t=2$ and the mask of $15$ has six
+ordered splits into two pairs. In general we face $\binom{2t}{t}$
+splits per eligible target. Computing all $2^d$ answers would waste
+work on masks we never ask for. Trying each split at each target
+would repeat work. Where can we stop sharing the calculation and
+start paying per query?
 
 \section{Trimmed subset convolution}
 For functions $F,G:2^{[d]}\to R$ supported on sets of size $t$, define
@@ -125,19 +127,24 @@ $U_0(X)=U(X)$, for $i=1,\ldots,d$ compute
     \label{eq:three_sum_transform_dp}
 \end{equation}
 The final array is $\mathcal ZU$ for $\varepsilon=+1$ and
-$\mathcal MU$ for $\varepsilon=-1$. Precompute all intermediate states
-of the two forward transforms and the inverse transform on $|X|\le s$.
-This uses $O(d\binom d{\le s})$ operations after loading the lists.
-For a query $Z$, run the two forward transforms on the remaining
-sets $X\subseteq Z$ of size greater than $s$. Multiply their final
-values to initialize the inverse transform on these sets and run
-it there as well. Whenever a deletion takes us down to size $s$,
-we already have the required value. For example, at stage $i$ of
-the inverse transform we look up stage $i-1$ of that same transform
-on $X\setminus\{i\}$. This is why we saved intermediate values.
-Since \eqref{eq:three_sum_transform_dp} only deletes elements,
-we never need a set outside $Z$. There are at most $\binom{2t}{\ge s}$ such states
-per DP stage. This proves the claimed costs.
+$\mathcal MU$ for $\varepsilon=-1$.
+
+\paragraph{What to save.}
+A state at size $s$ can be read at \emph{any} stage. For example,
+if $|X|=s+1$ and $i\in X$, stage $i$ of the inverse transform
+reads stage $i-1$ at $X\setminus\{i\}$. Saving just the final
+answer there would leave us unable to perform even that update.
+Precompute all stages of both forward transforms and of the inverse
+on sets of size at most $s$. Every dependency stays in this table,
+so the work after loading the lists is $O(d\binom d{\le s})$.
+
+\paragraph{Answering $Z$.}
+Complete the forward transforms on $X\subseteq Z$ with $|X|>s$.
+Multiply their final values at each such $X$ and run the inverse
+transform on these products. A read at size $s$ uses the saved
+table. Every other read stays within $Z$, since
+\eqref{eq:three_sum_transform_dp} only deletes elements. Each stage
+thus visits at most $\binom{2t}{\ge s}$ states for this query.
 \end{proof}
 
 \paragraph{One convolution also verifies the sums.}
@@ -163,13 +170,12 @@ pairs. We accept a target $c$ precisely when
     M_0>0,\qquad M_2-2cM_1+c^2M_0=0.
     \label{eq:three_sum_moment_test}
 \end{equation}
-Indeed, the second expression is
-$\sum_{(a,b)\text{ contributing}}(a+b-c)^2$, so the test cannot
-accept a false target. Multiple correct pairs pose no problem.
-Even two errors of opposite sign, which could cancel in the first
-moment, contribute positively here. If several numbers hash to the
-same mask, add their weights. Distributivity counts every pair in
-the corresponding two lists.
+The second expression sums $(a+b-c)^2$ over the contributing pairs.
+For instance two sums $c-1,c+1$ have the right mean, yet the test
+returns $2$. Two copies of $c$ pass. One copy of $c$ and one wrong
+sum fail together. Thus we can safely merge all weights at a mask by
+addition, since distributivity counts every pair of original inputs.
+A false match can only make us miss a witness in this trial.
 
 \section{Choosing the hash range and the cutoff}
 Let $T=\binom d{2t}$ and $K=\binom{2t}{t}$. There are $T$ possible
@@ -363,11 +369,12 @@ By \cref{lem:three_sum_trimmed_convolution}, building the index
 costs $\widetilde O(n+H)$ per trial, and each eligible target
 costs $\widetilde O(Q)$ to query.
 
-For any fixed $p$ and $c$, the hash $z(c)$ is uniform in
-$\mathbb F_p$. Exactly $T=\binom d{2t}$ integers below $P$
-have binary weight $2t$, so the probability that $c$ is eligible
-is $T/p\le T/P$. Thus the expected number of eligible targets
-per trial is at most $nT/P$, and the total expected time is
+Only eligible targets incur that last cost. Eligibility need
+not be independent across targets. Fix $p$ and just one $c$.
+Its hash is uniform in $\mathbb F_p$ and exactly $T=\binom d{2t}$
+values below $P$ have $2t$ one-bits. Summing the probabilities
+$T/p\le T/P$ gives at most $nT/P$ expected queries per trial,
+so the total expected time is
 \[
 \widetilde O\left(
 R\left(n+H+\frac{nTQ}{P}\right)
@@ -417,6 +424,8 @@ cost at most polylogarithmic time per entry.
 
 At the author's request, OpenAI's GPT-6 Pro wrote this exposition of the
 integer 3SUM algorithm of Chan, Itakura, Ma, and Yu~\cite{CIMY26}.
+OpenAI Codex revised the explanation of the shifts, the shared
+computation and the test for false matches.
 
 \begingroup
 \raggedright

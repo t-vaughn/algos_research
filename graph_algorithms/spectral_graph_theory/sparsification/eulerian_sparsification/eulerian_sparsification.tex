@@ -73,27 +73,25 @@ bound in Theorem~\ref{th:main} is equivalent to
  |u^\top M(w-w^0)v|\le\eps\sqrt{u^\top L_0 u}\sqrt{v^\top L_0 v}
  \qquad\text{for all }u,v.
 \end{equation}
-Preserving nonzero imbalances has a useful consequence. Orient all
-edges of a bipartite graph from left to right. Now preserving
-imbalance means preserving every degree. In Section~\ref{sv} we
-use the freedom to choose $u$ and $v$ separately to get a
-singular-value sparsifier.
+In Section~\ref{sv} we use exact balance to preserve the margins
+of a rectangular matrix. The freedom to choose $u$ and $v$
+separately will give a singular-value sparsifier.
 
 \section{How to move without changing the balance}
 
-We use the linear-size existence proof of Peng, Sachdeva, Zhang and
-Zhao~\cite{PSZZ} to guide the sign descent algorithm of~\cite{SD}.
-In one phase write $w$ for the selected weights and $W=\diag(w)$.
-We seek $x\in[-1,1]^p$ on $p$ selected arcs such that $Wx$ is a circulation and many
-coordinates of $x$ approach an endpoint. Reweighting by $1+x_e$
-or $1-x_e$ then makes many weights small. We can afford to reserve
-a spanning forest throughout. Once we shrink these weights further,
-the forest can absorb the imbalance of deleting them outright.
+Fix $p$ arcs of weights $w$ for this phase and write $W=\diag(w)$.
+A relative change $x\in[-1,1]^p$ preserves the balance at every
+vertex precisely when $Wx$ is a circulation. If many coordinates
+approach $\pm1$, changing weights by the factors $1+x_e$ or
+$1-x_e$ makes many arcs cheap to delete. We reserve a forest
+to carry the last small imbalance when those arcs disappear.
 
-Suppose a linear functional $g$ rewards relative changes. Its
-favorite direction in the cube is $\sgn(g)$, which can have a
-large imbalance. We could project the resulting flow onto
-circulations, but how much reward would the projection destroy?
+How do we reach the endpoints? We use the existence argument of
+Peng, Sachdeva, Zhang and Zhao~\cite{PSZZ} to guide sign
+descent~\cite{SD}. For a linear reward $g^\top x$, the best move
+in the cube is $\sgn(g)$. It can be badly unbalanced. Projecting
+the move onto circulations would fix the balance, but how much
+reward would we have left?
 
 Instead choose the signs \emph{knowing} that we will project.
 Let $P$ send a vector $u$ of choices to a circulation. The absolute
@@ -102,9 +100,11 @@ reward is
 \[
              g^\top Tu=(T^\top g)^\top u.
 \]
-So $u=\sgn(T^\top g)$ maximizes the reward among all choices
-in the input cube. We will use this observation with the negative
-gradient of an objective that also penalizes spectral error.
+The right side has an independent choice at each coordinate.
+Take $u=\sgn(T^\top g)$, then apply $T$ to these signs. Reversing
+the order and applying $T$ to $\sgn(g)$ would optimize the wrong
+linear functional. We will take $g$ to be the negative gradient
+of an objective that also penalizes spectral error.
 
 The map has two jobs. To take a finite step we need bounds on the
 size and spectral cost of \emph{every} output. Losing logarithms
@@ -171,8 +171,10 @@ of $e$ in $C$ put
  a_{b,e}=\sqrt b\,R b_e,\qquad d_{b,e}=\sqrt b\,R(h_e-\pi_C),
  \qquad \pi_C=\frac{D\one}{\Tr D},
 \]
-with $\pi_C$ extended by zero. The centering does not affect any
-circulation on $C$. Thus, writing $j$ for a copy and $Q$ for the
+with $\pi_C$ extended by zero. For a circulation $f$ on $C$ the centering subtracts
+$(\sum_{e\in C} f_e b_e)\pi_C^\top=0$ from $M(f)$. It lets us
+use a Poincar\'e inequality on each piece. Writing $j$ for a copy
+and $Q$ for the
 block diagonal map with blocks $Q_C$,
 \begin{equation}\label{eq:frame}
  R M(Pu)R^\top=\sum_j (Qu)_j a_jd_j^\top,\qquad
@@ -226,8 +228,7 @@ weights at least $b$ lies in one piece at threshold $b$}.
 
 We use the nested resistance partition of Peng, Sachdeva, Zhang
 and Zhao~\cite[Proposition~4.3]{PSZZ}. We give the part of the
-construction needed here, with a simpler routing map. The map has
-one input for each arc at the scale where that arc is removed.
+construction needed here, with a simpler routing map. The map takes one scalar per fresh arc at its removal scale. Its output can use that arc at several scales.
 
 \paragraph{Partitioning by resistance.}
 Work on the unweighted copy of $F$. Start with all vertices in one
@@ -283,8 +284,14 @@ Write $V_F=\diag(w|_F)$ and $L_F=L(w|_F)$. Set
  D_*=V_F^{-1}\sum_i b_i U_i J_i,\qquad
  A(y)=L_F^{\dagger/2}M(V_F D_*y)L_F^{\dagger/2}.
 \]
-For each arc $e$, its coefficients $b_i/w_e$ sum to at most two
-over pieces containing it. Weighted Cauchy--Schwarz thus gives
+The output on $e$ can include corrections for several lighter
+arcs. Its coefficients $b_i/w_e$ are at most one and sum to at most
+two by geometric growth. Weighted Cauchy--Schwarz gives
+\[
+ |(D_*y)_e|^2\le
+ 2\sum_{i:e\in K_i}(b_i/w_e)|(U_iJ_i y)_e|^2 .
+\]
+Summing and using the disjoint fresh sets gives
 $\|D_*y\|_2^2\le2\sum_i\|U_i J_i y\|_2^2\le2\|y\|_2^2$.
 On a fresh arc the diagonal of $U_i$ is one minus the resistance
 between its endpoints, by the formula for projection onto
@@ -378,8 +385,7 @@ by the smallest remaining weight. We undo this
 scaling at the end. Write $m_0\le n^2$ for the number of arcs after
 these reductions. Reserve a spanning forest of the underlying
 graph for repairing small imbalances. These arcs participate only
-in the final repair of each phase. Treat components of the original undirected graph
-separately when applying linear solvers, and omit isolated vertices.
+in the final repair of each phase.
 We can assume $\eps\le1/4$ by replacing larger accuracies by $1/4$.
 
 \paragraph{A fixed norm throughout the algorithm.}
@@ -397,8 +403,13 @@ for all $b\in\im L_0$,
 This takes $\sO(m_0+n)$ time with high probability and applications
 of $U$ and $U^\top$ take the same time~\cite[Proposition~3.7]{PSZZ}.
 This is the uniform linear solver guarantee of Jambulapati and
-Sidford~\cite{JS} in the form stated there. For the transpose,
-reverse the fixed linear computation.
+Sidford~\cite{JS} in the form stated there. To use a single
+connected instance even for small components, join the components
+of the original graph by a tree of unit bridges for the solver
+only. Every load in $\im L_0$ sums to zero on each component.
+Thus its exact solution has zero drop across the bridges, and
+discarding the bridge energies only decreases the error. For the
+transpose, reverse the fixed linear computation.
 Put $R=(W^0)^{1/2}B_0 U$, using the original weights and incidence
 matrix. The singular values of $R L_0^{1/2}$ on $\im L_0$ lie
 between $1/2$ and $2$, by applying the guarantee to $b=L_0^{1/2}y$.
@@ -467,9 +478,12 @@ There are $\ell-1$ such terms.
 
 Start at $x=0$ and freeze a coordinate as soon as
 $|x_e|\ge 1-s$, for a step size $0<s<1/16$ chosen below.
-Until at least $\eta p$ coordinates have frozen, construct $T$ on
-the unfrozen coordinates, extended by zero. Write $r=T^\top
-\nabla\Psi(x)$. How large can we make the decrease by taking signs?
+Until at least $\eta p$ coordinates have frozen, rebuild $T$ at
+each step on the unfrozen coordinates, extending its outputs by
+zero. Use the original weights of this phase as capacities. A
+frozen coordinate still contributes to $X(x)$ and hence to the
+gradient. Write $r=T^\top\nabla\Psi(x)$. How large a decrease
+can we get by taking signs?
 For the witness $z=Tu$ of Lemma~\ref{lem:witness}, we have
 $\N{X(z)}\le 8C\sqrt{n/p}/\rho\le 8C/A$ by
 $R L(w)R^\top\preceq8I$. Thus
@@ -518,6 +532,12 @@ unfrozen arcs with capacities $w_e$. Writing $X=X(x)$, we need
   Zr=\rho^{-1}Q^\top t-\frac{Z}{p}T^\top g,\qquad
   t_j=\Tr X^{2k-1}\dil(a_jd_j^\top).
 \]
+Indeed, moving by $Tu$ changes the absolute weights by $Pu$.
+In~\eqref{eq:frame} its coefficients are $Qu$, which accounts for
+the transpose on $t$. The reward is measured on relative changes,
+so it uses $T^\top$. We only need the signs and can estimate both
+terms without dividing by a noisy estimate of $Z$.
+
 One application of the trace identity
 $\E\,\xi^\top D\xi=\Tr D$ would let us put all $2k-1$ powers
 of $X$ on one side of each arc matrix. But a second-moment bound
@@ -574,9 +594,12 @@ earlier steps, so this argument holds conditionally at each step.
 
 \section{Turning small weights into zeros}
 
-Routing the deleted weights along the forest preserves balance,
-but long paths can cost too much. We first shrink many weights
-until even the worst path bound suffices. Fix the threshold
+Deleting an arc of weight $t$ forces us to route $t$ units
+along its path in the reserved forest. Even a single forest
+edge might have to carry the entire deleted weight. The bound
+$t\le s w_e$ is relative to the deleted arc, which may be much
+heavier than that forest edge. We need an absolute threshold.
+Fix
 \[
            h=\frac{(n+2)^{-10}}{P_{\max}},\qquad
  P_{\max}=\left\lceil (32/\eta)\lceil\log_2(2n)\rceil\right\rceil .
@@ -628,10 +651,14 @@ $8H_0$, whereas one shrinking all the way to the lower threshold
 can save at most $H_0$ below zero.
 
 On active arcs choose $d$ as in \eqref{eq:long} and set
-$v_e\gets v_e(1\pm d_e/2)$, with the common sign for which the
-linear term in the Taylor expansion of $\mathcal P$ is nonpositive.
-This sign requires only arithmetic on the derivatives. Since
-$\diag(v)d$ is a circulation, the update preserves balance.
+\[
+ v_e\gets v_e(1+\alpha d_e/2),\qquad
+ \alpha\in\{-1,1\},\qquad
+ \alpha\sum_{e\ \mathrm{active}}\left(1+H_0\frac{v_e}{s w_e}\right)d_e\le0 .
+\]
+This common sign makes the first derivative of $\mathcal P$
+along the move nonpositive. No logarithm need be evaluated.
+Since $\diag(v)d$ is a circulation, the update preserves balance.
 By $\log(1+t)\le t-t^2/4$ for $|t|\le1/2$, the potential decreases
 by at least $\N d_2^2/16$.
 
@@ -765,13 +792,16 @@ Summing backwards geometrically as in the randomized algorithm
 gives error at most $\min(\eps,1/4)$ for a large enough stopping
 constant. There are only logarithmically many phases.
 
-\Needspace{32\baselineskip}
+\Needspace{16\baselineskip}
 \section{Singular-value sparsification}\label{sv}
 
-Let $A$ be a nonnegative rectangular matrix with $n$ rows and
-columns in total and $m$ nonzero entries. Drop zero rows and columns.
-Let $D_L,D_R$ be the diagonal matrices of its row and column sums.
-Write
+A rectangular nonnegative matrix $A$ already describes a directed
+graph. Make a vertex for each row and each column, and an arc
+of weight $A_{ij}$ from row $i$ to column $j$ for every positive
+entry. Then preserving net outflow fixes both sets of margins.
+Write $n$ for the total number of vertices and $m$ for the number
+of arcs. Drop zero rows and columns. Let $D_L,D_R$ be the diagonal
+matrices of row and column sums, and put
 \[
  R_L=D_L-AD_R^{-1}A^\top,\qquad R_R=D_R-A^\top D_L^{-1}A.
 \]
@@ -791,8 +821,7 @@ randomized construction takes $\sO((m+n)\eps^{-4})$ operations
 with high probability.
 \end{corollary}
 \begin{proof}
-Orient each nonzero from its row to its column on disjoint copies
-of the index sets. Preserving the imbalance preserves both margins.
+Apply the construction to the bipartite graph above.
 With $E=A'-A$, the two matrices in~\eqref{eq:bilinear} become
 \[
  L_0=\begin{pmatrix}D_L&-A\\-A^\top&D_R\end{pmatrix},\qquad
@@ -816,6 +845,8 @@ forms coincide, so the bound survives and support at most doubles.
 At the author's request, OpenAI's GPT-6 developed the algorithm and
 analysis and wrote this paper. The algorithm builds on the
 existence argument of~\cite{PSZZ} and sign descent~\cite{SD}.
+OpenAI Codex revised the presentation of the projected step,
+forest repair and singular-value guarantee.
 
 \Needspace{10\baselineskip}
 \bibliographystyle{alpha}

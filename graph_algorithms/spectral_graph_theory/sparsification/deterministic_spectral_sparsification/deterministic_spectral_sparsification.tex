@@ -76,14 +76,20 @@ constant fraction have nonzero signs and for every $x$,
  \left|\sum_e z_e w_e (b_e^\top x)^2\right|
                 \le \delta\, x^\top L_G x .
 \]
-Replacing $w_e$ by $(1+z_e)w_e$ then costs relative error at most
-$\delta$. By reversing all signs if necessary we delete a constant
-fraction of the edges. The densities $m/n$ decrease geometrically.
-How much error can we afford in one round? An allowance proportional
-to $1/\log^2(m/n)$ suffices. Indeed, while the density is between $2^j$ and $2^{j+1}$ we make
-only a constant number of reductions. Stopping at density $R$ costs
-a total of $O(\sum_{j\ge\lfloor\log R\rfloor} j^{-2})=O(1/\log R)$
-in the sum of the relative errors.
+Either $1+z_e$ or $1-z_e$ can serve as the multiplier on every
+edge, provided we make the same choice throughout the graph.
+Choose the one giving more zeros. This deletes at least half the
+signed edges, with relative error at most $\delta$.
+
+The next round works with the surviving edges at their new
+weights. The density $m/n$ thus falls geometrically. Charging every round
+the same error would make even the last signing pay for all the
+early rounds. Instead give the rounds at densities in $[2^j,2^{j+1})$
+an allowance proportional to $j^{-2}$ each. Only constantly many
+rounds occur there. Stopping at density $R$ costs a total of
+$O(\sum_{j\ge\lfloor\log R\rfloor}j^{-2})=O(1/\log R)$ in relative
+errors. This explains the accuracy $1/\log^2(m/n)$ we ask of
+one signing.
 
 All parameter logarithms are base two. Use the common ambient bound
 $N=(16n)^{10}$ after merging parallel edges, and put
@@ -165,9 +171,12 @@ make the length exceed one, discarding the separating step. Each
 cut consumes more than one unit of length including that step.
 Thus there are $O(nr)$ cuts in total.
 
-List a vertex's incidences from the chosen subinterval at its first
-visit. Within each tour piece, split this list in order into groups
-of $d$ incidences and possibly a shorter last group. This creates
+At the first visit to a vertex append its incidences from this
+subinterval to the list for the current tour piece. Never append
+them again, even if a later visit falls in a different piece.
+Split each list in order into groups of $d$ incidences and possibly
+a shorter last group. A vertex with many incidences can therefore
+appear in several groups. This creates
 at most $2m/d$ further cuts over all lists. Make one vertex per group,
 keeping subintervals disjoint. Each original edge gives one unweighted
 edge between its two groups. In an initial tree with no deletions or
@@ -210,8 +219,10 @@ loops and pairs contribute zero on $\bar y$, so
  \le O\left(r^{-1}+\log^{-2}d+\sqrt{r/d}\right)E
  =O(\log^{-2}d)E .
 \]
-This proves the desired bound with a single call to the unweighted
-procedure.
+Here the first error pays for using the left endpoints $a_e$.
+In the second term the unweighted guarantee costs a factor
+$O(\log^{-2}d)$ times the sum of $\bar y_e^2$ on the simple
+graph, at most $\norm{\bar y}^2=O(E)$.
 
 \paragraph{Stopping and work.}
 Reverse the signs if necessary to delete at least $m/16$ edges.
@@ -239,13 +250,16 @@ both at accuracy $\eps/4$, gives the stated additive time bound.
 
 \section{The unweighted algorithm}\label{sec:unweighted}
 
-We prove Lemma~\ref{lem:unweighted}. A signed adjacency matrix
-of small norm is useful on an expander, where edge energy controls
-the squared length of a centered vector. But the expansion we can
-obtain quickly loses a power of $\log N$, and our density may be
-much smaller. We will only use expansion to absorb a tiny additive
-error. To obtain a relative bound, we will test the signed matrix
-also on vectors smoothed by a random walk.
+To prove Lemma~\ref{lem:unweighted}, try first to sign the
+adjacency matrix so that its norm is small. On an expander we can
+convert a bound in squared vector length to one in edge energy
+by centering the vector. The conversion costs the reciprocal of
+the gap. Here a fast decomposition can lose a power of $\log N$,
+too much at our lowest densities.
+
+We will test the signing again after smoothing vectors by a
+random walk. These extra tests will give the relative bound.
+Only a tiny additive error will have to pay for the gap.
 
 We choose the degree parameter $d$ afresh. Let $M,v,D$ be as in the lemma,
 and put
@@ -375,8 +389,9 @@ signs in $(s+|E(F)|)N^{o(1)}$ time satisfying
  \norm{U^\top(S^2-\Delta)U}\le 2^{-60h}.
 \end{equation}
 The first estimate and the diagonal bound give $\norm S=O(1/p)$.
-The other two can afford much smaller right hand sides because of
-the two averaging walks.
+In the other two tests, the two walks give us many choices of
+records for each middle edge. We will use this extra freedom to
+meet the much smaller bounds $2^{-60h}$.
 
 \paragraph{Why one averaging length suffices.}
 For any $x$ on $F$ put $E=x^\top L_Fx/d+L^{-40}\norm x^2$.
@@ -388,8 +403,12 @@ Using $L_F=D_F(I-P)$ and $cdI\preceq D_F\preceq dI$ gives
  \norm u^2\le2E/c,\qquad v^\top L_Fv/d\le E,\qquad
  v=Uz,\quad \norm z^2\le 4^h\norm x^2/c .
 \]
-For the last estimate invert $P^h$ only on the second space. This
-costs at most $2^h$ in the $D_F$ norm. The split is used only in the proof.
+On the first space $I-P$ has eigenvalues at least $1/2$,
+so the energy already controls $\norm u^2$. On the second,
+invert $P^h$ to obtain $z$ from $v$ at cost at most $2^h$ in
+$D_F$ norm. In particular, a mode at $-1$ goes into $u$ even
+though averaging would never shrink it. The split is used only
+in the proof.
 
 It follows from \eqref{eq:tests} that $|v^\top S v|$ and
 $|v^\top(S^2-\Delta)v|$ are at most
@@ -564,8 +583,10 @@ To count walks of small parity, associate to each repeat at position
 $b$ with previous occurrence at $a<b$ the interval of steps ending
 at $b$ of length $q=\min\{b-a,h\}$. Given the prefix before this
 interval, there are at most $d^{q-q/20}$ choices for the interval.
-For $q<h$ the repeated label must be the last label of the prefix.
-For $q=h$ it can be any label in the prefix. In either case the last
+For $q<h$ the interval starts at position $a+1$, so the repeated
+label is known from the last step of the prefix. Truncation at $h$
+can hide the distance to $a$. For $q=h$ allow any label in the
+prefix. In either case the last
 vertex must touch an edge bearing one of the allowed labels. By
 \eqref{eq:ball} the number of walks of length $q$ from the current
 vertex ending in that set is at most
@@ -587,20 +608,22 @@ This completes the application of Lemma~\ref{lem:sign}.
 
 \section{Choosing all signs together}\label{sec:abstract}
 
-We prove Lemma~\ref{lem:sign}. The main point of the construction is
-that we can reduce the size of the coordinate blocks without listing
-all pairs of terms in a matrix square. Suppose a column is the sum of
-$g$ vectors $b_1,\ldots,b_g$, each supported in a single smaller block.
-By Cauchy--Schwarz,
+To prove Lemma~\ref{lem:sign}, consider what happens to one column
+when we square a matrix and then split its coordinates into smaller
+blocks. Write the column as $b_1+\cdots+b_g$, with each $b_i$
+supported in a single block. Expanding its outer product creates
+$g^2$ terms. Cauchy--Schwarz reduces the upper bound to $g$ terms.
 \[
         \Big(\sum_i b_i\Big)\Big(\sum_i b_i\Big)^\top
                   \preceq g\sum_i b_i b_i^\top .
 \]
 The right hand side has no interactions between different blocks.
-We will use groups of terms of about the same size, so that the factor
-$g$ is affordable. We must also keep two terms in a group from sharing
-too many signs, since shared signs cancel in the product. Taking a
-power first gives us enough labels per term to meet both requirements.
+Two constraints on the groups pull in opposite directions. Larger
+groups reduce $g$. But the product of two records with the same
+parity has no free sign left. Even a partial overlap loses labels
+that we need for later squarings. We will take a power first so
+that each record starts with many labels, and forbid large overlaps
+within a group.
 
 The signs remain unspecified while we split the blocks. At each
 level we put aside scalar constraints, including one for each
@@ -614,7 +637,7 @@ Fix one test matrix $Z$. In this section the letters $D,k,R,r,A$
 have the meanings in Lemma~\ref{lem:sign}. We construct constraints
 separately for each matrix, then satisfy all the constraints together.
 
-\paragraph{From norms to scalar constraints.} We have yet to fix any signs.
+\paragraph{From norms to scalar constraints.}
 A walk contributes to $Z^k$ a coefficient of magnitude at most $A^k/R$ times the product of the signs in its parity.
 Discard walks having fewer than $3kr/4$ odd labels. Their matrix is symmetric by reversal and has absolute row sums at most $A^kR^{-\gamma}\le1/4$.
 Multiply the remaining matrix by four. Save its diagonal entries as scalar polynomials and call its off-diagonal part $X_0$. Every polynomial we save will be required to have absolute value at most one.
@@ -625,18 +648,26 @@ The next matrix will consist of products of pairs of records from the same colum
 For the analysis remember the two factors producing each new
 record. Recursing through its factors gives a binary tree.
 A level-$j$ record has $l=2^j$ original walks as leaves. Its parity is the symmetric difference of their parities.
-Call two records conflicting if their current parities intersect in at least $\alpha_j lkr$ labels, where
+For example, multiplying two records with parities $\{a,b,c\}$
+and $\{b,c,d\}$ leaves only $\{a,d\}$. Thus it is their \emph{current}
+parities that matter when we group two products, even if their
+original walks share many labels. Call two records conflicting if
+their current parities intersect in at least $\alpha_j lkr$ labels, where
 \[
  \alpha_j=\frac{2^j}{16w}.
 \]
 We only pair nonconflicting records. Thus the parity size divided by $lkr$ drops from the average of the two input ratios by at most $\alpha_j$. Since $\sum_{j<t}\alpha_j<1/16$, every record has parity of size at least $lkr/2$.
 
 \paragraph{How large should a group be?}
-We want the squares of individual records in the Cauchy--Schwarz
-bound to contribute much less than one. If the absolute row sum
-bound is $a$, groups of size $h$ will make this contribution
-$O(a^2/h)$. The price is that each record may take part in $O(h)$
-products. We track this growth with $H$, the product of all earlier
+Suppose a row has $m'$ records of magnitude at most $a/m'$, and
+each column has $O(m'/h)$ groups. The individual squares in the
+Cauchy--Schwarz bound contribute at most
+\[
+     m'\cdot O(m'/h)\cdot(a/m')^2=O(a^2/h)
+\]
+to this diagonal entry. Thus we want $h$ a large constant times
+$a^2$. The price is that a record in a group of size $h$ can
+participate in $O(h)$ products. We track this growth with $H$, the product of all earlier
 group sizes. Round $A$ up to a power of two and set
 \[
  H_0=1,\qquad a_0=4A^k,\qquad
@@ -666,17 +697,24 @@ then saves a factor $2^{-\gamma\alpha_j k\bb}$ before the binomial
 and other lower-order factors. The remaining saving absorbs $h$.
 Take empty maxima to be zero. The first estimate also holds at level $t$.
 
+\Needspace{10\baselineskip}
 \paragraph{Splitting the blocks.}
 We want the blocks to shrink by a factor $Q$ at each of $t$ levels.
 A partition by size alone might put all the conflicts of a record
 in one child. We first spread these conflicts across colors and
 then split the color classes by size.
 Let $Q=2^{\lfloor c_*\log R\rfloor}$ and $T=H2^{\lceil(1-2c_*)\log R\rceil}$.
-For every cell $(u,v)$ of $X_j$ with $p\ge T$ records, save the polynomial $8RH(X_j)_{uv}/p_0$, where $p_0$ is the largest power of two at most $p$.
-Remove these cells symmetrically, leaving $Y_j$. If the saved constraints hold, the removed matrix has absolute row sums at most $1/8$.
+Records in one cell $(u,v)$ always move together when we color
+rows. If this cell has $p\ge T$ records, handle it directly.
+Save the polynomial $8RH(X_j)_{uv}/p_0$, where $p_0$ is the
+largest power of two at most $p$. Remove these cells symmetrically,
+leaving $Y_j$. The constraint allows the cell magnitude $p_0/(8RH)$.
+Since a row has at most $RH$ records, its removed entries have
+total absolute value at most $1/8$.
 
-The purpose of removing these cells is to keep one row from
-contributing too many conflicts to a column. For each remaining record in column $v$, give row $u$ weight $b_u$ equal to the number of other records in cell $(u,v)$ conflicting with that record. Thus $b_u\le T$ and $\sum_u b_u\le F_j$.
+Now fix a remaining record in column $v$. Give row $u$ weight
+$b_u$ equal to the number of other records in cell $(u,v)$
+conflicting with it. Thus $b_u\le T$ and $\sum_u b_u\le F_j$.
 We color the rows with $Q$ colors so that for each such weight vector each color receives weight at most $2F_j/Q+O(TL)$.
 Indeed, sum over the vectors and colors $z$ the quantities
 \[
@@ -684,7 +722,12 @@ Indeed, sum over the vectors and colors $z$ the quantities
  \qquad m_0=\left\lceil\frac{2\sum_u b_u}{QT}\right\rceil+10L .
 \]
 For independent uniform colors the expected product is at most $\exp(\sum_u b_u/(QT))$, so the expected sum is below one, with at most $NRHQ=N^{1+o(1)}$ terms.
-Successively choose colors minimizing the conditional expectation. The claimed bound follows from $1+x\ge 2^x$ on $[0,1]$.
+Assign rows one at a time. For a trial color replace the factor
+$1+b_u/(QT)$ of the unassigned row by $1+b_u/T$ in that color
+and by one in every other color. Choose a color minimizing the
+resulting conditional expectation. At the end each displayed term
+is below one. Since $1+x\ge 2^x$ on $[0,1]$, each color receives
+weight at most $Tm_0$.
 
 Within each block of size $s$, cut each color class into pieces of size $\lceil s/Q\rceil$ with at most one shorter piece.
 These at most $2Q$ pieces form its children.
@@ -744,7 +787,11 @@ Write $f=f_0+\sgn_i f_1$ at the next sign. If $u,v$ are the coefficient vectors 
  \le\big(\norm u^2+(2t-1)\norm v^2\big)^t=E(f)^t .
 \]
 Indeed expand in the inner product, bound it in absolute value by $\norm u\norm v$, and apply $\binom{2t}{2i}\le\binom ti(2t-1)^i$, obtained by cancelling the even factors.
-We can therefore fix each sign without increasing the sum. Finally $E(f)=|f|^2$, so all constraints hold.
+Try both values of $\sgn_i$ using the \emph{same} choice across
+all polynomials, combine the resulting equal parities, and keep
+the smaller sum of $E(f)^t$. The inequality shows that this sum
+never increases. Once all signs are fixed, $E(f)=|f|^2$.
+The sum is still below one, so every constraint holds.
 
 \paragraph{Bit cost.}
 All of $R,H,h,Q$ are $N^{O(1/t)}$.
@@ -758,6 +805,8 @@ Using technical ideas suggested by the author, OpenAI's GPT-6 Pro obtained
 an $m^{1+o(1)}$-time algorithm that produces a sparsifier with
 $n^{1+o(1)}$ edges. The model then improved the edge bound to the one
 proved here and wrote this paper.
+OpenAI Codex revised the explanation of the accuracy schedule and
+the reductions to signing problems.
 
 \bibliographystyle{alpha}
 \bibliography{references}

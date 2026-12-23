@@ -13,9 +13,17 @@ natural alternative almost works, show where it falls short. Derive a
 parameter from the bounds it must satisfy, and show which cost the faster
 algorithm avoids. Keep enough algebra to check the argument on the page.
 
-Check that a reader can explain why the algorithm works, account for its
-running time and execute a step where a plausible shortcut would fail.
-Keep the paper's specific AI credit in an unnumbered AI Methodology
+Give a returning reader one place to recover the procedure, including the
+order of updates and the treatment of ties, failures and restarts. For a
+first reading, explain the constraints that led to those choices. Link the
+two passages when they are far apart.
+
+Test the derivation, running time and execution separately. Change an
+input so that two plausible readings give different intermediate values.
+When comparing revisions, check that a preference survives reversing
+the order of the drafts. Keep the existing passage on a tie.
+
+Include the paper's specific AI credit in an unnumbered AI Methodology
 section before the references.
 
 ## Paper length and formatting

@@ -45,19 +45,21 @@ logarithms in asymptotic bounds to be at least two.
 
 \section{Which directions can we round?}\label{sec:relations}
 
-Consider two item sizes $a$ and $a+1$. Consecutive integer solutions of
-$ax+(a+1)y=t$ differ by $(a+1,-a)$. Even if we have a fractional
-solution well inside the allowed range of counts, rounding along this
-line may require more copies than we have. If the step is too long,
-keep $x$ and $y$ as separate coordinates. In these coordinates
-every integer point of the rectangle of allowed counts really is
-a choice of items. We can still recover the sum by applying
-$(x,y)\mapsto ax+(a+1)y$.
+Suppose the only sizes are $a$ and $a+1$. A fractional solution
+of $ax+(a+1)y=t$ may lie well inside the rectangle of allowed
+counts. Does this leave room to round? Consecutive integer solutions
+differ by $(a+1,-a)$. Even a single such step may use more copies
+than we have.
 
-Doing this for every item type would leave us with too many
-coordinates. We want to identify selections with the same sum
-whenever we can move between them in short integer steps. Then we
-need only a few extra copies to repair rounding errors.
+We have a choice of coordinates. If the step is too long, keep
+$x$ and $y$ separate. Every integer point of the rectangle is a
+legal choice of items, and applying $(x,y)\mapsto ax+(a+1)y$
+recovers its sum. This remedy becomes expensive with many item
+types. Which distinctions can we afford to forget?
+
+We will identify selections of equal sum when short integer steps
+connect them. The shorter the steps, the fewer extra copies we
+need to repair the rounding.
 
 Chen, Mao and Zhang~\cite{CMZ} and Jin and Mao~\cite{JM} gave
 almost-linear algorithms using an inverse theorem for subset sums
@@ -146,13 +148,16 @@ integers in $[-k,k]$. Thus we obtain exactly $\ker U$.
 
 \section{A reserve of distinct copies}\label{sec:reserve}
 
-Suppose we hold back a small list $R$ and use the other items for
-rounding. We would like to add the same sum $c$ of reserved copies
-to every fractional solution before we know its rounding error.
-After rounding, we can change the selection in $R$ from one of
-sum $c$ to one of sum $c+z$, where $z$ is the correction. The
-following two applications of greedy growth~\cite{CFP,JM} give us
-that freedom for words in the remaining items.
+The order of the choices matters. First set aside a small list
+$R$ and choose a sum $c$ of its copies. Translate every fractional
+solution by this same $c$. Only after rounding do we learn which
+correction $z$ is needed. We must then be able to replace the
+selection of sum $c$ by one of sum $c+z$ using just $R$.
+
+For a given $z$ it would be enough to find two attainable sums
+differing by $z$. Getting the \emph{same} starting sum for every
+possible correction will take two applications of greedy
+growth~\cite{CFP,JM}.
 
 \begin{lemma}\label{reserve}
 If $|\cS(A)|\le M$, $M\ge2$, we can choose $O(s\log^2 M)$ copies $R$ and
@@ -181,12 +186,13 @@ satisfy $y+z\in Y$. A common $y$ gives $c+z=(c-y)+(y+z)$.
 
 \Needspace{8\baselineskip}
 \section{Preparing a recursive call}\label{sec:preparation}
-We use the boundary reduction of Chen, Mao and
-Zhang~\cite[Section 4]{CMZ}. We want every integer point of the
-remaining lifted zonotope, translated by a lift of the reserve sum
-$c$, to project to an attainable sum. To leave only a thin boundary
-for recursion, we must also show that the zonotope is thick compared
-with the reserve.
+The reserve and the change of coordinates have to work together.
+Translate the remaining lifted zonotope by a lift of the reserve
+sum $c$. We want every integer point inside it to project to an
+attainable sum. We also need the zonotope to be thick compared with
+the reserve. Otherwise the boundary left for recursion could cost
+as much as the original problem. We use the boundary reduction of
+Chen, Mao and Zhang~\cite[Section 4]{CMZ}.
 
 \paragraph{The recursive problem.}
 Compute $\cS(V)\cap T$ for a multiset $V$ of integer vectors spanning
@@ -446,12 +452,13 @@ Use $\mu_L(K)\le (2q)^r\mu_\La(K)$ and $a\le h^{1/3}+4$.
 
 \section{From a region to a smaller instance}
 
-The packing bound measures volume modulo $\La$. A table in the
-lifted coordinates would still pay for the full volume, counting
-all representatives of the same point. Two representatives in a
-symmetric body $M$ differ by a vector in $2M\cap\La$. We therefore
-drop the span of all these vectors at once. The projection may
-identify still more points, but it preserves the old sum.
+What size table can we afford for a region? The packing argument
+pays for volume modulo $\La$. A table indexed by the lifted
+coordinates charges separately for every representative of one
+point. Within a symmetric body $M$, the difference of two such
+representatives lies in $2M\cap\La$. Drop the span of all these
+differences at once. This may merge still more points, but the
+old sum remains recoverable.
 
 \begin{lemma}\label{box}
 Let $M\subset\R^r$ be an origin-symmetric rational polytope containing
@@ -678,10 +685,12 @@ including all lattice queries.
 
 \Needspace{15\baselineskip}
 \paragraph{Total work.}
-By Lemma~\ref{shrink}, the children have total volume at most
-$D^{O(D)}h^{-1/3}W\le W/2$ for sufficiently large $C$. The same bound
-$W/2$ holds for the earlier rank-drop case. This proves the inductive
-volume bound and gives total volume at most $4h\Delta$. Each call takes
+We can now compare the costs of a call and its children in the
+same units. Lemma~\ref{shrink} bounds the total child volume by
+$D^{O(D)}h^{-1/3}W\le W/2$ for sufficiently large $C$. A rank
+drop earlier in the call also leaves at most $W/2$. Thus total
+volume falls by at least half from one depth to the next and the
+whole recursion uses at most $4h\Delta$ volume. Each call takes
 $Wh^{O(1)}$ time, including witness recovery. Since
 $D=\Theta(\sqrt{\log\Delta/\log\log\Delta})$, we have
 $\log h=O(\sqrt{\log\Delta\,\log\log\Delta})$. This proves
@@ -697,6 +706,8 @@ the coordinates directly from short integer relations. It combined this
 construction with the quotient packing idea of Jin and Mao~\cite{JM} and
 the boundary reduction of Chen, Mao, and Zhang~\cite{CMZ}. The model
 analyzed the resulting algorithm and wrote this paper.
+OpenAI Codex revised the explanation of the coordinates, reserve
+and volume accounting.
 
 \begingroup
 \raggedright

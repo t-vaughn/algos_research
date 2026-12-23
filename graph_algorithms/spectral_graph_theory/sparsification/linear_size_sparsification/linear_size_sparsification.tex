@@ -58,14 +58,18 @@ Let $A_1,\ldots,A_m\succeq0$ have sum $S$. For every $0<\eps<1$, we can find in 
 
 \section{Deleting a quarter of the terms}
 \begin{proof}
-Normalize by $S^{\dagger/2}$ and work on the image of $S$, so the sum is $I_d$ for $d=\operatorname{rank}S>0$ (the case $d=0$ is trivial).
+Normalize by $S^{\dagger/2}$ on the image of $S$. The initial
+sum becomes $I_d$ with $d=\operatorname{rank}S$. If $d=0$ simply
+discard every term.
 
-Suppose $p$ terms remain. We can delete a term, leave it alone, or
-double it. Writing $M_i$ for its current contribution, these choices
-change the sum by $-M_i$, $0$, or $M_i$. If we can make half the
-changes nonzero, reversing all signs if necessary deletes at least a
-quarter of the terms with the same error. We will show that whenever
-$\sum_i M_i\preceq I_d$ we can do this with
+Suppose $p$ terms remain, with current contributions $M_i$.
+Deleting, keeping and doubling a term correspond to changes
+$-M_i,0,M_i$. Why let the sum grow when we are trying to remove
+terms? Reversing all the signs exchanges deletions with doublings
+and negates the error matrix. It suffices to change half the
+weights. One choice of sign will then delete at least a quarter.
+We claim that for $\sum_i M_i\preceq I_d$ we can change at least
+half with
 \[
  x\in\{-1,0,1\}^p,\qquad
  \norm{\sum_i x_i M_i}\leq 4\sqrt{d/p}.
@@ -112,14 +116,16 @@ for our choice of $C$, closing the induction. Undoing the normalization proves t
 Applying \cref{thm:spectral} to the edge Laplacians of an $n$-vertex graph gives a deterministic polynomial-time construction of an $O(n/\eps^2)$-edge spectral sparsifier.
 
 \section{Matrix Sparsification with Linear Constraints}
-If we want to preserve vertex degrees, deleting a single edge already
-violates two equations. We can, however, change several weights together
-in the kernel of the constraints. The scale of the error also changes. Suppose one part of a
-Laplacian is already sparse and we want to keep it. Normalize by
-the \emph{whole} Laplacian. The remaining terms may sum to a
-matrix $S$ of large rank but small trace, and an additive error
-of $\eps$ now suffices. We will pay for $\Tr S$ instead of the
-dimension.
+Try the same move with degrees prescribed. Even the first deletion
+would change two degrees. We must move several weights at once,
+in a direction annihilated by every degree constraint. The first
+parameter we will pay for is the number of independent constraints.
+
+There is also a saving available. Suppose we are content to keep
+one sparse part of a graph untouched. Normalize by the \emph{whole}
+Laplacian. The remaining terms need only be accurate to additive
+error $\eps$ in these coordinates. Their sum $S$ can have small
+trace even at full rank. We will pay for $\Tr S$.
 
 \begin{theorem}[Matrix sparsification]\label{thm:main}
 Let $A_1,\ldots,A_m\succeq0$ have sum $S\preceq I$, and let $C$ be a matrix with $m$ columns and rank $r$. For every $0<\eps<1$, we can find in deterministic polynomial time a vector $w\in\R^m_{\geq0}$ satisfying
@@ -129,6 +135,12 @@ Let $A_1,\ldots,A_m\succeq0$ have sum $S\preceq I$, and let $C$ be a matrix with
 \]
 \end{theorem}
 
+To see where the two costs enter, follow the first round with $p$
+positive weights. If $p\ge16(r+1)$, even adding one equation to
+fix the trace leaves the subspace dimension required below. If also
+$p$ is large compared with $\Tr S/\eps^2$, the error of the
+round is small. The first condition gives us room to move and the
+second tells us how much the move costs.
 \begin{lemma}[Partial coloring]\label{lem:color}
 Let $p\geq16$, $A_1,\ldots,A_p\succeq0$ have sum $S\preceq I$, and let $H\subseteq\R^p$ be a linear subspace of codimension at most $p/16$. In deterministic polynomial time we can find $x\in H\cap[-1,1]^p$ with at least $p/4$ entries of magnitude one and
 \[
@@ -207,12 +219,21 @@ be perpendicular to $x$. We bound the sum of $h$ over many coordinate
 directions and transfer the bound to an orthonormal basis of feasible
 directions.
 
-A space of dimension $p/2$ gives us $p/2$ candidate directions.
-If their total cost is at most $(t/32)\Tr B^2$, one meets our
-target. To get this total in the coordinate basis, it would suffice
-to have $B_i^2\preceq(t/32)|B_i|$ before summing over $i$.
-So, in addition to the saturated coordinates, exclude from the
-current step the indices $i$ with $\Tr|B_i|>t/32$. There are at most $p/16$ such indices, since $\sum_i\Tr|B_i|=\Phi\leq pt/512$. Until $p/4$ coordinates are saturated, the subspace of directions in $H$ perpendicular to $x$ and supported on the remaining indices has dimension at least $p-p/16-p/4-p/16-1\geq p/2$.
+How many directions do we need? A $p/2$-dimensional space is
+enough if the sum over its basis is at most $(t/32)\Tr B^2$.
+Indeed the average is then at most $(t/16p)\Tr B^2$. In the
+coordinate basis a sufficient condition for the sum bound is
+$B_i^2\preceq(t/32)|B_i|$ on the allowed indices.
+
+So exclude a coordinate for this step whenever $\Tr|B_i|>t/32$.
+Since $\sum_i\Tr|B_i|=\Phi\le pt/512$, this costs at most $p/16$
+coordinates. A saturated coordinate stays excluded on all future
+steps. Until $p/4$ coordinates are saturated, imposing membership
+in $H$, saturation, the trace test and orthogonality to $x$ leaves
+dimension at least
+\[
+ p-p/16-p/4-p/16-1\ge p/2 .
+\]
 
 Let $J$ be the remaining indices. For $i\in J$, we have $B_i^2\preceq(t/32)|B_i|$, so
 \[
@@ -256,10 +277,12 @@ Choose its sign as above and take the largest $\delta\leq1/p$ for which $x+\delt
 \end{algorithm}
 
 \begin{proof}[Proof of \cref{thm:main}]
-The lemma charges for the trace of the \emph{current} sum. Even
-an operator error of $\eps$ could raise the trace by $\eps$ times
-the dimension, which could dwarf $\Tr S$. We can keep the trace
-exactly at its initial value with one extra linear equation.
+One issue prevents immediate iteration. The next application
+charges for the trace of the \emph{new} sum. Even an operator
+error of $\eps$ permits a trace increase of $\eps$ times the
+dimension, which could dwarf $\Tr S$. Here the freedom to add
+constraints pays for itself. Spend one more equation on keeping
+the trace exactly fixed.
 
 If $r=0$ and $\Tr S\leq\eps$, take $w=0$. Otherwise start with $w=\mathbf1$. While the support size $p$ exceeds $C_0(r+\Tr S/\eps^2)$ for a sufficiently large constant $C_0$, apply \cref{lem:color} to the active matrices $w_iA_i/2$ subject to
 \[
@@ -267,7 +290,16 @@ If $r=0$ and $\Tr S\leq\eps$, take $w=0$. Otherwise start with $w=\mathbf1$. Whi
 \]
 where $x$ is extended by zero on inactive indices. The subspace has codimension at most $r+1$, so the support threshold ensures the lemma's size and codimension requirements. Reverse $x$ if necessary so that at least $p/8$ entries equal $-1$, and set $w_i\gets(1+x_i)w_i$. This preserves $Cw$ and the trace of the weighted sum, and reduces the support by a factor at most $7/8$.
 
-As long as the error is at most $\eps$, the matrices $w_iA_i/2$ sum to at most $I$, and \cref{lem:color} bounds the change by $O(\sqrt{\Tr S/p})$. Geometric shrinkage bounds the accumulated error by $O(\sqrt{\Tr S/p})\leq\eps$, as in the proof of \cref{thm:spectral}. Thus the induction holds and the algorithm terminates in polynomial time.
+To justify the normalization, consider any prefix of these
+updates. While the error is at most $\eps$, the sum of the
+$w_iA_i/2$ is at most $(S+\eps I)/2\preceq I$. Its trace is
+still $\Tr S/2$. Thus \cref{lem:color} charges
+$O(\sqrt{\Tr S/p})$ for the next update, after restoring the
+factor of two. Sum backwards from the last update of the prefix.
+Each earlier bound is smaller by a factor at most $\sqrt{7/8}$.
+The sum is at most $\eps$ for sufficiently large $C_0$, by the
+support test just before the last update. This closes the
+induction. Geometric shrinkage gives polynomial total time.
 \end{proof}
 
 \Needspace{15\baselineskip}
@@ -301,6 +333,8 @@ The author asked OpenAI's GPT-6 Pro to extend the argument of Lemma~3 in
 version~2 of the author's sign descent paper~\cite{sign}. The model
 adapted the inverse potential to deterministic spectral sparsification,
 proved the results, and wrote this paper.
+OpenAI Codex revised the presentation of the two coloring problems
+and the role of the constraints.
 
 \begingroup
 \raggedright

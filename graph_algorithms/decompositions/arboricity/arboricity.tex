@@ -52,12 +52,15 @@ It can even hide a violation. In a triangle with unit weights and
 $k=1$, the whole triangle and the empty set both give zero. The
 minimum value alone cannot distinguish this example from a forest.
 
-A directed global cut already has to leave at least one vertex on
-each side. We could use it directly if $k|X|-w(X)$ were a cut
-capacity. But this expression can be negative. First build a
-network that adds the same constant to every candidate, including
-the empty set. A maximum flow will tell us whether it is safe to
-subtract the constant again.
+The triangle tells us what the two cut computations must do.
+First find out whether the expression can be \emph{negative}. If so,
+we already have a violation. Otherwise we can hope to represent the
+expression itself by nonnegative cut capacities. A directed global
+minimum cut then enforces the missing condition $X\ne\varnothing$.
+
+\paragraph{Testing negativity.}
+For this test we can afford an additive constant. In exchange we
+want a network we can build directly from the edges.
 
 To charge $k|X|$, put an arc of capacity $k$
 from each vertex to a sink $t$. To subtract $w(X)$, add a fixed offset $W$
@@ -78,14 +81,16 @@ Otherwise the value is exactly $W$, the capacity of the cut $\{s\}$.
 This answer alone cannot distinguish a violation in $[0,k)$ from a
 passing test.
 
-Keep the flow itself. Across any $s$--$t$ cut, each unit sent out
-uses one unit of forward capacity and each unit sent in creates one
-unit of reverse capacity. The residual capacity leaving the cut
-therefore falls by the \emph{net} flow $W$, independently of $X$.
-This removes exactly the offset we added. All arcs out of $s$ are saturated,
-so deleting $s$ preserves these capacities and turns the old side
-$\{s\}\cup X$ into $X$. In particular the unwanted side $\{s\}$
-becomes empty and is ineligible for a global cut.
+\paragraph{Removing the offset.}
+Keep the flow itself. If $a$ units leave $\{s\}\cup X$ and $b$ units
+enter, the residual cut loses $a$ units of forward capacity and gains
+$b$ units of reverse capacity. Since $a-b=W$, every cut loses exactly
+the offset. All arcs out of $s$ are saturated. We can erase $s$
+without changing any of these outward capacities. The candidate
+$\{s\}\cup X$ becomes $X$, so the unwanted candidate $\{s\}$
+disappears from the global cut problem.
+
+
 We still have to keep $t$ off the source side. A singleton in $V$
 costs $k$, so we can rule out every wrong side by making it pay
 $k+1$ once. Add arcs $t\to v$ of capacity $k+1$ for all $v\in V$. In the resulting graph $R$,
@@ -98,12 +103,19 @@ Any proper side containing $t$ costs at least $k+1$. A global cut must have a no
 source side, so its value is exactly the minimum in~\eqref{eq:test}.
 Return yes if this value is at least $k$, and the violating side otherwise.
 
+In the triangle, orient the edges cyclically. Send one unit from $s$
+through each vertex straight to $t$. The flow has value $W=3$,
+so we reach the second computation. In $R$ the whole triangle has
+no outgoing capacity. With the empty set excluded, we now recover the
+triangle as a violating side of value zero.
+
 \section{Computing arboricity}
 Binary search for the least passing integer in $[0,W]$. Each of the $O(\log(1+W))$ tests
 uses one maximum flow and at most one directed global minimum cut, both on at most $n+2$ vertices and $O(m+n)$
-arcs. Discard isolated vertices before building the networks. For polynomially
-bounded integer weights, all capacities are polynomially bounded, and we omit
-zero-capacity arcs. The directed minimum cut algorithm of Fleischmann, Li,
+arcs. Discard isolated vertices once at the start. A set of positive
+density can only improve by shedding its isolates, and at most $2m$
+vertices remain. For polynomially bounded integer weights, all capacities
+are polynomially bounded, and we omit zero-capacity arcs. The directed minimum cut algorithm of Fleischmann, Li,
 Saranurak, and Wang~\cite{FLSW} takes $m^{1+o(1)}$ time with high probability
 on these graphs, as does maximum flow. See Theorem~1 of
 \emph{Directed Minimum Cut in Almost-Linear Time}~\cite{directed_mincut}
@@ -113,7 +125,9 @@ The total randomized time is $O(n)+m^{1+o(1)}$ with high probability.
 \paragraph{An exact witness.}
 To recover $\rho$ and a maximizing set, bisect $[0,W]$ until its width is below $1/n^2$,
 keeping a witness at the failing lower endpoint. Initially the endpoints of any edge witness failure at zero.
-Whenever a test fails, keep the violating set $X$ from the cut.
+After a failed test, move the lower endpoint up to the tested value
+and replace the witness by the violating set $X$. After a passing test,
+move the upper endpoint down and keep the old witness.
 Clear denominators in each test. At the end, both the witness
 ratio and $\rho$ lie in the final interval. They must coincide,
 since distinct fractions with denominators at most $n-1$ differ
@@ -123,6 +137,7 @@ by at least $1/(n-1)^2$.
 
 At the author's request, OpenAI's GPT-6 Pro simplified the proof of the
 arboricity reduction of Cen et al.~\cite{CFL} and wrote this paper.
+OpenAI Codex revised the explanation of the residual cut and the triangle example.
 
 \begingroup
 \raggedright

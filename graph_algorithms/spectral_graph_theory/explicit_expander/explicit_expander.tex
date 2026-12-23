@@ -20,6 +20,7 @@
 \date{}
 \hypersetup{pdftitle={A Simpler Explicit Expander},pdfauthor={Trevor Vaughn}}
 
+\usepackage{mathtools}
 \begin{document}
 \maketitle
 \setlength{\abovedisplayskip}{6pt plus 2pt minus 2pt}
@@ -38,160 +39,165 @@ graph on $n$ vertices with maximum degree at most ten and conductance
 at least $1/13$. For powers of two the conductance is at least $1/10$.
 \end{theorem}
 
-\section{The construction}
-Gabber and Galil~\cite{GG} use permutations of pairs of residues.
-We want to randomize a low bit with a coin toss and shift that
-randomness to higher bits. A shift alone loses the highest bit and
-cannot be reversed. Instead, keep one word unchanged and XOR its
-shifted copy into the other words. Applying this operation twice
-restores every word. Thus we can use it to define undirected edges.
+\section{Ten moves on four bits}
 
-Start with $N=16^k$ vertices, where $k\ge1$. A vertex is a list of
-five $k$-bit words $x_0,\ldots,x_4$ with XOR zero, so any four
-determine the fifth. Index the words modulo five, and number the bit
-columns from zero starting at the low end. To pick a random neighbor,
-choose a source word $x_i$ uniformly and toss a fair coin.
-\begin{enumerate}
-\item Shift a copy of $x_i$ left by one bit, discarding overflow.
-XOR it into the other four words.
-\item On heads flip the low bits of $x_{i-1}$ and $x_{i+1}$.
-On tails flip those of $x_{i-2}$ and $x_{i+2}$.
-\end{enumerate}
-The XOR stays zero because each column changes in an even number of
-places. Each move is its own inverse since $x_i$ stays fixed. The
-shift contributes nothing to the low column, and the ten moves flip
-the ten distinct pairs of low bits. Thus the graph is simple and
-ten-regular.
+Append to four free bits a fifth equal to their XOR. We now have exactly
+ten ways to flip a pair. These are ten distinct neighbors, and each
+flip takes us back if repeated. How can we use the same ten choices
+to mix many columns of bits?
 
-\section{Reading the walk backwards}
-Suppose $x_0$ is the source. What determines bit $j$ of $x_1$ after
-the step? For $j>0$ the answer is $x_{1,j}\oplus x_{0,j-1}$, the
-parity of two input bits, one a column lower. For $j=0$ it is
-$x_{1,0}\oplus b$, where $b$ is one for heads and zero for tails.
-The low bit is therefore uniform for every starting vertex.
-This says little about several bits together. For example, the same
-coin flips both neighbors of the source on heads, so their low-bit
-parity is completely unchanged.
-
-Following a single bit backwards has already led us to two bits.
-Following a parity is easier. Each selected bit contributes a parity,
-and a bit that occurs twice drops out. Write a parity $P$ as $(-1)$ raised to the sum of
-some selected bits. The five bits in each column sum to zero modulo
-two, so complementing the selection in a column leaves $P$ unchanged.
-Thus we need at most two bits per column. Let $j$ be the lowest
-selected column of a nonconstant parity in this representation.
-We want to reach column zero, where the next coin can cancel the
-parity. We count distance by the \emph{lowest} selected column because
-one uncancelled copy of the coin suffices, however many high bits remain.
-For the vertex $X_t$ after $t$ steps from $x$, we claim
-\begin{equation}\label{eq:parity}
-                     |\E_x P(X_t)|\le 2^j(4/5)^t .
-\end{equation}
-
-The factor $2^j$ allows a parity involving only high bits to take
-longer to become unbiased. We will show that one backwards step
-reduces this factor in expectation by at least a fifth, counting a
-parity with zero conditional mean as having factor zero.
-
-The claim is immediate at $t=0$. Fix the last source $i$ and average
-over the last coin. The two choices of coin differ only in which
-low bits are flipped. Thus they give either opposite signs, which
-cancel, or the same parity of $X_{t-1}$ up to sign. In the latter
-case the parity is still nonconstant since each move is a bijection.
-How does its lowest column change?
-
-For $j>0$, each selected bit in column $j$ outside the source
-contributes a copy of $x_{i,j-1}$. For $j=0$ it contributes the
-coin or its complement, since switching the coin flips all four low
-bits outside the source. One copy lowers $j$ by one, halving $2^j$,
-or gives mean zero if $j=0$. Two copies cancel up to sign.
-\begin{itemize}
-\item \emph{One selected bit in column $j$.} Four choices of source
-halve the factor $2^j$ or give zero. The fifth can at most double it.
-Indeed, a fixed move lowers the lowest selected column by at most
-one. Since the move is its own inverse, it also raises it by at most one.
-\item \emph{Two selected bits in column $j$.} Choosing either selected
-word as the source halves the factor or gives zero. The other three
-choices leave $j$ unchanged. The two copies cancel, and column $j+1$
-can only toggle $x_{i,j}$, so it cannot erase both selected bits.
-If it adds a third bit, complementing the selection leaves two.
-\end{itemize}
-This also explains the choice of $2^j$. With a weight $a^j$ for $a>1$ the two
-cases give factors at most $(4/a+a)/5$ and $(2/a+3)/5$.
-Choosing $a=2$ minimizes the first and makes the second just as small.
-Applying the induction hypothesis for each source and averaging gives
-\[
- |\E_x P(X_t)|
- \le 2^j(4/5)^{t-1}
- \max\!\left\{\frac{4\cdot\tfrac12+2}{5},\,
-               \frac{2\cdot\tfrac12+3}{5}\right\}
- = 2^j(4/5)^t .
-\]
-
-The parities on the four free words form an orthogonal basis, since
-the product of two distinct parities has mean zero under the uniform
-distribution. Thus every mean-zero eigenfunction $f$ of the walk
-matrix $M$ is a linear combination of nonconstant parities. By
-\eqref{eq:parity}, if $Mf=\lambda f$, then
-$\lambda^t f(x)=\E_x f(X_t)=O_f((4/5)^t)$. Taking $x$ with
-$f(x)\ne0$ and letting $t$ grow gives $|\lambda|\le4/5$.
-For a set $S$ of size $m\le N/2$, let $g=\mathbf 1_S-(m/N)\mathbf 1$.
-Since $10(I-M)$ is the graph Laplacian,
+For a ten-regular graph on $N$ vertices we want at least $m$ edges
+leaving each set $S$ of $m\le N/2$ vertices. It suffices for the
+random walk matrix $M$ to have eigenvalues at most $4/5$ on the
+mean-zero subspace. Indeed, for $g=\mathbf 1_S-(m/N)\mathbf 1$ this gives
 \[
  |\partial S|=10g^\top(I-M)g\ge2\|g\|_2^2
              =2m(1-m/N)\ge m .
 \]
+We will design the moves by asking what they do to the functions
+$P$ given by $(-1)$ raised to the sum of selected bits. These
+parities on the free bits form an orthogonal basis, since any
+nonempty selection of free bits has unbiased parity. Complementing
+the selection within a column preserves the parity by the XOR
+constraint. Thus we need at most two selected bits per column.
 
-\section{Every number of vertices}
-For any power of two $N\ge16$, take the smallest $k$ with
-$16^k\ge N$. Retain the first $\log_2 N$ bits of the four free words,
-reading column by column from low to high. Even in a partially
-retained column, a bit changes only according to the complete
-column below it. Thus every move is well defined on these shorter
-labels. For instance, when $N=32$ we keep column zero and
-$x_{0,1}$. Even if the source is $x_4$, we can update $x_{0,1}$
-using just the XOR of the four retained low bits. The low column
-still distinguishes all ten moves.
+\paragraph{Where the randomness enters.}
+Number the five positions cyclically modulo five. Group the ten
+flips in pairs by their midpoint $i$. Choose $i$ uniformly and
+toss a fair coin to flip
+\[
+ \{i-1,i+1\}\quad\text{or}\quad\{i-2,i+2\}.
+\]
+Every pair has a unique midpoint since two is invertible modulo
+five. Switching the coin changes all four bits outside $i$. So,
+even after fixing $i$, averaging over the coin kills a parity if
+an odd number of those four bits are selected. For a single
+selected bit this happens for four choices of $i$. For two
+selected bits it happens for two choices, namely the selected ones.
 
-Each move pairs the completions of one label bijectively with the
-completions of its neighbor. Lifting a set by taking all completions
-therefore multiplies both its size and its edge boundary by $16^k/N$.
-Thus $|\partial S|\ge |S|$ for $|S|\le N/2$, giving conductance at
-least $1/10$.
+\paragraph{Passing randomness up a column.}
+Take $N=16^k$, $k\ge1$, and arrange the columns as five $k$-bit
+words $x_0,\ldots,x_4$ of XOR zero. Keep the flip in the low
+column, numbered zero. One column higher, try toggling all four
+positions outside $i$ according to a single bit from below.
+The same odd count that would kill a parity in the low column
+now makes a parity of the higher column depend on a bit one
+column lower. We want to repeat this across all columns in one
+undirected move.
 
-For an arbitrary $n$, we can fill in the gap by subdividing edges.
-A cut separating two old endpoints still has to cross their path.
-The danger is that many new vertices on one side could give it large
-volume at little cost to the cut. We therefore subdivide at most two
-edges at each old vertex.
+The unused position $i$ supplies exactly the bits we need.
+In the spirit of the permutations on pairs of residues of Gabber
+and Galil~\cite{GG}, keep the source $x_i$ fixed. XOR a copy of
+$x_i$ shifted left by one, discarding overflow, into each of the
+other four words. Perform the low flip for the chosen $i$ and coin
+as above. The XOR constraint survives since each column changes in
+an even number of places. The unchanged source makes every move
+its own inverse, and the low flips still distinguish all ten
+neighbors from one another and the starting vertex.
 
-Take the largest power of two $N\le n$, using a clique if $N<16$.
-The clique also has at least $m$ crossing edges for every set of
-$m\le N/2$ vertices, since there are $m(N-m)$ such edges. Subdivide $n-N$ distinct edges once each, choosing
-them from two edge-disjoint perfect matchings. Any two moves give such
-matchings. For a clique on $N\ge4$ vertices use alternate edges of a
-Hamiltonian cycle, and for $N=2$ the one edge suffices.
+\section{How far is a parity from the coin?}
 
-Given a cut of size $b$, consider the side with $m\le N/2$ old
-vertices. Each old crossing edge still accounts for a distinct cut
-edge, so $m\le b$. The new vertices on this side have total degree at
-most $2m+b$. Their edges either cross the cut or meet an old vertex
-on this side, and each old vertex has at most two new neighbors.
-Thus this side has volume at most $10m+2m+b\le13b$, as desired.
+Read a parity of the new vertex as a function of the old one.
+For instance, with source zero, bit $j>0$ of word one reads
+$x_{1,j}\oplus x_{0,j-1}$. Selecting the same bit of word two
+as well cancels the two copies of $x_{0,j-1}$. In general, for
+source $i$, start with the selections in the new vertex. To get
+the selections in old column $j$, toggle position $i$ there
+exactly when new column $j+1$ has an odd number selected outside
+$i$. Treat column $k$, just beyond the word, as empty.
 
-Storing the four free words separately lets us compute each neighbor
-in constant time on a word RAM with $\Theta(\log n)$-bit words.
-Number the vertices by concatenating the retained portions of the
-four words. For each move, list an edge only at its smaller endpoint.
-For the two chosen moves replace the first $n-N$ edges so listed by
-two-edge paths, assigning new labels consecutively. This takes $O(n)$
-time.
+The low flip affects only the sign. Let $Q_i$ be the average
+over the coin, so $MP=\tfrac15\sum_i Q_i$. For nonconstant $P$
+each outcome gives a nonconstant signed parity since the move is
+a bijection. The signs cancel, giving $Q_i=0$, if an odd number
+of low bits outside $i$ are selected, however many higher bits
+are selected. Otherwise the signed parity survives. So measure
+distance by the \emph{lowest} selected
+column $j$, always reducing each column to at most two selections.
+Give the parity weight $w(P)=a^j$ for some $a>1$ and a cancelled
+term weight zero. What is the average weight in $MP$?
 
-\Needspace{11\baselineskip}
+\begin{itemize}
+\item With one bit selected in column $j$, four sources introduce
+a single bit in column $j-1$, or kill the parity if $j=0$.
+The fifth source can raise the lowest column by at most one.
+Indeed, a fixed move can lower it by at most one, and applying
+that same move again restores the parity.
+\item With two bits selected there, two sources lower the column
+or kill the parity. For each other source the two copies from
+below cancel. Contributions from above can only toggle the source
+position in column $j$, leaving two selections or three, equivalent
+to two. Thus the lowest column stays put.
+\end{itemize}
+The two ratios of expected weight to initial weight are at most
+\[
+ \frac{4/a+a}{5}\qquad\text{and}\qquad\frac{2/a+3}{5}.
+\]
+Taking $a=2$ minimizes the first and brings both to $4/5$.
+
+To see why this bounds eigenvalues, take any mean-zero eigenfunction
+$Mf=\lambda f$. Among nonconstant parities choose $P$ maximizing
+$C=|\langle f,P\rangle|/w(P)$, positive by the basis property.
+Then $|\langle f,Q_i\rangle|\le Cw(Q_i)$ for every source.
+By symmetry of $M$,
+\[
+ |\lambda| Cw(P)=|\langle f,MP\rangle|
+ \le \frac C5\sum_i w(Q_i)\le C\,\tfrac45 w(P).
+\]
+This proves the required bound.
+
+\section{Fitting the vertex count}
+
+Let $N$ now be the largest power of two at most $n$. For $N\ge16$
+use the least $k$ with $16^k\ge N$ and keep just $\log_2 N$ free
+bits, taking columns from low to high and within each column
+words zero through three in order. A retained bit uses only its
+own old value, the move choice and possibly a bit of the complete
+column below. For $N=32$ the only high bit is $x_{0,1}$. With
+source four we toggle it by the XOR of the four low free bits,
+even though we store no high bit of word four.
+
+Consequently each move descends to these labels, still an
+involution and still distinguished by its low flip. It bijects
+the completions of each label with those of its neighbor. Lifting
+a cut to all completions therefore multiplies both side sizes
+and the edge boundary by $16^k/N$. The bound $|\partial S|\ge m$
+survives. For $N<16$ use the clique, with degree at most seven
+and boundary $m(N-m)\ge m$. This settles all powers of two.
+
+To insert $n-N$ more vertices without increasing old degrees,
+subdivide that many distinct edges once. Consider a cut of size
+$b$ and take the side containing $m\le N/2$ old vertices. Each
+old crossing edge still forces a crossing along its own path,
+so $m\le b$. Old vertices contribute at most $10m$ volume. Of
+the incidences at new vertices on this side, at most $b$ cross
+the cut. To stay within $13b$ we can afford another $2m$
+incidences to old vertices on this side.
+
+Thus let each old vertex meet at most two subdivided edges.
+Any two moves give disjoint perfect matchings with $N$ edges in
+total, enough for $n-N<N$. In a clique with $N\ge4$ take alternate
+edges of a Hamiltonian cycle for the two matchings. For $N=2$
+the sole edge suffices. Thus the chosen side has volume at most
+$10m+b+2m\le13b$, even if $m=0$. The smaller of the two volumes
+is at most this much, giving conductance at least $1/13$.
+
+On a word RAM with $\Theta(\log n)$-bit words, number the labels
+by concatenating the retained portions of the four free words.
+Precompute their lengths and masks in $O(\log n)$ time. Extract
+the four portions by shifts and masks, padding with high zeros,
+recover the fifth by XOR, apply a move, mask and concatenate
+again. This costs constant time per neighbor. List edges only at
+their smaller endpoint, replacing the first $n-N$ eligible ones
+by two-edge paths with consecutive fresh labels. The total time
+is $O(n)$.
+
 \section*{AI Methodology}
 
 At the author's request, OpenAI's GPT-6 Pro produced the construction,
 proof, and exposition presented here.
+OpenAI Codex revised the construction and spectral argument for
+this exposition.
 
 \bibliographystyle{alpha}
 \bibliography{references}

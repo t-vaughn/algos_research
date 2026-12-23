@@ -110,19 +110,40 @@ probability at most $n^{-c}$ for an absolute constant $c>0$. Logarithms
 are natural and logarithmic factors in running times are at least one.
 The order $\preceq$ compares quadratic forms.
 
+Effective-resistance sampling~\cite{SS} can get us down to
+$O(n\log n/\eps^2)$ edges. How do we lose the last factor of
+$\log n$? Try to delete a constant fraction of the remaining edges
+at once. We will use a good reweighting that we never compute to
+prove that a much cheaper move makes progress. The argument only
+justifies a short move. Its shortness will also let us estimate
+the next move cheaply. One pair of vertex vectors gives a sample
+of every edge score in a single scan. After a short move we can use
+the same random input at the old and new positions to estimate how
+the scores changed.
+
 \subsection{One round of deletions}
 
-Suppose we have $p$ edges left. Replace each current weight $w_e$ by
-$(1+x_e)w_e$, where $-1\le x_e\le 1$. A coordinate at $-1$ deletes its edge and one at $+1$ doubles
-its weight. Either endpoint is useful. The energy change
+A round starts with $p$ edges of weights $w_e$. It chooses
+$x\in[-1,1]^p$ and replaces $w_e$ by $(1+x_e)w_e$. A coordinate at
+$-1$ deletes an edge. One at $+1$ doubles its weight. Why should we
+be just as happy to see a doubling? The energy change on $f$ is
 \[
- \sum_{e=uv} x_e w_e(f(u)-f(v))^2
+            \sum_{e=uv}x_e w_e(f(u)-f(v))^2 .
 \]
-just changes sign if we negate $x$. If more coordinates reach $+1$
-than $-1$, we negate the entire vector before changing any weights.
-Thus we can delete at least half the edges whose coordinates reach
-an endpoint. We want a constant fraction to get there, with small
-energy change for every $f$. This is a partial coloring problem.
+Negating $x$ negates this change for \emph{every} $f$. Before
+changing any weights, choose the orientation with more deletions,
+breaking ties arbitrarily.
+We delete at least half the edges whose coordinates reached
+either endpoint, for exactly the same worst absolute error.
+
+We want many coordinates to reach endpoints while keeping the
+absolute change small relative to the old energy. This is a
+\emph{partial coloring}. Suppose we could do this with error
+$O(\sqrt{n/p})$ relative to the graph before the first round.
+Reading the rounds backwards, $p$ grows at least geometrically,
+so the errors sum to at most a constant times the last allowance.
+Stopping at a sufficiently large multiple of $n/\eps^2$ edges
+would give total error at most $\eps$.
 
 How do we measure the change for all $f$ at once? For now take the
 Laplacian $L$ at the start of this round as our reference. Orient each
@@ -147,24 +168,28 @@ $A_1,\ldots,A_p$ with
 Every $A_i$ vanishes on $\ker S$, since $f^\top S f$ is the sum of
 the squared lengths $\norm{A_i^{1/2}f}^2$. We can therefore do the
 analysis on $\im S$. The bound $S\preceq I$ also lets us reuse a single
-normalization as the graph changes.
+normalization as the graph changes. For graphs take $d=n$.
+The round itself is \cref{alg:walk}. \Cref{alg:graph} gives the
+weights and tolerances with which to call it.
 
 \section{Why descend by signs?}\label{sec:why}
 
-For a graph we can take $d=n$. An error of order $\sqrt{d/p}$
-would reach order $\eps$ just as we reached our target of order
-$d/\eps^2$ edges. Allowing more error can save work, so we solve a
-round at any scale $64\sqrt{d/p}\le\rho\le1$.
+Start with $x=0$. Give each edge an independent uniform target
+$\sigma_i\in\{-1,1\}$. In the scalar case $A_i=1/p$, choosing
+all targets negative would give error one. With balanced targets
+we could move all the way to them at zero cost.
 
-How do we encourage many coordinates to move without making their
-errors add up? Consider the scalar case $A_i=1/p$. Trying to push
-every coordinate toward $-1$ is self-defeating. As soon as their
-average reaches $-1/2$, our error is $1/2$. With half the targets
-positive and half negative, we could hit every target with zero error.
+Now consider the bridge again. Either target would change the
+energy of its cut by a factor of zero or two. A good coloring must
+be able to ignore that target. If we earn $1/p$ for each agreement and
+lose $1/p$ for each disagreement, how much can we earn?
 
-For general matrices choose the targets $\sigma_i$ independently
-and uniformly from $\{-1,1\}$. The following fact lets us use these
-same targets even as coordinates freeze.
+\subsection{A coloring for comparison}
+
+Allow operator error on a scale $\rho$, where
+$64\sqrt{d/p}\le\rho\le1$. We will be able to earn at least half
+the possible reward at cost at most $\rho/8$. We can even do so
+after a small set $J$ of coordinates has been taken out of play.
 
 \begin{lemma}\label[lemma]{lem:witness}
 Suppose $p\ge64d$, $d\ge1$. With probability at least $1-e^{-p/64}$,
@@ -177,116 +202,112 @@ is a vector $z\in\{-1,0,1\}^p$ with
 Here $\gamma=1/512$. We prove the lemma in \cref{sec:witness}.
 \end{lemma}
 
-Take $J=\varnothing$. At least half the entries of $z$ are signs,
-and its error is at most $\rho/8$. If we could find $z$ quickly, the
-round would be over.
+Take $J=\varnothing$. The vector $z$ already solves our problem.
+At least half its coordinates are signs. The existence proof in
+\cref{sec:witness} can afford to invert two matrices per coordinate.
+We will process all coordinates together with matrix-vector
+products and scans of the edges.
 
-We can still use $z$ to take a short step. For any differentiable
-objective, its first-order change is linear in the step direction.
-We can therefore do at least as well to first order as $z$ just by
-following the signs of the negative gradient. Our job is to find an
-objective for which $z$ always gives substantial progress.
+For a linear objective on a cube we can do at least as well as $z$ just by
+reading the signs of the coefficients. Can we arrange for $z$
+to do well on the linear approximation to our objective at
+\emph{every} point of the walk?
 
-\subsection{A reward and a penalty}
+\subsection{One unit of reward}
 
-Start at $x=0$ and reward motion toward the target signs by
-$\ip{\sigma}{x}/p$. For the penalty, put $X=\calA(x)/\rho$. A single
-eigenvalue of large magnitude means that some assignment has large
-error. Yet many small eigenvalues can dominate the sum of squares. Raise the powers until even $d$ equal eigenvalues cost at most
-twice as much, after taking the root, as a single one.
-
-Specifically, choose an even integer $\ell\ge4$ with $d^{1/\ell}\le2$.
-Use
+The reward $\ip{\sigma}{x}/p$ can never exceed one. Let one unit
+buy a constant factor of growth in the error once it reaches
+scale $\rho$. Writing $X=\calA(x)/\rho$, this suggests the penalty
+$\log\max\{1,\norm X\}$. To get derivatives, smooth the maximum
+of $1$ and the absolute eigenvalues by taking their $\ell$-norm.
+Choose an even $\ell\ge4$ with $d^{1/\ell}\le2$ and put
 \[
- Z(X)=1+\Tr X^\ell,\qquad N(X)=Z(X)^{1/\ell},\qquad
- \Phi(X)=\log N(X).
+ Z(X)=1+\Tr X^\ell,\qquad
+ \Phi(X)=\frac1\ell\log Z(X),\qquad
+ F(x)=\Phi(X)-\ip{\sigma}{x}/p .
 \]
-Thus $N$ is the $\ell$-norm of the eigenvalues with a single $1$
-appended. It lies between $\max(1,\norm X)$ and
-$(d+1)^{1/\ell}\max(1,\norm X)$. The extra $1$ keeps $N$ bounded away from
-zero. Taking its logarithm lets us charge for the fractional increase
-in $N$. In particular, when the powers in $Z$ grow large, we can
-tolerate proportionally larger errors in estimating their derivatives.
+The largest of the entries is $\max(1,\norm X)$. The norm
+is at most $(d+1)^{1/\ell}\le3$ times as large because at most
+$d$ eigenvalues are nonzero.
 
-Our objective is to minimize
-\begin{equation}\label{eq:F}
- F(x)=\Phi(\calA(x)/\rho)-\ip{\sigma}{x}/p.
-\end{equation}
-The reward can never exceed one. This gives two useful limits at once.
-Starting from $F(0)=0$, we can spend at most one unit on the penalty
-while descending, and we can descend by at most one unit in total.
-More generally, throughout the cube,
+The ideal walk takes the best step of size at most $h$ in each
+free coordinate for the linear approximation to $F$.
+Starting at zero, it adds $h\sgn(-\partial_i F)$
+to every free coordinate simultaneously, choosing either sign at
+zero. A coordinate freezes at $\pm1$ for the rest of the round.
+We will choose $h$ so we cannot overshoot. The actual walk
+estimates the signs and can sometimes go uphill.
+
+Why should descent force freezing? Since $\max(1,\norm X)\le Z(X)^{1/\ell}$
+and $\Phi(X)\le F(x)+1$, throughout the cube
 \begin{equation}\label{eq:limits}
- \norm{\calA(x)}\le \rho e^{1+F(x)},\qquad F(x)\ge-1.
+ \norm{\calA(x)}\le \rho e^{1+F(x)},\qquad F(x)\ge-1 .
 \end{equation}
-So if we can keep descending at a constant rate until many coordinates
-reach endpoints, we must reach them quickly, with small error.
+We have $F(0)=0$. As long as we descend, our error is at most
+$e\rho$. A decrease of at least $\delta h$ per step can last
+for at most $1/(\delta h)$ steps. So it suffices to prove such
+a decrease while few coordinates are frozen.
 
-\subsection{The comparison at the current point}
-
-The penalty changes by at most $2\norm E$ when we add $E$ to $X$ on
-$\im S$. Each ordered eigenvalue moves by at most $\norm E$ by the
-min--max principle. The triangle inequality for the $\ell$-norm bounds
-the change in $N$ by $d^{1/\ell}\norm E$, and $\log$ is $1$-Lipschitz
-on $[1,\infty)$.
-
-Freeze a coordinate when it reaches an endpoint. Let $J$ be the frozen
-set and suppose $|J|<\gamma p$. Take the $z$ promised for this $J$.
-The Lipschitz estimate applies at \emph{every} current matrix, so
-\[
- DF(x)[z]
- =D\Phi(X)[\calA(z)/\rho]-\ip{\sigma}{z}/p
- \le 2\frac{\norm{\calA(z)}}{\rho}-\frac12
- \le-\frac14 .
-\]
-Now choose the direction the algorithm will actually use. On free coordinates set
-$\Delta_i=\sgn(-\partial_i F(x))$ and on frozen ones set $\Delta_i=0$.
-Either sign is allowed at zero. Then
-\begin{equation}\label{eq:descent}
- DF(x)[\Delta]=-\sum_{i\notin J}|\partial_iF(x)|
- \le DF(x)[z]\le-1/4.
+\paragraph{The slope.}
+Differentiating a power inserts the perturbation $E$ in each
+position. Cyclicity of trace makes the $\ell$ terms equal, so
+\begin{equation}\label{eq:first}
+ D\Phi(X)[E]=\frac{\Tr(X^{\ell-1}E)}{Z(X)} .
 \end{equation}
-We use $z$ only in the inequality. The algorithm will compute signs of
-derivatives. As $J$ grows the comparison may use a different $z$ at
-every step. This is why the lemma allows an arbitrary forbidden set.
-
-\paragraph{Why take short steps?}
-In one dimension let $A_1=1/2$ and distribute the other half equally
-over an even number of remaining coordinates. Suppose $\sigma_1=1$
-and the remaining signs balance. At the origin the derivative of the
-penalty vanishes, so the best signs are exactly $\sigma$.
-A full step gives $\calA(\sigma)=1/2$, however small $\rho$ is.
-The comparison vector can simply omit the first coordinate, obtaining
-zero error and reward $1-1/p$. We inherited its first-order improvement.
-It is up to us to limit the error from taking a finite step.
-
-\subsection{How short a step suffices}\label{sec:curvature}
-
-Write $|X|$ for the matrix obtained by taking absolute values of
-the eigenvalues of $X$.
-We will use twice the fact that lowering a power by one costs at most
-a factor two in our trace estimates. For $0\le j\le\ell$,
+In an eigenbasis of $X$, the diagonal entries of $E$ have
+magnitude at most $\norm E$. Thus the numerator is at most
+$\norm E\Tr|X|^{\ell-1}$ in absolute value, where $|X|$ takes
+absolute values of the eigenvalues. We can lower the power by one
+at cost at most two. In fact, by H\"older on $\im S$,
 \begin{equation}\label{eq:moment}
- \Tr|X|^{\ell-j}
- \le d^{j/\ell}(\Tr X^\ell)^{1-j/\ell}\le 2^j Z(X).
+ \Tr |X|^{\ell-j}\le
+ d^{j/\ell}(\Tr X^\ell)^{1-j/\ell}\le 2^j Z(X)
+ \qquad(0\le j\le\ell).
 \end{equation}
-This is H\"older's inequality on the eigenvalues. At $j=\ell$ we
-read the left side as the dimension of $\im S$, at most $d\le2^\ell$.
+At $j=\ell$ use $\dim(\im S)\le d\le 2^\ell$ directly.
+Thus $|D\Phi(X)[E]|\le2\norm E$ at every $X$ on $\im S$.
+This uniform bound is the reason the same comparison works
+throughout the walk.
 
-Differentiating a power inserts $E$ in every possible position. Inside
-the trace, cyclicity makes all $\ell$ terms of the first derivative
-equal. Thus
-\begin{align}
- D\Phi(X)[E]&=\frac{\Tr(X^{\ell-1}E)}{Z(X)},\label{eq:first}\\
- D^2\Phi(X)[E,E]
- &=\frac{1}{Z(X)}\sum_{a+b=\ell-2}\Tr(X^a E X^b E)
-      -\ell\left(\frac{\Tr(X^{\ell-1}E)}{Z(X)}\right)^2 .
- \label{eq:second}
-\end{align}
-Why should an interleaved product $X^a E X^b E$ cost no more
-than $X^{a+b}E^2$ in absolute trace when $a+b$ is even?
+If the frozen set $J$ still has size less than $\gamma p$, take the $z$ promised
+for $J$. Its spectral cost per unit time is at most
+$2\norm{\calA(z)}/\rho\le1/4$ and it earns at least $1/2$.
+Writing $\Delta$ for the ideal direction, with $\Delta_J=0$, we get
+\begin{equation}\label{eq:descent}
+ DF(x)[\Delta]=-\sum_{i\notin J}|\partial_i F(x)|
+ \le DF(x)[z]\le \frac14-\frac12=-\frac14 .
+\end{equation}
+The comparison vector may change whenever another coordinate
+freezes. The target stays fixed.
+
+\subsection{How far can we follow the signs?}\label{sec:curvature}
+
+At $x=0$ the penalty derivative vanishes. Our first move therefore
+follows \emph{every} target, even the bridge's. A full step could
+have error one regardless of $\rho$.
+
+Even in one dimension the comparison can be perfect while a full
+step is bad. Put $A_1=1/2$ and divide the other half equally among
+an even number of coordinates. Take $\sigma_1=1$ and balance the
+remaining signs. The comparison can omit the first coordinate and
+take all the other signs, earning $1-1/p$ with zero error. A full
+step takes every sign and incurs error $1/2$. We inherited the
+comparison vector's slope. To keep some of that gain for a finite
+step we need a bound on curvature.
+
+Differentiate \eqref{eq:first} once more to obtain
+\begin{equation}\label{eq:second}
+ D^2\Phi(X)[E,E]=
+ \frac{1}{Z(X)}\sum_{a+b=\ell-2}\Tr(X^a E X^b E)
+ -\ell\big(D\Phi(X)[E]\big)^2 .
+\end{equation}
+Only the first term can hurt. If $X$ and $E$ commuted we could
+bound each trace by $\norm E^2\Tr |X|^{\ell-2}$.
+The same bound works without commutation.
+
 Diagonalize $X$, with eigenvalues $\lambda_i$, and write the
-entries of $E$ in this basis. For $s=a+b>0$, weighted AM--GM gives
+entries of $E$ in this basis. For any nonnegative integers $a,b$ with $s=a+b>0$,
+weighted AM--GM gives
 \[
  |\lambda_i|^a|\lambda_j|^b
  \le \frac a s|\lambda_i|^s+\frac b s|\lambda_j|^s.
@@ -318,136 +339,59 @@ where $C\ge4$ is an absolute constant we will enlarge. Since $1/h$ is
 an integer, an unfrozen coordinate taking steps of size $h$ always
 hits an endpoint before it could cross it.
 
-\paragraph{How much inaccuracy can we afford?}
-If we use estimated signs at step $t$, let $L_t$ be twice the sum of
-$|\partial_i F(x_t)|$ over free coordinates where we choose the wrong
-sign. This is exactly the increase in the directional derivative.
-By \eqref{eq:descent} and the remainder bound,
+\paragraph{Paying for mistakes.}
+We will estimate the signs. For each free coordinate on which we
+choose the wrong sign, the contribution $-|\partial_i F|$ becomes
+$+|\partial_i F|$. Let $L_t$ be the sum of these losses
+$2|\partial_i F|$ on step $t$. Combining \eqref{eq:descent} with
+the remainder bound gives
 \begin{equation}\label{eq:ledger}
  F(x_{t+1})\le F(x_t)-h/8+hL_t .
 \end{equation}
-Set $L_t=0$ after stopping. It suffices to arrange
-$\sum_{t<T}L_t\le T/16$. Indeed, after any $j$ steps taken we then have
-$F(x_j)\le 2-jh/8$. Taking all $T$ steps would give $F\le-2$, contrary
-to \eqref{eq:limits}. When we stop with $\gamma p$ or more frozen
-coordinates, the same bounds give $\norm{\calA(x)}\le e^3\rho$.
-Negating $x$ if necessary puts at least $\gamma p/2$ coordinates at $-1$.
-
-\subsection{Why a good coloring exists off every frozen set}\label{sec:witness}
-
-We now prove \cref{lem:witness}. For a fixed forbidden set
-$J$ we will try to use each target sign exactly once, skipping it if
-the corresponding matrix is too large. The only expense we need to
-bound here is the number of skips. We can even invert two matrices
-for every sign.
-
-\begin{proof}[Proof of \cref{lem:witness}]
-Work on $\im S$ and set $\tau=4\sqrt{d/p}\le1/2$. First suppose
-$|J|\le p/8$. Just before index $i$, write
+An individual step can go uphill. How large a \emph{total} loss
+can we allow? Set $L_t=0$ after stopping. If
+$\sum_{t<T}L_t\le T/16$, then after any $j$ steps taken
 \[
- M=\sum_{j<i}z_j A_j,\qquad S_{<i}=\sum_{j<i}A_j .
+          -1\le F(x_j)\le -jh/8+hT/16=2-jh/8 .
 \]
-We want both signs of $M$ to lie below a small multiple of the identity.
-Start with an allowance of $\tau I$ in each direction and add
-$\tau A_i$ when processing index $i$, even if we skip it. All these
-increases together cost only $\tau S\preceq\tau I$.
-The two remaining allowances are the matrices
-\[
- X_+=\tau(I+S_{<i})-M,\qquad X_-=\tau(I+S_{<i})+M .
-\]
-We will keep them positive definite. This alone gives
-$\norm{\calA(z)}\le2\tau$ at the end.
-
-Consider one of these matrices $X$. The risk in taking the next sign
-depends on how large $A_i$ is relative to the remaining slack $X$.
-In units where $X$ is the identity, the new slack upon acceptance is
-\[
- I+\tau Q\pm Q,\qquad Q=X^{-1/2}A_i X^{-1/2}.
-\]
-The sign is fair if we decide whether to accept before inspecting
-$\sigma_i$. A direction in which $Q$ has eigenvalue $b$ has new slack
-$1+\tau b\pm b$. We want little slack to be rare, so consider its
-reciprocal. Averaging the two possibilities gives
-\begin{equation}\label{eq:inverse}
- \frac12\left(\frac1{1+\tau b+b}+\frac1{1+\tau b-b}\right)
- =\frac1{1+\tau b-b^2/(1+\tau b)} .
-\end{equation}
-The extra allowance $\tau b$ pays for the fluctuation $b^2/(1+\tau b)$
-as long as $b\le\tau$. Both slacks are then positive and the expected
-reciprocal is at most one.
-
-The trace of $Q$ bounds its largest eigenvalue and is linear in $A_i$.
-This suggests the following test for the two slacks together. Set
-\[
- a_i=\Tr\bigl(A_i(X_+^{-1}+X_-^{-1})\bigr).
-\]
-Take $z_i=\sigma_i$ if $i\notin J$ and $a_i\le\tau$. Otherwise take
-$z_i=0$. In the first case, \eqref{eq:inverse} in an eigenbasis of
-$Q$, followed by congruence with $X^{-1/2}$, says the conditional
-expected inverse of the new slack is at most $X^{-1}$. In the second
-case $X$ only increases. Induction from the initial slack $\tau I$
-now gives
-\[
- \E X_\pm^{-1}\preceq\tau^{-1}I,\qquad
- \E a_i\le 2\Tr(A_i)/\tau .
-\]
-Thus the expected number of skips outside $J$ is at most
-$\sum_i\E a_i/\tau\le2d/\tau^2=p/8$. Even allowing for $J$, we accept
-at least $3p/4$ signs in expectation. Each accepted sign contributes
-one to $\ip{\sigma}{z}$.
-
-\paragraph{Allowing $J$ to depend on the signs.}
-Changing a single sign might change every later decision of this
-construction. We can avoid analyzing that dependence. For fixed $J$ let
-\[
- W_J(\sigma)=\max\left\{\ip{\sigma}{z}:
- z\in\{-1,0,1\}^p,\ z_J=0,\ \norm{\calA(z)}\le2\tau\right\}.
-\]
-We just proved $\E W_J\ge3p/4$. The set over which we maximize is
-fixed. Changing one sign changes every candidate value by at most
-two, so the same is true of the maximum. The bounded differences
-inequality gives
-\[
- \Prob[W_J<p/2]\le \exp\left(-\frac{2(p/4)^2}{4p}\right)=e^{-p/32}.
-\]
-Our choice $\gamma=1/512$ satisfies $\gamma\le1/8$ and
-$\gamma\log(e/\gamma)\le1/64$. There are at most
-\[
- \sum_{j\le\gamma p}\binom pj
- \le \gamma^{-\gamma p}(1+\gamma)^p\le e^{p/64}
-\]
-eligible sets, since $\gamma^{j-\gamma p}\ge1$ in the sum.
-A union bound proves the lemma.
-\end{proof}
+At $j=T$ the right side would be $-2$. The walk must therefore
+stop with at least $\gamma p$ frozen coordinates before the cap.
+Throughout, \eqref{eq:limits} gives error at most $e^3\rho$.
+Negating the final vector if necessary preserves this error and
+puts at least $\gamma p/2$ coordinates at $-1$.
 
 \section{Estimating all the signs}\label{sec:estimates}
 
-The walk takes $O(\ell/\rho^2)$ steps. To get a cubic dependence on $1/\rho$, we can spend only
-$O(1/\rho)$ random probes per step on average. Each probe will
-produce a whole vector of estimates using two operations.
+The walk lasts $O(\ell/\rho^2)$ steps. We will get all $p$ estimated signs
+from $O(1/\rho)$ random probes per step on average. A probe uses
+two operations.
 \begin{itemize}[nosep]
 \item Multiply a vector by $\calA(x)$, in time $\costm$.
-\item Given two vectors $u,v$, compute all $p$ numbers $u^\top A_i v$,
+\item Given $u,v$, compute all $p$ numbers $u^\top A_i v$,
 in time $\costs$.
 \end{itemize}
-For a graph, why should computing $p$ different bilinear forms
-be cheap? In the normalization of Section~1, put
-$f=L^{\dagger/2}u$ and $g=L^{\dagger/2}v$. On an edge $e=ab$ we get
-\[
- u^\top A_e v=w_e\big(f(a)-f(b)\big)\big(g(a)-g(b)\big).
-\]
-The two functions are the same for every edge. Once we have them,
-one scan gives all $p$ answers. In \cref{sec:graph} we will change
-the normalization so we can obtain the functions with ordinary
-Laplacian solves.
+For a graph the second operation takes two applications of a fixed
+approximate solver and a single scan of the edges, as we will see in \cref{sec:graph}.
 
-\subsection{What needs to be accurate?}
+\subsection{Getting the signs right where it matters}
 
 At $X=\calA(x)/\rho$, multiply the negative gradient by $\rho Z(X)$
 to clear the denominator in \eqref{eq:first}. The resulting scores are
 \begin{equation}\label{eq:score}
  s_i(X)=c_i Z(X)-\Tr(A_i X^{\ell-1}),\qquad c_i=\rho\sigma_i/p.
 \end{equation}
+For a bridge $e$, the score has a simple form in the original
+normalization by $L^{\dagger/2}$. Let $f$ be the indicator of one side of
+the cut. Then $g=L^{1/2}f\ne0$ is killed by every other $A_i$,
+so $A_e g=g$. Since $A_e$ has rank one, it projects onto this
+line. On that line $X$ acts by $x_e/\rho$. Thus
+\[
+        s_e(X)=\rho\sigma_e Z(X)/p-(x_e/\rho)^{\ell-1}.
+\]
+The first move follows the target. If the second term grows
+larger in magnitude than the first, the exact sign points back
+toward zero. We never had to identify the bridge.
+
 Suppose we use the signs of estimates $\widehat s_i$. A wrong sign
 costs $2|s_i|/(\rho Z)$ in the directional derivative, but it can
 occur only if $|\widehat s_i-s_i|\ge |s_i|$. Thus
@@ -485,111 +429,49 @@ to $v$, so this unbiased estimate of $s(W)$ costs $k$ matrix-vector
 products and one evaluation of all bilinear forms. The analysis can still take place on $\im S$ because
 both powers are positive.
 
-\paragraph{The cost of starting over.}
-Write $P_i=c_i+\xi^\top M_i(W)\xi$, where
-\[
- U=W^{k-1},\qquad V=W^k,\qquad M_i(W)=c_i V^\top V-U^\top A_iV.
-\]
-To see where the randomness enters, expand a single quadratic form,
-allowing $M$ to be nonsymmetric as above.
-\[
- \xi^\top M\xi=\Tr M+\sum_{a<b}(M_{ab}+M_{ba})\xi_a\xi_b .
-\]
-Two distinct unordered pairs leave at least one sign unpaired
-in their product, so their covariance is zero. Thus
-\begin{equation}\label{eq:variance}
- \operatorname{Var}(\xi^\top M\xi)
- =\sum_{a<b}(M_{ab}+M_{ba})^2\le2\norm M_{\Fm}^2 .
-\end{equation}
-Here $\norm{\cdot}_{\Fm}$ is the Frobenius norm. For an average of $q$ independent probes the variance falls by a
-factor $q$. Bounding each expected absolute error by its standard
-deviation and summing gives at most $\sqrt{2/q}\sum_i\norm{M_i(W)}_{\Fm}$
-in expected $\ell_1$ error.
-
-To sum over the coordinates without paying a factor $p$, split $A_i$
-into two square roots. For arbitrary matrices $U,V$ of compatible
-sizes, Cauchy--Schwarz gives
-\begin{align}
- \sum_i\norm{U^\top A_iV}_{\Fm}
- &\le\sum_i\norm{A_i^{1/2}U}_{\Fm}\norm{A_i^{1/2}V}_{\Fm}\notag\\
- &\le \sqrt{\Tr(U^\top S U)\Tr(V^\top S V)}
- \le \norm U_{\Fm}\norm V_{\Fm}.\label{eq:sum}
-\end{align}
-For our two powers, \eqref{eq:moment} bounds the squared norms by
-$4Z(W)$ and $Z(W)$. Also $\sum_i|c_i|=\rho\le1$ and
-$\norm{V^\top V}_{\Fm}\le\norm V_{\Fm}^2$. Consequently
-\[
- \sum_i\norm{M_i(W)}_{\Fm}
- \le \rho\norm V_{\Fm}^2+\norm U_{\Fm}\norm V_{\Fm}
- \le (\rho+2) Z(W).
-\]
-Substituting in the bound for an average gives
+\paragraph{Two prices for a probe.}
+Here are the estimates we will use to decide when to start over.
+Fix the matrices before drawing the probes. With $q$ independent
+samples denote the mean by $\overline P$. At a single matrix,
 \begin{equation}\label{eq:initial}
- \E\left\lVert\frac1q\sum_{j=1}^q P(W,\xi_j)-s(W)\right\rVert_1
- \le O\bigl(Z(W)/\sqrt q\bigr).
+ \E\norm{\overline P(X)-s(X)}_1=O(Z(X)/\sqrt q).
 \end{equation}
-Getting error on the scale of $\rho Z(W)$ this way calls for
-$\Theta(\rho^{-2})$ probes. Paying that much at every step would
-give a fourth power of $1/\rho$ in the running time.
+To make this bound a small multiple of $\rho Z(X)$ takes order
+$\rho^{-2}$ probes. Starting over at every step would give a
+fourth power of $1/\rho$.
 
-\subsection{Estimating a change}\label{sec:pair}
-
-We can afford one estimate this expensive every $B=\Theta(1/\rho)$
-steps. Between these estimates we need to keep up with a moving
-matrix. If $X$ and $Y$ are close, a sample of $P(Y,\xi)-P(X,\xi)$
-uses the \emph{same} signs at both ends. Its variance vanishes as
-$Y$ approaches $X$. Two independent estimates would have noise even
-if the walk had stood still.
-
-Divide the walk into blocks of $B$ steps. Within a block write $X_t$
-for the matrix before local step $t$, and $Z_0=Z(X_0)$. The matrices
-move by at most $h/\rho$ per step. Throughout the ball of radius
-$Bh/\rho$ about $X_0$ on $\im S$,
-\[
- |\log Z(W)-\log Z_0|
- =\ell|\Phi(W)-\Phi(X_0)|\le 2\ell Bh/\rho=2/(\rho B)\le\log 2 .
-\]
-This also explains the length of a block. With steps of order
-$\rho^2/\ell$, each step can change $\log Z$ by order $\rho$. About
-$1/\rho$ steps keep all estimates on a common scale.
+Now use each sign vector at \emph{both} ends of an interval.
+When the walk stands still, every sample of the difference is
+exactly zero. For nearby endpoints the error bound decreases in proportion
+to the distance.
 
 \begin{lemma}\label[lemma]{lem:paired}
-Fix $X,Y$ in this ball before drawing $q$ independent probes. Then
+Fix symmetric $X,Y$ supported on $\im S$ before drawing any
+samples. If $Z(W)\le2Z_0$ throughout their segment, then
+using the same $q$ random vectors at both ends gives
 \[
- \E\left\lVert\frac1q\sum_{j=1}^q\big(P(Y,\xi_j)-P(X,\xi_j)\big)
-             -\big(s(Y)-s(X)\big)\right\rVert_1
- \le O\!\left(\frac{Z_0\,\ell\norm{Y-X}}{\sqrt q}\right).
+ \E\norm{(\overline P(Y)-\overline P(X))-(s(Y)-s(X))}_1
+       =O\!\left(Z_0\,\ell\norm{Y-X}/\sqrt q\right).
 \]
 \end{lemma}
 
-\begin{proof}
-By \eqref{eq:variance} it suffices to bound the sum of the Frobenius
-norms of $M_i(Y)-M_i(X)$. Put $E=Y-X$ and move along $W=X+tE$,
-$0\le t\le1$. For $j=k-1,k$, each term in the derivative of $W^j$
-has the form $W^a E W^b$ with $a+b=j-1$. By \eqref{eq:sandwich},
+We prove both estimates in \cref{sec:prices}. First let us see how
+to spend the saving. Recall that $B$ is a power of two of order
+$1/\rho$ and $h=1/(\ell B^2)$. Divide the walk into blocks of $B$
+steps. Within a block let $X_t$ be the matrix before local step $t$
+and $Z_0=Z(X_0)$. The bound on $D\Phi$ gives, for every symmetric $W$ supported
+on $\im S$ with $\norm{W-X_0}\le Bh/\rho$,
 \[
- \norm{W^a E W^b}_{\Fm}^2
-   =\Tr(W^{2a} E W^{2b} E)
-   \le\norm E^2\Tr|W|^{2j-2}=O(\norm E^2 Z_0).
+ |\log Z(W)-\log Z_0|\le 2\ell Bh/\rho
+ =2/(\rho B)\le\log 2 .
 \]
-The exponents here are $\ell-4$ and $\ell-2$, both covered by
-\eqref{eq:moment}. Summing the $j$ terms gives
-$\norm{\dot U}_{\Fm},\norm{\dot V}_{\Fm}=O(\ell\norm E\sqrt{Z_0})$,
-while $\norm U_{\Fm},\norm V_{\Fm}=O(\sqrt{Z_0})$.
-Differentiate the two products in $M_i$ and use \eqref{eq:sum}.
-\[
- \sum_i\norm{\dot M_i}_{\Fm}
- \le 2\rho\norm V_{\Fm}\norm{\dot V}_{\Fm}
-       +\norm{\dot U}_{\Fm}\norm V_{\Fm}
-       +\norm U_{\Fm}\norm{\dot V}_{\Fm}
- =O(\ell\norm E Z_0).
-\]
-Integration gives the required bound.
-\end{proof}
+All the states in the block and all the segments between them are
+in this ball. Hence $Z_0/2\le Z\le2Z_0$ throughout. The short steps buy us $B$ steps on one scale. We can spread
+the cost of $B^2$ initial probes over all of them.
 
 \subsection{How often to correct the estimate}\label{sec:binary}
 
-For $b$ consecutive steps we have
+For $b$ consecutive steps within the block we have
 $\ell\norm{X_t-X_{t-b}}\le\ell bh/\rho=b/(\rho B^2)\le b/B$.
 By \cref{lem:paired}, estimating the change over these steps with
 $q_b$ pairs costs $O(Z_0(b/B)/\sqrt{q_b})$ in expected error.
@@ -618,8 +500,10 @@ with fresh independent signs for each pair. Subtracting $b$ clears
 the lowest set bit of $t$. At time $11=8+2+1$ the estimate uses
 the corrections on $[0,8],[8,10],[10,11]$. At $12=8+4$ we go back
 to the estimate at $8$ and add a single correction on $[8,12]$.
-The walk keeps all twelve steps. Only the estimate forgets the two
-shorter corrections.
+Write $x_t$ for the coloring just before step $t$. Each new pair
+uses the saved $x_8$ and the current $x_{12}$.
+The last four moves still determine $x_{12}$, even though we have
+discarded the two shorter corrections.
 
 For each length $b$, an individual estimate uses at most one correction,
 while a full block computes $B/(2b)$ of them. Put $r=b/B$.
@@ -659,7 +543,12 @@ bounds yields
 If the walk stops early, hold the state fixed and imagine completing
 the estimates for the analysis.
 
-\section{The partial coloring algorithm}
+\subsection{The walk and its guarantee}\label{sec:walk}
+
+Take the absolute constant $C$ in \eqref{eq:grid} sufficiently
+large. \Cref{alg:walk} keeps just the states whose estimates may
+still be used in the current block. Popping an old state never
+changes the live coloring.
 
 \begin{theorem}[Matrix partial coloring]\label{thm:color}
 Let $A_1,\ldots,A_p$ be positive semidefinite $D\times D$ matrices
@@ -746,101 +635,196 @@ pushed and popped at most once. The step cap enforces the bound
 regardless of the estimates.
 \end{proof}
 
-\section{Paying for all the rounds}\label{sec:phases}
+\subsection{Proof of the two probe estimates}\label{sec:prices}
 
-When $p$ is large, coloring lets us delete a constant fraction with
-error of order $\sqrt{d/p}$. As $p$ shrinks geometrically, this scale grows geometrically.
-The last allowance therefore accounts for a constant fraction of the sum.
-This explains the stopping point $p=\Theta(d/\eps^2)$. There is a
-catch. Asking for the smallest possible error makes the first round,
-on the largest input, also the most expensive per coordinate.
+We use the same bound for a single estimate and for a change.
+In each case, write the random part of each coordinate as a
+quadratic form in $\xi$. For the change we can subtract the two
+matrices \emph{before} taking the variance because the signs match.
 
-\subsection{A fixed reference matrix}
+\paragraph{One matrix.}
 
-Let $S_0=\sum_{i=1}^{m_0} B_i$ for positive semidefinite $B_i$. Suppose
-$S_0$ has rank at most $d$ and its positive eigenvalues lie in
-$[\alpha,1/2]$ for an absolute constant $\alpha>0$. We want relative
-error $0<a<1$ in $S_0$. We use $a$ here because the graph algorithm
-will spend part of $\eps$ before the first coloring.
-
-Start with weights $w_i=1$. Let $S=\sum_i w_iB_i$ denote the current
-sum. As long as $\norm{S-S_0}\le\alpha a$, we have
-\begin{equation}\label{eq:relative}
- (1-a)S_0\preceq S\preceq(1+a)S_0\preceq I.
-\end{equation}
-Indeed, the error vanishes on $\ker S_0$, and on $\im S_0$ we have
-$\alpha I\preceq S_0$. This gives room to use \cref{thm:color} in
-every round with the same matrices $B_i$, just changing their weights.
-
-In round $t$, starting at $t=0$, apply the theorem to the $p_t$
-positive terms $w_i B_i$. On receiving $y$, replace $w_i$ by
-$(1+y_i)w_i$ and discard zero weights. Stop on a reported failure.
-A successful round with parameter $\rho_t$ costs at most $e^3\rho_t$
-in additive operator error. Every return of the walk reduces the
-number of terms to at most $q p_t$, for $q=1-\gamma/2<1$, even if its
-error guarantee fails. We stop when $p_t\le p_*=C_0d/a^2$.
-
-\Needspace{8\baselineskip}
-\subsection{Choosing the errors}
-
-If $m_0\le p_*$ there is nothing to do. Otherwise let $K$ be the
-least integer with $m_0q^K\le p_*$. At most $K$ rounds can run.
-Recall the two vertex functions from \cref{sec:estimates}.
-Deleting half the edges halves the work of scanning them. It does
-nothing to reduce the cost of computing the two functions, since
-we keep using the same reference graph. Suppose a probe costs
-$p_t+M$ in round $t$, suppressing factors common to all rounds.
-By \cref{thm:color} we have to pay for
+Write $P_i=c_i+\xi^\top M_i(W)\xi$, where
 \[
-   \underbrace{\sum_t p_t/\rho_t^3}_{\text{scans}}
-   \quad+\quad
-   \underbrace{M\sum_t 1/\rho_t^3}_{\text{work on the reference graph}} .
+ U=W^{k-1},\qquad V=W^k,\qquad M_i(W)=c_i V^\top V-U^\top A_iV.
 \]
-If we split the allowed error equally, even the very first scan
-term can cost order $m_0K^3/a^3$. We would like to keep the factor
-depending on $K$ confined to the second sum.
-
-For the scans, try adding $a q^{\beta t}$ times a small constant to
-the compulsory tolerance $64\sqrt{d/p_t}$. The error allowance
-decays as $q^{\beta t}$, and the upper bound on the work decays as
-$q^{(1-3\beta)t}$. We can make the two geometric sums identical by
-taking $\beta=1/4$. For the fixed costs, split another constant
-fraction of $a$ equally among the $K$ rounds. This gives
-\begin{equation}\label{eq:budget}
- \rho_t=64\sqrt{d/p_t}+\frac{a}{C_1}\left(q^{t/4}+\frac1K\right).
-\end{equation}
-Here $C_0,C_1$ are sufficiently large absolute constants depending
-only on $\alpha$ and $\gamma$.
-
-To verify the budget without assuming the number of terms follows
-an exact geometric sequence, fix \emph{any} round $j$ we enter.
-For $t\le j$, $p_t\ge p_j q^{-(j-t)}$ and $p_j>C_0d/a^2$. Hence
+To see where the randomness enters, expand a single quadratic form,
+allowing $M$ to be nonsymmetric as above.
 \[
- \sum_{t=0}^j\rho_t
- \le \frac{64a}{\sqrt{C_0}(1-\sqrt q)}
- +\frac{a}{C_1}\left(\frac1{1-q^{1/4}}+1\right)
- \le \frac{\alpha a}{e^3}.
+ \xi^\top M\xi=\Tr M+\sum_{a<b}(M_{ab}+M_{ba})\xi_a\xi_b .
 \]
-In particular $\rho_t\le1$. By induction, on successful rounds the
-triangle inequality preserves \eqref{eq:relative} at every prefix.
-The rank never increases. For the work we use the opposite bound
-$p_t\le m_0q^t$ to obtain
-\begin{equation}\label{eq:costs}
- \sum_t\frac{p_t}{\rho_t^3}
- \le \frac{C_1^3m_0}{a^3}\sum_{t\ge0}q^{t/4}
- =O(m_0/a^3),\qquad
- \sum_t\frac1{\rho_t^3}\le C_1^3 K^4/a^3 .
+Two distinct unordered pairs leave at least one sign unpaired
+in their product, so their covariance is zero. Thus
+\begin{equation}\label{eq:variance}
+ \operatorname{Var}(\xi^\top M\xi)
+ =\sum_{a<b}(M_{ab}+M_{ba})^2\le2\norm M_{\Fm}^2 .
 \end{equation}
-Only the fixed costs pay a factor $K^4$.
+Here $\norm{\cdot}_{\Fm}$ is the Frobenius norm. For an average of $q$ independent probes the variance falls by a
+factor $q$. Bounding each expected absolute error by its standard
+deviation and summing gives at most $\sqrt{2/q}\sum_i\norm{M_i(W)}_{\Fm}$
+in expected $\ell_1$ error.
 
-\section{Implementing the walk on a graph}\label{sec:graph}
+To sum over the coordinates without paying a factor $p$, split $A_i$
+into two square roots. For arbitrary matrices $U,V$ of compatible
+sizes, Cauchy--Schwarz gives
+\begin{align}
+ \sum_i\norm{U^\top A_iV}_{\Fm}
+ &\le\sum_i\norm{A_i^{1/2}U}_{\Fm}\norm{A_i^{1/2}V}_{\Fm}\notag\\
+ &\le \sqrt{\Tr(U^\top S U)\Tr(V^\top S V)}
+ \le \norm U_{\Fm}\norm V_{\Fm}.\label{eq:sum}
+\end{align}
+For our two powers, \eqref{eq:moment} bounds the squared norms by
+$4Z(W)$ and $Z(W)$. Also $\sum_i|c_i|=\rho\le1$ and
+$\norm{V^\top V}_{\Fm}\le\norm V_{\Fm}^2$. Consequently
+\[
+ \sum_i\norm{M_i(W)}_{\Fm}
+ \le \rho\norm V_{\Fm}^2+\norm U_{\Fm}\norm V_{\Fm}
+ \le (\rho+2) Z(W).
+\]
+
+Consequently the expected $\ell_1$ error of the mean of $q$
+samples is $O(Z(W)/\sqrt q)$, proving \eqref{eq:initial}.
+
+\begin{proof}[Proof of \cref{lem:paired}]
+
+By \eqref{eq:variance} it suffices to bound the sum of the Frobenius
+norms of $M_i(Y)-M_i(X)$. Put $E=Y-X$ and move along $W=X+tE$,
+$0\le t\le1$. For $j=k-1,k$, each term in the derivative of $W^j$
+has the form $W^a E W^b$ with $a+b=j-1$. By \eqref{eq:sandwich},
+\[
+ \norm{W^a E W^b}_{\Fm}^2
+   =\Tr(W^{2a} E W^{2b} E)
+   \le\norm E^2\Tr|W|^{2j-2}=O(\norm E^2 Z_0).
+\]
+The exponents here are $\ell-4$ and $\ell-2$, both covered by
+\eqref{eq:moment}. Summing the $j$ terms gives
+$\norm{\dot U}_{\Fm},\norm{\dot V}_{\Fm}=O(\ell\norm E\sqrt{Z_0})$,
+while $\norm U_{\Fm},\norm V_{\Fm}=O(\sqrt{Z_0})$.
+Differentiate the two products in $M_i$ and use \eqref{eq:sum}.
+\[
+ \sum_i\norm{\dot M_i}_{\Fm}
+ \le 2\rho\norm V_{\Fm}\norm{\dot V}_{\Fm}
+       +\norm{\dot U}_{\Fm}\norm V_{\Fm}
+       +\norm U_{\Fm}\norm{\dot V}_{\Fm}
+ =O(\ell\norm E Z_0).
+\]
+Integration gives the required bound.
+\end{proof}
+
+\section{What makes the comparison work?}\label{sec:witness}
+
+One existence claim remains in the walk. With a fixed forbidden
+set $J$ we can afford to test the target signs one at a time,
+skipping a sign when its matrix is too large. For this part we
+want many agreements \emph{in expectation}. But the actual frozen
+set depends on all the signs. To pass from one fixed set to every
+possible frozen set we will change what we count.
+
+\begin{proof}[Proof of \cref{lem:witness}]
+Work on $\im S$ and set $\tau=4\sqrt{d/p}\le1/2$. First suppose
+$|J|\le p/8$. Just before index $i$, write
+\[
+ M=\sum_{j<i}z_j A_j,\qquad S_{<i}=\sum_{j<i}A_j .
+\]
+We want both signs of $M$ to lie below a small multiple of the identity.
+Start with an allowance of $\tau I$ in each direction and add
+$\tau A_i$ when processing index $i$, even if we skip it. All these
+increases together cost only $\tau S\preceq\tau I$.
+The two remaining allowances are the matrices
+\[
+ X_+=\tau(I+S_{<i})-M,\qquad X_-=\tau(I+S_{<i})+M .
+\]
+We will keep them positive definite. This alone gives
+$\norm{\calA(z)}\le2\tau$ at the end.
+
+Consider one of these matrices $X$. The risk in taking the next sign
+depends on how large $A_i$ is relative to the remaining slack $X$.
+In units where $X$ is the identity, the new slack upon acceptance is
+\[
+ I+\tau Q\pm Q,\qquad Q=X^{-1/2}A_i X^{-1/2}.
+\]
+The sign is fair if we decide whether to accept before inspecting
+$\sigma_i$. A direction in which $Q$ has eigenvalue $b$ has new slack
+$1+\tau b\pm b$. We want little slack to be rare, so consider its
+reciprocal. Averaging the two possibilities gives
+\begin{equation}\label{eq:inverse}
+ \frac12\left(\frac1{1+\tau b+b}+\frac1{1+\tau b-b}\right)
+ =\frac1{1+\tau b-b^2/(1+\tau b)} .
+\end{equation}
+The extra allowance $\tau b$ pays for the fluctuation $b^2/(1+\tau b)$
+as long as $b\le\tau$. Both slacks are then positive and the expected
+reciprocal is at most one.
+
+The trace of $Q$ bounds its largest eigenvalue and is linear in $A_i$.
+This suggests the following test for the two slacks together. Set
+\[
+ a_i=\Tr\bigl(A_i(X_+^{-1}+X_-^{-1})\bigr).
+\]
+Take $z_i=\sigma_i$ if $i\notin J$ and $a_i\le\tau$. Otherwise take
+$z_i=0$. In the first case, \eqref{eq:inverse} in an eigenbasis of
+$Q$, followed by congruence with $X^{-1/2}$, says the conditional
+expected inverse of the new slack is at most $X^{-1}$. In the second
+case $X$ only increases. Induction from the initial slack $\tau I$
+now gives
+\[
+ \E X_\pm^{-1}\preceq\tau^{-1}I,\qquad
+ \E a_i\le 2\Tr(A_i)/\tau .
+\]
+Thus the expected number of skips outside $J$ is at most
+$\sum_i\E a_i/\tau\le2d/\tau^2=p/8$. Even allowing for $J$, we accept
+at least $3p/4$ signs in expectation. Each accepted sign contributes
+one to $\ip{\sigma}{z}$.
+
+\paragraph{Allowing $J$ to depend on the signs.}
+Changing a single sign might change every later decision of this
+construction. We can avoid analyzing that dependence. For fixed $J$ let
+\[
+ W_J(\sigma)=\max\left\{\ip{\sigma}{z}:
+ z\in\{-1,0,1\}^p,\ z_J=0,\ \norm{\calA(z)}\le2\tau\right\}.
+\]
+
+The maximum permits $z$ to disagree with some targets.
+If we required agreement wherever $z$ is nonzero, changing a sign
+could remove the maximizing vector from the feasible set.
+
+We just proved $\E W_J\ge3p/4$. The set over which we maximize is
+fixed. Changing one sign changes every candidate value by at most
+two, so the same is true of the maximum. The bounded differences
+inequality gives
+\[
+ \Prob[W_J<p/2]\le \exp\left(-\frac{2(p/4)^2}{4p}\right)=e^{-p/32}.
+\]
+Our choice $\gamma=1/512$ satisfies $\gamma\le1/8$ and
+$\gamma\log(e/\gamma)\le1/64$. There are at most
+\[
+ \sum_{j\le\gamma p}\binom pj
+ \le \gamma^{-\gamma p}(1+\gamma)^p\le e^{p/64}
+\]
+eligible sets, since $\gamma^{j-\gamma p}\ge1$ in the sum.
+A union bound proves the lemma.
+\end{proof}
+
+\section{One reference graph for every round}\label{sec:graph}
+\label{sec:phases}
+
+Which weights should we use when evaluating an old probe? At a step of the
+walk only $x_e$ changes. At the end of a round we commit to the new
+weight $(1+y_e)w_e$. Across \emph{all} the rounds the graph used
+to measure error will stay fixed. This distinction matters both
+when we revisit an old point of the walk and when we price a round.
+
+Write $L$ for the Laplacian just before the first round. We will
+allow a preliminary sample, so $L$ may already approximate $L_G$.
+Our job from here on is to preserve $L$ to relative error
+$a=\eps/4$. Let $m_0$ be its edge count.
 
 \subsection{What one probe does to the graph}
 
-Fix the reference Laplacian $L$ for all rounds. Replace $L^{\dagger/2}$
-by a linear map $R$ to be chosen. Write $C$ for the weighted incidence
-matrix at the start of the
-\emph{current} round, with row $\sqrt{w_e}\,b_e^\top$ for edge $e$.
+Replace the inverse square root in the first round by
+a fixed linear map $R$ to be chosen. Write $C$ for the weighted
+incidence matrix at the start of the \emph{current} round, with
+row $\sqrt{w_e}\,b_e^\top$ for edge $e$.
+
 The matrices supplied to the walk and their signed sum are
 \[
  A_e=w_e(Rb_e)(Rb_e)^\top,\qquad
@@ -861,7 +845,9 @@ scan once these functions are available.
 Keep $R$ throughout the algorithm.
 Rebuild $C$ only after committing a round's reweighting. Inside the
 walk only $x$ changes, so even a probe at an earlier state can use the
-current $C$ with a saved $x$.
+current $C$ with a saved $x$. In the correction from $8$ to $12$,
+both products use the round's starting weights. Only their signed
+multipliers differ.
 
 \subsection{Replacing an inverse square root by a solve}
 
@@ -875,15 +861,18 @@ would. This factorization asks us to solve a Laplacian system and
 then take edge differences. An exact solve is expensive, and scanning
 all of $C_L$ would charge us for edges even after their deletion.
 
-We only need the positive spectrum of $S_0=RLR^\top$ to lie in a
-constant interval as in \cref{sec:phases}. So we can approximate
+Put $S_0=RLR^\top$. We want a small additive error in $S_0$ to imply a small
+relative error. A constant lower bound on its positive eigenvalues
+will suffice, provided $R$ loses no direction in $\im L$.
+An upper bound of $1/2$ will leave room for later reweightings.
+We can therefore approximate
 \emph{both} factors once. Suppose we have a symmetric linear operator
 $W$ and a weighted incidence matrix $D$ satisfying
 \begin{equation}\label{eq:two}
  \tfrac13 L^\dagger\preceq W\preceq 3L^\dagger,\qquad
  \tfrac12 L\preceq D^\top D\preceq 2L .
 \end{equation}
-Take $R=DW/8$, leaving room below the identity for later reweightings.
+Take $R=DW/8$.
 To check the constants, set $Q=L^{1/2}W L^{1/2}$. On $\im L$ the
 eigenvalues of $Q$ lie in $[1/3,3]$. For $f$ in this space,
 \[
@@ -897,14 +886,93 @@ values of $RL^{1/2}$, hence lie in $[1/1152,9/32]$. We may use
 $\alpha=1/1152$ and $d=n$.
 
 \paragraph{Why constant accuracy suffices for arbitrarily small $\eps$.}
-Both the old and the new graph are measured through the \emph{same}
-map. The lower bound makes $R$ injective on $\im L$ and
+Write $L'$ for the Laplacian of the current graph. Both $L$ and
+$L'$ are measured through the \emph{same} map. The lower bound makes $R$ injective on $\im L$ and
 \eqref{eq:two} makes it zero on $\ker L$. Thus $\im R^\top=\im L$.
 For every $f$ there, write $f=R^\top z$. A relative comparison of
 $RL'R^\top$ with $RLR^\top$ on $z$ is exactly the desired comparison
 of $L'$ with $L$ on $f$. Both Laplacians vanish on $\ker L$ since
 $L'$ only reweights edges of $L$. No factor of three appears in
 the final accuracy.
+
+\subsection{How to spend the error allowance}
+
+Write $S=RL'R^\top$ for the current sum. All the edge matrices vanish on $\ker S_0$.
+On $\im S_0$ we have $S_0\succeq\alpha I$. Consequently
+\begin{equation}\label{eq:relative}
+ \norm{S-S_0}\le\alpha a
+ \quad\Longrightarrow\quad
+ (1-a)S_0\preceq S\preceq(1+a)S_0\preceq I .
+\end{equation}
+The left side is an additive error that we can sum. The right
+side gives both the relative guarantee and permission to apply
+\cref{thm:color} again with $d=n$. The rank cannot increase.
+
+More generally, this works for any positive semidefinite
+summands of a matrix $S_0$ of rank at most $d$ with positive spectrum
+in $[\alpha,1/2]$. Use $d$ in place of $n$ in the round schedule
+below and take any $0<a<1$. The weights start at one, and a round
+multiplies them by $1+y_i$.
+
+Number the rounds from $t=0$. Round $t$ starts with $p_t$ edges.
+Stop at $p_t\le p_*=C_0 n/a^2$. Otherwise run \cref{alg:walk}
+with tolerance $\rho_t$, aborting on a reported failure. A
+successful call changes $S$ by at most $e^3\rho_t$ in norm.
+Any returned coloring, even one that misses the spectral guarantee,
+leaves at most $q p_t$ edges for $q=1-\gamma/2$.
+
+\paragraph{Two kinds of work.}
+If $m_0>p_*$, let $K$ be the least integer with $m_0 q^K\le p_*$.
+At most $K$ rounds can run. As we delete edges, products by the
+current incidence matrix get cheaper. Applying $R$ costs just as
+much as in the first round. Suppressing common factors, price these
+operations at $p_t$ and $M$ respectively. \Cref{thm:color} charges
+\[
+   \underbrace{\sum_t p_t/\rho_t^3}_{\text{scans}}
+   \quad+\quad
+   \underbrace{M\sum_t 1/\rho_t^3}_{\text{work on the reference graph}} .
+\]
+
+The compulsory term $64\sqrt{n/p_t}$ by itself would give the
+\emph{most} steps to the \emph{largest} graph. We want to give
+the early rounds more error so we can take longer steps there.
+
+If we split the allowed error equally, even the very first scan
+term can cost order $m_0K^3/a^3$. We would like to keep the factor
+depending on $K$ confined to the second sum.
+
+For the scans, try adding $a q^{\beta t}$ times a small constant to
+the compulsory tolerance $64\sqrt{d/p_t}$. This extra allowance
+decays as $q^{\beta t}$, and the upper bound on the work decays as
+$q^{(1-3\beta)t}$. We can make the two geometric sums identical by
+taking $\beta=1/4$. For the fixed costs, split another constant
+fraction of $a$ equally among the $K$ rounds. This gives
+\begin{equation}\label{eq:budget}
+ \rho_t=64\sqrt{d/p_t}+\frac{a}{C_1}\left(q^{t/4}+\frac1K\right).
+\end{equation}
+Here $C_0,C_1$ are sufficiently large absolute constants depending
+only on $\alpha$ and $\gamma$.
+
+To verify the budget without assuming the edge count follows
+an exact geometric sequence, fix \emph{any} round $j$ we enter.
+For $t\le j$, $p_t\ge p_j q^{-(j-t)}$ and $p_j>C_0d/a^2$. Hence
+\[
+ \sum_{t=0}^j\rho_t
+ \le \frac{64a}{\sqrt{C_0}(1-\sqrt q)}
+ +\frac{a}{C_1}\left(\frac1{1-q^{1/4}}+1\right)
+ \le \frac{\alpha a}{e^3}.
+\]
+In particular $\rho_t\le1$. By induction, on successful rounds the
+triangle inequality preserves \eqref{eq:relative} at every prefix.
+The rank never increases. For the work we use the opposite bound
+$p_t\le m_0q^t$ to obtain
+\begin{equation}\label{eq:costs}
+ \sum_t\frac{p_t}{\rho_t^3}
+ \le \frac{C_1^3m_0}{a^3}\sum_{t\ge0}q^{t/4}
+ =O(m_0/a^3),\qquad
+ \sum_t\frac1{\rho_t^3}\le C_1^3 K^4/a^3 .
+\end{equation}
+Only the fixed costs pay a factor $K^4$.
 
 \subsection{How sparse should the starting graph be?}
 
@@ -1085,10 +1153,12 @@ to OpenAI's GPT-6 Astra Pro. The model helped develop the proofs,
 improve the running time by a factor of $1/\eps$, simplify the
 algorithm and write the paper.
 
-At the author's request, OpenAI Codex wrote this version using
-GPT-6.3 Astra. It received the result, the mathematical argument
+At the author's request, OpenAI Codex wrote an earlier exposition
+using GPT-6.3 Astra. It received the result, the mathematical argument
 and supplementary material, and consulted the original manuscript
-when checking the implementation.
+when checking the implementation. OpenAI Codex revised that exposition
+for this edition, including the comparison argument, the
+presentation of the probe estimates and the graph implementation.
 
 \bibliographystyle{alpha}
 \bibliography{references}

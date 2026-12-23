@@ -57,20 +57,20 @@ $\widetilde O(S/\varepsilon^{7/2})$.
 \end{theorem}
 
 \section{Choosing the weight update}
-Suppose we had a candidate dual matrix $B\succeq0$. A constraint
-with $b_i=\ip{A_i}B<1$ tells us where to increase the primal weight
-$w_i$. To see how much to increase it, look at what we want after
-$T$ rounds. The sum $Z$ of the dual matrices should satisfy
-$\ip{A_i}Z\ge (1-O(\varepsilon))T$ for every $i$. A multiplicative update turns
-each of these requirements into a bound on a single weight. Indeed,
-if we add $(1-b_i)/p$ to $\log w_i$ each round, then
+Focus on a single dual constraint. In round $t$ let the dual
+matrix be $B_t\succeq0$, and write $b_i=\ip{A_i}{B_t}$. A value
+below one leaves a deficit $1-b_i$. We care about the \emph{sum}
+of these deficits over $T$ rounds, since we plan to return a
+rescaling of $Z=\sum_t B_t$. Here is a way to remember that sum
+using only a primal weight. Add $(1-b_i)/p$ to $\log w_i$
+each round. Then
 \[
  T-\ip{A_i}Z=p\log(w_{T,i}/w_{0,i}).
 \]
-In particular, a constraint can be badly undercovered in many
-rounds only if its weight grows exponentially. Since
-$P(w_T)\succeq w_{T,i}A_i$, one bound on the largest eigenvalue
-at the end controls \emph{every} dual constraint.
+An undercovered constraint is easy to recognize at the end.
+Its weight has grown exponentially. Since $P(w_T)\succeq
+w_{T,i}A_i$, a bound on just one eigenvalue, the largest of
+$P(w_T)$, will control \emph{every} accumulated deficit.
 
 How should we choose $B$ to prevent this? Write $M=\sum_iw_i$.
 We would like $\tr B$ close to $M$, and we want to penalize weights
@@ -110,12 +110,13 @@ Let $q$ be the degree-$O(d)$ polynomial approximating $\lambda^{(p-1)/2}$
 constructed in Section~\ref{sec:implementation}.
 
 \paragraph{One round.}
-For a standard Gaussian $g$, the vector $P^{(p-1)/2}g$ has second
-moment matrix $P^{p-1}$. This is why we took $p$ odd. We can estimate
-all the scores with the same vectors and use $q$ to avoid $O(p)$
-matrix products per vector.
+Draw the probes once per round, sharing them across all
+constraints. For a standard Gaussian $g$, the second moment of
+$P^{(p-1)/2}g$ is $P^{p-1}$. Taking $p$ odd makes the exponent
+on the vector integral. Direct evaluation would still cost
+$(p-1)/2$ matrix products. Use $q$ to shorten this calculation.
 
-In each round put $P=P(w)$, $M=\sum_i w_i$ and $x_i=w_i/M$.
+At the start of a round put $P=P(w)$, $M=\sum_i w_i$ and $x_i=w_i/M$.
 Draw $k$ fresh independent standard Gaussian vectors $g_j$ and compute
 \begin{equation}
  v_j=q(P)g_j,\qquad B=\frac M k\sum_{j=1}^k v_jv_j^\top,\qquad b_i=\ip{A_i}B .
@@ -128,10 +129,11 @@ Update each weight by
 \end{equation}
 
 \paragraph{Returning a feasible pair.}
-A score above one shrinks its weight, and a score below one grows
-it. Even a very small estimate leaves the weight positive. Save the
-weights and the dual matrix from the \emph{same} round, before making
-any weight changes. Accumulate
+The update shrinks the weight at a score above one, leaves it
+unchanged at equality and increases it at a score below one.
+It always stays positive. Which primal iterate goes with $B_t$?
+Pair it with the weights $w_t$ used to generate the probes.
+Thus before overwriting them accumulate
 $z=\sum_{t=0}^{T-1}w_t$ and $Z=\sum_{t=0}^{T-1}B_t$. We can scale $Z$ to feasibility by checking
 its least covered constraint. Scaling $z$ by $\norm{P(z)}_{\op}$ would
 require an eigenvalue computation. Instead, take just enough primal
@@ -150,18 +152,19 @@ whether this choice of $y$ is feasible. Equivalently, we must show
 \section{Primal and dual recovery}
 Let $Q=\tr P^p$ and write primes for the next iterate. Scaling $w$ to feasibility gives
 $M\le\tau\norm P_{\op}\le\tau Q^{1/p}$, and $b_i\ge0$ gives $M'\le e^{1/p} M$.
-A polynomial approximates a power only on a bounded interval.
-Yet we are relying on the accuracy of the approximation to keep
-the eigenvalues in that very interval. To break this dependence,
-use the same Gaussian draws in a comparison process in which $q$ agrees with the polynomial on $[0,R]$, where
-$R=T^{3/p}$, and equals the exact power elsewhere. We will ensure
+We need a polynomial approximation only on $[0,R]$, where
+$R=T^{3/p}$. There is a circularity here. The argument keeping the
+spectrum inside this interval will use the approximation guarantee.
+Couple two runs using the same Gaussian draws. The actual run always
+uses the polynomial. In the comparison run, use the polynomial on
+$[0,R]$ and the exact power outside. We will ensure
 \begin{equation}
        |q(\lambda)^2-\lambda^{p-1}|\le 1/(mT^2)
        \qquad (0\le\lambda\le R).
        \label{eq:q}
 \end{equation}
-The algorithm always uses the polynomial. For the comparison process put
-$N=\one^\top z$ and $D=\tr Z$. We will prove
+The runs agree until the first eigenvalue above $R$. In the
+comparison run write $N=\one^\top z$ and $D=\tr Z$. We will prove
 \begin{equation}
  \E\sum_{t=0}^T Q_t=O(T),\qquad
  \E[D-N]\le O(hT\tau).
@@ -281,18 +284,25 @@ $\log(mT)=O(\log(2mH/\varepsilon))$. Compute the binomial coefficients once in
 $O(p)$ work and evaluate by the three-term Chebyshev recurrence.
 
 \paragraph{Work.}
-Index the union of the input supports once, for instance by radix sorting pairs of indices.
-Assemble $P$ in $O(S)$ work and apply $q(P)$ to $k$ probes in $O(kUd)$ work.
-Evaluate~\eqref{eq:sample} only at the $U$ positions needed by the input and reuse
-those entries for all the scores. This costs $O(kU+S)$ work. Keep the sampled vectors
-with their coefficients to represent the dual and sum their squared lengths with the same
-coefficients to obtain its trace. All scalar updates and output normalizations fit in these
-bounds. If a matrix vanishes, its primal coordinate is unbounded and we stop at initialization.
+At initialization check for a zero matrix, whose primal coordinate
+would be unbounded. Index the union of the input supports once,
+for instance by radix sorting pairs of indices.
+
+Each round takes $O(S)$ work to assemble $P$ and $O(kUd)$ to apply
+$q(P)$ to the $k$ probes. A single sampled outer product can be
+dense. Form only the $U$ entries of~\eqref{eq:sample} that occur
+in some input matrix. Every score can now read from the same table,
+for a combined cost of $O(kU+S)$. Save the sampled vectors with
+their coefficients to represent the dual. Its trace needs only the
+same combination of squared lengths. The scalar updates and output
+normalizations fit in these bounds.
 
 \section*{AI Methodology}
 
 At the author's request, OpenAI's GPT-6 Pro developed and analyzed
 this algorithm and wrote this paper.
+OpenAI Codex revised the presentation of the deficit calculation,
+the coupled processes and the cost per round.
 
 \begingroup
 \raggedright

@@ -33,6 +33,7 @@
 \widowpenalty=10000
 \displaywidowpenalty=10000
 
+\renewcommand*{\HyperDestNameFilter}[1]{sign-#1}
 \begin{document}
 \maketitle
 
@@ -49,6 +50,7 @@ Starting at zero gives the usual signing problem. Starting at $2p-\one$ and
 returning $(x+\one)/2$ rounds a vector $p$ of fractions to bits with error at most
 $32$ in every row. Coordinates already at a sign stay there. The work bound counts comparisons,
 square roots and random bits. Its absolute constants are large.
+The algorithm is in Section~\ref{sec:algorithm}.
 
 \section{How much can a row still change?}\label{sec:rows}
 
@@ -62,7 +64,7 @@ $\norm a$. Fortunately,
               \sum_{\text{rows }a}\norm a^2
                 =\sum_{\text{free columns }j}\norm{A_{:,j}}^2\le s .
 \]
-There are fewer than $s/4$ rows with $\norm a^2>4$. Projecting the random
+For $s>0$ there are fewer than $s/4$ rows with $\norm a^2>4$. Projecting the random
 signs onto the common kernel of these rows leaves all their sums unchanged
 while keeping at least three quarters of the expected squared length. Indeed, for any orthogonal projection $P$ and independent random signs
 $\xi$, we have $\E\norm{P\xi}^2=\tr P$.
@@ -72,39 +74,26 @@ after it becomes small. We could add it to the projection as soon as it
 approaches its discrepancy bound. But how do we know there will still be
 room to move?
 
-Even a bound on the total number of endangered rows would leave a
-problem. Suppose there are $10{,}000$ free coordinates and just $200$ rows
-in danger. If those rows all live on the same $100$ coordinates, we might
-get stuck as soon as we fix the other $9{,}900$ signs. We need to control
-the number of endangered rows \emph{on every subset of the free coordinates}.
-
-Here is the connection between this counting problem and the walk.
-Give each endangered row one unit of mass to divide among the
-coordinates it still uses. If we could keep the mass at each coordinate
-below one, we would have the desired count on every subset. Requiring
-this of a particular division is stringent. Even a single popular
-coordinate could accumulate too much mass. We will instead test
-each subset by how much of each row's mass it contains, giving less
-weight to rows with only a small fraction there.
-
 To decide when a row is in danger, first ask how much its sum
 could still change. Write $x$ for the current point. Once a coordinate
 is within $1/(4n)$ of a sign, freeze it at its current value until the
 final rounding. Freezing itself changes no row sum. Call the $s$
 remaining coordinates active.
 
-While a row is large, meaning $\norm a^2>4$ on these coordinates, we hold it
-still. For the moment suppose we can do this exactly. When the row becomes
-small, we have the full discrepancy allowance left. From then on we treat
-the upper and lower bounds separately. For each $\sigma=\pm1$ write
-$a$ for the active part of $\sigma A_{i,:}$ and $b$ for the signed
-deviation $\sigma(A(x-x^0))_i$, including the frozen coordinates. Our aim is to keep
-$b$ below $63$, leaving one unit for projection errors and final rounding.
+While a row is large, meaning $\norm a^2>4$ on these coordinates, we ask
+that it stay still. For the moment suppose the projection is exact.
+When the row becomes small we have the full discrepancy allowance left.
+From then on we treat the upper and lower bounds separately. For each
+$\sigma=\pm1$ write $a$ for the active part of $\sigma A_{i,:}$ and
+track the signed deviation $\sigma(A(x-x^0))_i$ by a number $b$.
+The deviation includes frozen coordinates. We keep $b=0$ on large
+rows and aim to keep $b\le63$ thereafter, leaving one unit for
+projection errors and final rounding.
 
 \subsection{A prediction with an exact update}
 
 If we rounded the active coordinates independently to signs with means $x_j$,
-the final signed deviation would have mean $b$ and variance
+adding their change in the signed row sum to $b$ would give mean $b$ and variance
 $\sum_j a_j^2(1-x_j^2)$. Fix a scale $r>0$ and consider the prediction
 \[
                      b+\frac1{2r}\sum_j a_j^2(1-x_j^2).
@@ -127,10 +116,10 @@ we estimate the variance for $r$ and charge $2r(1-x_j)$ for the
 remaining $2r$. When $x_j$ increases, this last charge falls by
 exactly the increase in the excess part of the row sum. Thus the
 excess disappears from the linear term. In general put
-\[
+\begin{equation}\label{eq:clip}
  u_j=\sgn(a_j)\min\{|a_j|,r\},\qquad
  p_j(r)=\frac{u_j^2}{2r}(1-x_j^2)+|a_j-u_j|-(a_j-u_j)x_j.
-\]
+\end{equation}
 The prediction is now $b+\sum_j p_j(r)$. Each $p_j$ is nonnegative. For
 a displacement $\Delta$, with $b$ updated by $a\T\Delta$, the prediction
 changes by exactly
@@ -141,51 +130,92 @@ changes by exactly
 Thus we still get the quadratic decrease, and now the linear coefficient
 is at most twice the original coefficient in magnitude.
 
-\subsection{Choosing the scale}
+\subsection{How widely can we spread a row?}
 
-To count endangered rows on a set of coordinates, we will split each
-row's weight among the coordinates it still uses, as in the weighted
-Gram matrix of Guo, Fang and Lu~\cite{GFL}. The quadratic decrease
-in~\eqref{eq:prediction} suggests shares proportional to $u_j^2$.
+How should we set $r$? Return to the question of how many
+rows might need protection. Even a bound on the total number of endangered rows would leave a
+problem. Suppose there are $10{,}000$ free coordinates and just $200$ rows
+in danger. If those rows all live on the same $100$ coordinates, we might
+get stuck as soon as we fix the other $9{,}900$ signs. We need to control
+the number of endangered rows \emph{on every subset of the free coordinates}.
+
+Give each endangered row one unit of mass to divide among the
+coordinates it still uses. If we could keep the mass at each coordinate
+below one, we would have the desired count on every subset. Requiring
+this of a particular division is stringent. Even a single popular
+coordinate could accumulate too much mass. We will instead test
+each subset by how much of each row's mass it contains, giving less
+weight to rows with only a small fraction there.
+
+Which division would help the walk? A coordinate $j$ contributes
+$u_j^2\Delta_j^2/(2r)$ to the decrease in~\eqref{eq:prediction}.
+If we gave every coordinate the same squared move, the shares of
+the decrease would therefore be proportional to $u_j^2$. We use these
+shares in a weighted Gram matrix as in Guo, Fang and Lu~\cite{GFL}.
 To keep any one share at most $1/64$, it suffices that the total
 be at least $64r^2$, since $|u_j|\le r$. Choose $r$ so that
 \begin{equation}\label{eq:scale}
             \sum_j u_j^2=64r^2,\qquad z_j=\frac{u_j^2}{64r^2}.
 \end{equation}
-Then $\sum_j z_j=1$ and $z_j\le1/64$. No single coordinate gets a large
-fraction of the weight. For example, on a row with $k>64$ equal nonzero
-entries of magnitude $a$, we take $r=\sqrt{k}\,a/8$ and give each of them
-a fraction $1/k$.
+Thus a unit of mass can be spread over the coordinates with
+\[
+       \norm z^2=\sum_j z_j^2\le(\max_j z_j)\sum_j z_j\le 1/64.
+\]
+Why spread it so far? If $k$ equal nonzero entries remain, with
+$k>64$, then $r=\sqrt{k}\,|a_j|/8$ for any such entry. Each
+gets share $1/k$. Testing the set of all $k$ coordinates sees the
+whole unit, but the trace of $zz\T$ is only $1/k$. This distinction
+will let us count endangered rows while spending very few dimensions
+to control them.
 
 Start a newly small row at $r=1/4$. Here $\sum_j u_j^2\le4=64r^2$.
-Decrease $r$ until~\eqref{eq:scale} holds. After each freeze we can do
-the same starting at the previous $r$, since removing terms decreases
-the sum and each $u_j^2/r^2$ is nondecreasing as $r$ decreases. If at most
-$64$ nonzero entries remain, we go all the way to zero and retire the row,
-as justified below.
+Decrease $r$ until~\eqref{eq:scale} holds. Indeed
+$\sum_j u_j^2/r^2=\sum_j\min\{a_j^2/r^2,1\}$ increases continuously
+to the support size, strictly until every nonzero entry clips.
+After each freeze restart from the previous $r$ since we just lost terms.
+With more than $64$ nonzero entries this gives a unique positive
+solution. With at most $64$ we go all the way to zero and retire
+the row, ending the updates to $b$.
+
+To find the positive solution, scan the magnitudes $|a_j|$ in
+decreasing order. Start above the largest magnitude, with $l=0$.
+Process equal magnitudes together. On an interval with $l<64$ entries above $r$,
+\eqref{eq:scale} reads $(64-l)r^2=\sum_{|a_j|\le r}a_j^2$.
+Keep the sum on the right as we pass each breakpoint and stop when
+the solution lies in the current interval, including its endpoints.
+At the solution fewer than $64$ entries can reach $r$, since
+there are more than $64$ nonzero entries.
 
 We must allow for the prediction getting worse when we decrease $r$.
-For $|a_j|\le r$ we have $-p_j'(r)=a_j^2(1-x_j^2)/(2r^2)$. For $|a_j|>r$,
+For $|a_j|<r$ we have $-p_j'(r)=a_j^2(1-x_j^2)/(2r^2)$. For $|a_j|>r$,
 writing $X=\sgn(a_j)x_j$ gives
 \[
              p_j(r)=|a_j|(1-X)-\tfrac r2(1-X)^2.
 \]
 In either case $-p_j'(r)\le2u_j^2/r^2$. Until we reach the desired scale,
-the sum of these bounds is at most $128$. Thus lowering $r$ to $r'$ can
+the sum of these bounds is at most $128$. At a positive breakpoint
+$r=|a_j|$ the two formulas for $p_j$ agree, though their derivatives
+can differ. Integrate between successive breakpoints and add, using
+continuity also at zero. Thus lowering $r$ to $r'$ can
 raise the prediction by at most $128(r-r')$. If we set aside $128r$
 now, we can pay for this increase and still have $128r'$ left.
 Define the slack by
 \begin{equation}\label{eq:slack}
                  t=63-b-\sum_j p_j(r)-128r .
 \end{equation}
-Decreasing the scale can only increase this slack. Removing a frozen
+Lowering the scale as prescribed can only increase this slack. Removing a frozen
 coordinate also helps, since we drop a nonnegative $p_j$.
 
-At entry $b=0$ and $p_j(r)\le a_j^2/(2r)$. For the clipped case this last
+On first becoming small, $b=0$ and $p_j(r)\le a_j^2/(2r)$. For the clipped case this last
 inequality follows by completing the square in $1-X$. Thus at $r=1/4$
 we have $t\ge63-8-32=23$. At the other extreme, when we can take $r$ to
-zero, the quantity $b+\sum_j p_j(0)$ is exactly the worst possible final
-deviation. Positive slack therefore certifies every completion of a retired row.
+zero, nonnegative slack gives
+\begin{equation}\label{eq:retire}
+     b+\sum_j p_j(0)=b+\sum_j (|a_j|-a_jx_j)\le63.
+\end{equation}
+This covers every completion of the active coordinates. We charge
+the final rounding of the already frozen coordinates and the tracking
+error separately.
 
 \section{Counting the rows in danger}\label{sec:count}
 
@@ -194,12 +224,7 @@ prediction. The linear term on independent random signs has standard
 deviation $\norm c\le 2\norm u=16r$.
 We protect a signed small row exactly when $t\le64r$. On a protected row
 we ask for $c\T\Delta=0$. By~\eqref{eq:prediction} this suffices to keep
-its slack from decreasing. Give each signed small row a weight
-\[
-                         w=4\left(\frac{64r}{t}\right)^4.
-\]
-Thus a protected row has weight at least four. On entry the weight is
-at most $4(16/23)^4<1$.
+its slack from decreasing.
 
 \subsection{Why a matrix counts rows locally}
 
@@ -211,15 +236,35 @@ a row with only a tenth of its mass on $S$ now counts for just a
 hundredth. The benefit is that we can test the resulting quadratic
 form with matrix products.
 
+Give each signed small row a weight $w_i$ measuring how close it
+is to needing protection. We want $w_i\ge4$ when protected and
+$w_i\le1$ at the entry scale $r=1/4$.
 Index the signed small rows still in use by $i$. Let $Z$ be the matrix whose
 $i$th row is $\sqrt{w_i}z_i\T$. For a subset $S$ of active coordinates,
 \[
  \norm{Z\one_S}^2=\sum_i w_i\left(\sum_{j\in S}z_{ij}\right)^2
         \ \ge\sum_{i:\,\operatorname{supp}(z_i)\subseteq S}w_i.
 \]
-In particular if $\norm Z^2\le1.01$, fewer than $.26|S|$ protected rows
-can be supported on $S$. This works for every $S$ at once. Throughout,
+In the example of $200$ protected rows on $100$ coordinates, testing
+just those coordinates gives $\norm Z^2\ge 4\cdot200/100=8$.
+In general if $\norm Z^2\le1.01$, fewer than $.26|S|$ protected rows
+can be supported on a nonempty $S$. This works for every $S$ at once. Throughout,
 vector norms are Euclidean and matrix norms are the induced operator norms.
+
+Freezing a coordinate is a particularly dangerous moment for this
+count. A surviving coordinate can inherit a larger share just because
+$r$ fell. Try $w=4(64r/t)^\gamma$ for a positive exponent $\gamma$. Then
+\[
+    \sqrt w\,z_j=2(64r/t)^{\gamma/2}\,\frac{u_j^2}{64r^2}.
+\]
+Both $u_j^2$ and $1/t$ can only decrease at a freeze. To get rid
+of the denominator $r^2$, take $\gamma=4$. This gives
+\begin{equation}\label{eq:Z}
+     w_i=4\left(\frac{64r_i}{t_i}\right)^4,\qquad
+     Z_{ij}=128\,u_{ij}^2/t_i^2.
+\end{equation}
+A protected weight is at least four, and the initial weight at
+$r=1/4$ is at most $4(16/23)^4<1$.
 
 We must also make room for the large rows that will become small later.
 Let $B$ be diagonal, reserving half of each large row's squared coefficients.
@@ -233,17 +278,17 @@ we have $z_j\le a_j^2/4$ and $\sum_j z_j\le1$. By Cauchy--Schwarz,
 $(z\T v)^2\le\sum_j z_jv_j^2$. Since both weights are at most one,
 the two new rows together use at most the diagonal reserved for that row.
 
-\par\noindent Here is the reason for the fourth power in $w$. The scale cancels from
-the entries of $Z$,
-\[
-                       Z_{ij}=128\,u_{ij}^2/t_i^2 .
-\]
-When we freeze a coordinate and decrease the scales, the numerators can
-only decrease and the denominators can only increase. Consequently
+To see the order of these operations, first remove the frozen
+columns. Admit each newly small row at $r=1/4$, spending its
+diagonal reservation. Now adjust the scales and retire rows as in
+Section~\ref{sec:rows}. At this last stage each surviving entry
+of $Z$ can only decrease. Consequently
 $v\T Mv$ can only go down for every $v\ge0$ on the remaining coordinates,
 extended by zero on the frozen ones. This covers retirement as well.
 Initially we can start with every row in the diagonal, so $M\preceq I/2$
-at the start of the walk. We only have to worry about changes to $M$
+at the start of the walk. Indeed, for any real $y$, entrywise
+nonnegativity gives $y\T My\le |y|\T M|y|\le\norm y^2/2$.
+We only have to worry about changes to $M$
 during a step with the active set and scales fixed.
 
 \subsection{Which subset is in danger?}\label{sec:test}
@@ -277,7 +322,10 @@ even this small excess forces a polynomially large coordinate.
 It takes only $O(\log n)$ iterations to halve the logarithm of
 our multiplicative error.
 
-Choose $k$ minimal with $L=2^k-1\ge C_0\log(2n)$ for a large absolute
+We will need to evaluate this power at every iteration. Choosing
+$1/(p-1)=1-2^{-k}$ lets us use $k$ square roots and a division.
+Let $h_n=\lceil\log_2(2n)\rceil$, computed by doubling.
+Choose $k$ minimal with $L=2^k-1\ge C_0h_n$ for a large absolute
 constant $C_0$. Put $p=2+1/L$ and define
 \begin{equation}\label{eq:F}
  F(M)=\max_{v\ge0}\Phi_M(v),\qquad
@@ -286,6 +334,7 @@ constant $C_0$. Put $p=2+1/L$ and define
 The maximum now always exists. It can only decrease under the changes of
 active set just analyzed. We have $F\ge s$ by testing $\one$ and initially
 $F\le3n$ since $2t^p/p\ge t^2-(p-2)/p$ and $M\preceq I/2$.
+When $s=0$ we have $F=0$.
 
 The maximizer $v_*$ is positive since the derivative at a zero coordinate
 is positive. Setting the gradient to zero gives
@@ -294,7 +343,8 @@ and repeat
 \begin{equation}\label{eq:iterate}
                     v\gets(\one+Mv)^{1/(p-1)}
 \end{equation}
-entrywise for $O(L\log L)$ iterations. These iterates increase to $v_*$.
+entrywise for $C_2 Lk=O(L\log L)$ iterations, for a sufficiently
+large absolute integer $C_2$. These iterates increase to $v_*$.
 Indeed, two inputs within a factor $a\ge1$ of one another stay within that
 factor after applying $\one+M(\cdot)$, and the power reduces the factor
 to $a^{1/(p-1)}$. This also proves uniqueness.
@@ -308,12 +358,20 @@ $\log\norm{v_*}_\infty=O(L\log(2n))$. The contraction above therefore
 gives $v\le v_*\le(1+L^{-5})v$ in the stated number of iterations.
 
 \paragraph{What we get from the test.}
-Compute the diagonal matrix $V$ and scalar $\tau$ given by
+We need two numbers from the calculation, a bound on $\norm M$
+and the value of the potential per active coordinate. For the
+former, $Mv\le av$ with $v>0$ would suffice to prove $M\preceq aI$
+because $M$ is symmetric and entrywise nonnegative. For the latter,
+substitute the fixed point equation into~\eqref{eq:F} to get
+\[
+ F(M)=\one\T v_*+(pL)^{-1}v_*\T(\one+Mv_*).
+\]
+For $s>0$ compute the diagonal matrix $V$ and scalar $\tau$ given by
 \begin{equation}\label{eq:V}
        V_{jj}=\frac{(\one+Mv)_j}{v_j},\qquad
        \tau=\frac{\one\T v+L^{-1}v\T(\one+Mv)}s .
 \end{equation}
-Restart the trial if any $V_{jj}>1.01$. Before a restart we have
+The test passes if every $V_{jj}\le1.01$. On success we have
 \begin{equation}\label{eq:cert}
               M\preceq V,\qquad I\preceq V\preceq1.01I,
               \qquad s\tau\asymp F(M).
@@ -324,9 +382,9 @@ $M_{jl}$. For the second, monotone iteration and the accuracy above give
 \[
                   v_j^{1/L}\le V_{jj}\le(1+L^{-4})v_j^{1/L}.
 \]
-Finally the fixed point equation gives
-$F(M)=\one\T v_*+(pL)^{-1}\sum_j(v_*)_j^p$, which proves the last claim.
-It also shows why a restart will be unlikely. A failed test requires
+Finally $s\tau\asymp F(M)$ follows from the formula above since
+$v\le v_*\le(1+L^{-5})v$ and $p$ is bounded. In particular,
+a failed test requires
 some $v_j\ge\exp(.009L)$ and hence $\log(1+F)\ge .009L$.
 
 Let $b_0$ be the number of large rows. Testing~\eqref{eq:cert} on $\one$
@@ -337,27 +395,85 @@ gives the count we will use,
 Indeed every large row contributes more than two through $B$, and every
 signed small row contributes exactly its weight through $Z$.
 
-\section{Choosing a direction}\label{sec:direction}
+\section{What should one step accomplish?}\label{sec:direction}
 
-The test vector $v$ tells us which rows matter most right now. There are
-two questions. What happens to the test at $v$ when we take a step?
-And what if a different vector gives a much larger test after the step?
+Suppose we can afford any projection. The count~\eqref{eq:count}
+leaves space to move now. How do we keep this freedom long
+enough to reach a sign in every coordinate?
 
-\subsection{Keeping the current test small}
-
-First we specify how to handle the small errors in the projection.
-On a large row continue to record $b=0$. On a signed small row update
+\subsection{Progress near a face}
+Consider a symmetric random displacement $\Delta=\alpha h$,
+conditional on the current state. Require that no distance to a
+face drop by more than half. Near a sign, a move covering half
+the remaining distance might be tiny in absolute terms. Its
+value is easier to see in the logarithm of that distance. There
+are only $O(\log n)$ halvings until we freeze, so divide this
+contribution by $L$. Give each coordinate that was
+active initially the value
 \[
- b\gets b+a\T\Delta
-         -\begin{cases} c\T\Delta&\text{if protected},\\
-                         0&\text{otherwise}.\end{cases}
+                Q_j=x_j^2-\frac1L\log(1-x_j^2).
 \]
-Thus $b$ is now a tracked deviation. By~\eqref{eq:prediction}, the slack
-of a protected row can only increase. Let $J$ have one row $a\T$ per
+Retain its value at freezing and let $Q$ be their sum. Every $Q_j$ is
+between zero and an absolute constant since a move can reduce the distance
+to a face by at most half, and a coordinate starting a move is at distance
+at least $1/(4n)$ from both faces.
+
+By symmetry we can average the two moves $x\pm\alpha h$. The square
+contributes $\alpha^2h_j^2$ in expectation. Write the logarithm as the
+sum of the logarithms of the distances to the two faces. At distance $d$
+the average change in the negative logarithm is
+\[
+          -\tfrac12\log\left(1-\frac{\alpha^2 h_j^2}{d^2}\right)
+                               \ge\frac{\alpha^2h_j^2}{2d^2}.
+\]
+Keeping only the nearer face and also counting the square gives
+\begin{equation}\label{eq:face}
+ \E\Delta Q\ge\tfrac12\alpha^2\E\prog(h),\qquad
+ \prog(h)=\sum_j\frac{h_j^2}{\ell_j^2},\qquad
+               \ell_j=\min\{1,\sqrt L(1-|x_j|)\}.
+\end{equation}
+
+If $\E\prog(h)$ is of order $s$, we gain order
+$\alpha^2$ per active coordinate on average. If it is much smaller,
+ask instead for a fractional decrease of order $\alpha^2$ in $F$.
+For instance, a bound
+\[
+ \frac{2\E\Delta F}{\alpha^2\tau}\le\E\prog(h)-.02s
+\]
+would do both jobs since $s\tau\asymp F$. If only $F$ changed, its
+initial bound $3n$ and lower bound $s\ge1$ suggest a budget of
+order $\log(2n)/\alpha^2$ moves. But $F$ may increase as $Q$
+grows. Section~\ref{sec:finish} will sum both contributions
+even as $s$ changes.
+
+\subsection{The change in the current test}
+
+Suppose the projection leaves a small error on a protected row.
+We wanted $c\T\Delta=0$ to eliminate the linear term
+in~\eqref{eq:prediction}. We can still eliminate it in the
+prediction by subtracting the error from the update to $b$.
+With all coefficients and protection decisions taken before the move,
+use
+\begin{equation}\label{eq:update}
+  b\gets b+
+  \begin{cases}
+   0&\text{on a large row},\\
+   (a-c)\T\Delta&\text{on a protected sign},\\
+   a\T\Delta&\text{on an unprotected sign}.
+  \end{cases}
+\end{equation}
+Thus the slack of a protected row can only increase. Let $J$ have one row $a\T$ per
 large row and one row $c\T$ per protected sign. The entries of $J\Delta$
 are precisely the errors we have introduced, up to sign. We will bound
 their accumulated effect at the end. Every column of $J$ has squared
 norm at most eight since $|c_j|\le2|a_j|$ and there are two signs.
+
+How accurately must we impose $Jh=0$? If each error in $Jh$
+has conditional standard deviation at most $1/L$ and mean zero, a budget
+of $O(\log(2n)/\alpha^2)$ moves gives total variance
+$O(\log(2n)/L^2)$ after multiplying by $\alpha$. With subgaussian
+tails this would suffice even for a union bound over $2n^2$ signs.
+We will ask for this accuracy.
 
 Consider an unprotected signed row and a move $\Delta=\alpha h$.
 Using~\eqref{eq:prediction}, write its new slack divided by its old slack as
@@ -385,16 +501,11 @@ Then, in these units, the second derivative of the test at $v$ is
 We have arrived back at the calculation for a single row. The first term
 measures fluctuations. The second is the decrease in remaining variance.
 
-\paragraph{How far to move each coordinate.}
-A direction can help us in two ways. It can reduce the remaining variance,
-or it can bring coordinates closer to signs. To count the latter we use
-\[
- \prog(h)=\sum_j\frac{h_j^2}{\ell_j^2},\qquad
-               \ell_j=\min\{1,\sqrt L(1-|x_j|)\}.
-\]
-Away from the boundary this just counts squared movement. Near a sign it
-counts squared movement relative to the distance remaining, divided by $L$
-because it can take order $\log n$ halvings of the distance to freeze.
+\paragraph{Measuring the direction.}
+In our desired bound, $\prog(h)$ is on the right. Moving
+$-\credit(h)$ there too, we see that every unit of
+$\prog(h)+\credit(h)$ helps pay for fluctuations. This determines
+how much to move each coordinate.
 
 Both $\prog$ and $\credit$ are diagonal quadratic forms. Write $h=Sy$,
 where $S$ is the positive diagonal matrix satisfying
@@ -423,7 +534,10 @@ is at most
                                       \le\tfrac5{16}s .
 \]
 We could afford to project away half the dimensions and still come out ahead.
-We will spend some of this margin on changes in the test vector.
+Allow another $\tfrac12\E\norm{Cy}^2$ in these units for changes in
+the test vector. The total fluctuation cost would then be at most
+$7s/16$. Even if we keep only $.47s$ expected squared length, this
+leaves more than the $.02s$ saving we need.
 
 \subsection{What if a different test becomes worse?}\label{sec:averages}
 
@@ -443,8 +557,7 @@ This calculation is only for intuition. It suggests defining
 Multiply the preceding equation by $ZH^{-1}$. We get
 $Zu\approx\alpha\sqrt\tau\,Pf+P(Zu)$. Thus we worry about the sum
 of $Pf,P^2f,P^3f,\ldots$ and in particular about components of $f$
-that survive many applications of $P$. Section~\ref{sec:change} proves
-the bound we need directly from the definition of $F$.
+that survive many applications of $P$.
 
 For example, suppose a group of rows divides its weight uniformly over
 the same $k$ coordinates, disjoint from all other rows. If each has
@@ -453,17 +566,75 @@ $P$ is $w/(kh_0)$. One application maps a fluctuation to zero if
 it sums to zero on the group. It is the common movement of the group that we
 need to suppress when its total weight approaches $kh_0$.
 
-This suggests our last set of constraints. Ask for $P^q Cy$ to be small,
-where $q=\lceil\log_6 L\rceil$. We can compute it simply by alternating
-products with $Z\T$ and $Z$ with a diagonal division in between.
-The important fact is that very few directions survive this averaging.
-Indeed
+\paragraph{How many averages?}
+To choose a power $q$ of $P$, we need to know how much a new
+test can gain in each direction. Let it move from $v$ to
+$v+\sqrt\tau\,z$. In units of $\tau$, the first-order change in
+$Mv$ gives a cross term $2\alpha\langle f,Zz\rangle$. The
+quadratic penalty suggested by the linearization is
+$z\T(V-M)z$. The true power $p$ is slightly larger than two.
+Section~\ref{sec:change} will show that it buys us an extra
+$\norm z^2/(8L)$ of penalty after accounting for errors. Thus
+we design the projection to bound the gain
+\begin{equation}\label{eq:gain}
+         2\alpha\langle f,Zz\rangle
+          -z\T\left(H-Z\T Z+\frac1{8L}I\right)z.
+\end{equation}
+
+From~\eqref{eq:cert} we have
 \[
   H\succeq\tfrac12 I,\qquad Z\T Z\preceq H,\qquad 0\preceq P\preceq I,\qquad
   \tr P\le2\norm Z_F^2\le \tfrac1{32}\sum_iw_i ,
 \]
-since $\norm{z_i}^2\le1/64$. At most $\frac14\sum_i w_i$ eigenvalues of $P$
-exceed $1/8$. On the rest $P^q$ has norm at most $8^{-q}=o(1/L)$.
+since $\norm{z_i}^2\le1/64$.
+In particular we can analyze~\eqref{eq:gain} one eigenvalue
+of $P$ at a time.
+
+Change variables to $u=H^{1/2}z$ and put $X=ZH^{-1/2}$, so $XX\T=P$.
+Since $H\preceq 1.01I$, expression~\eqref{eq:gain} is at most
+\[
+             2\alpha\langle f,Xu\rangle
+                      -(1+1/(16L))\norm u^2+\norm{Xu}^2 .
+\]
+Consider a singular direction of $X$ with squared singular value $\mu$.
+If the component of $f$ along the corresponding left singular vector is
+$f_\mu$, maximizing over the matching component of $u$ gives
+\[
+         \max_t\left\{2\alpha f_\mu\sqrt\mu\,t
+               -(1+1/(16L)-\mu)t^2\right\}
+          =\alpha^2 f_\mu^2\frac{\mu}{1+1/(16L)-\mu}.
+\]
+
+If $\mu$ is close to one, even a small fluctuation can cost
+order $L$ times its squared size. To suppress these components,
+ask the projection to make $P^q Cy$ small. We can apply this map
+by alternating products with $Z\T$ and $Z$ with a diagonal
+division in between. How much of $f$ can escape this constraint?
+
+The allowance $\tfrac12\E\norm{Cy}^2$ was in units of the
+second derivative. In the actual change we can spend
+$\alpha^2\E\norm f^2/4$, up to lower order terms.
+Thus we can leave a direction alone whenever
+$\mu/(1-\mu)\le1/4$, or $\mu\le1/5$.
+For larger $\mu$ the component
+of $P^q f$ is $\mu^q f_\mu$. Thus the maximum in~\eqref{eq:gain} is at most
+\begin{equation}\label{eq:gainbound}
+     \alpha^2\left(\tfrac14\norm f^2+
+               \big(5^{2q}+16L\,2^{2q}\big)\norm{P^q f}^2\right).
+\end{equation}
+Indeed on $[1/5,1/2]$ the multiplier is at most one and
+$\mu^{-2q}\le5^{2q}$. On $[1/2,1]$ the multiplier is at most $16L$ and
+$\mu^{-2q}\le2^{2q}$.
+
+For a given bound on $\norm{P^q f}$, the estimate gets worse
+as $q$ increases. But a larger $q$ can help us retain more
+directions. How many can we afford to constrain? We want to
+spend about half of the $s$ dimensions in all. Dividing
+\eqref{eq:count} by two allows one constraint per large row
+and $w_i/2$ per signed small row. Protection uses at most $w_i/4$.
+This leaves $\sum_i w_i/4$ for the averages. Since
+$\tr P\le\sum_i w_i/32$, we can afford all eigenvalues above
+$1/8$. On the rest $P^q$ has norm at most $8^{-q}$.
 
 Let $P_>$ retain just the eigenvalues of $P$ above $1/8$, setting the others
 to zero. This is only for counting. The total number of independent constraints
@@ -476,6 +647,31 @@ in $JSy=0$ and $P_>^q Cy=0$ is at most
 \end{equation}
 by~\eqref{eq:count}. We have room for all three.
 
+Now we can see how far we had to spread a row. Twice its squared
+share norm bounds its contribution to $\tr P$ per unit weight.
+With a bound of $1/32$ in place of $1/64$, the same dimension
+budget and trace estimate would only let us draw the line at
+$1/4$. That would leave a gap above $1/5$ where these estimates would
+neither pay for the gain nor count all the constraints. With $1/64$ the
+two ranges overlap.
+
+Indeed, aim for the same accuracy $1/L$ on $P^q Cy$ as on $JSy$.
+The construction in Section~\ref{sec:projection} first bounds the
+norm of the map into fluctuations. A direction with eigenvalue
+$1/8$ should then be invisible at accuracy $1/L$, whereas one at
+$1/5$ should be easy to detect. We want
+\[
+              8^{-q}=o(1/L),\qquad 1/L=o(5^{-q}).
+\]
+The first leaves nearly all the length in the remaining dimensions.
+The second gives $5^{2q}=o(L^2)$ in~\eqref{eq:gainbound} and also
+$L\,2^{2q}=L\,4^q=o(L^2)$. Take $q=\lceil\log_6 L\rceil$.
+Any fixed base strictly between five and eight works.
+
+The following lemma gives the resulting requirements on a single
+draw. It allows $O(L\log L)$ passes over the input, comparable to
+the number of iterations used for $v$.
+
 \begin{lemma}[Random direction]\label{lem:dir}
 In $O((n+\nnz(A))L\log L)$ operations we can apply a linear map $R$ to
 $s$ independent random signs $\xi$ to get $y=R\xi$ with
@@ -485,39 +681,90 @@ $s$ independent random signs $\xi$ to get $y=R\xi$ with
 \]
 \end{lemma}
 \noindent
-We prove the lemma in Section~\ref{sec:projection}. The algorithm
-only uses products with $P$, so it never finds the eigenspaces in~\eqref{eq:rank}.
+The algorithm only uses products with $P$, so it never finds
+the eigenspaces in~\eqref{eq:rank}. We prove the lemma
+in Section~\ref{sec:projection}.
 
-\subsection{The algorithm}\label{sec:algorithm}
+\section{One trial of the walk}\label{sec:algorithm}
 
 How small a step do we need? The exponent $p=2+1/L$ gives the
 test an extra curvature of order $1/L$ beyond the quadratic
 penalty. We will use this to absorb a change of order $1/L$ in
-$M$ (Section~\ref{sec:change}). For one row the first-order relative change in weight
-has standard deviation at most $\alpha$. Controlling the largest
+$M$ (Section~\ref{sec:change}). The linear term $\alpha g_i\T h$
+in a relative weight change has standard deviation at most $\alpha$,
+since $\norm{SR}\le1$ and
+$\norm{g_i}\le8\norm{u_i}/t_i\le1$ on unprotected rows. Controlling the largest
 change over all rows costs another factor $\sqrt L$.
-We therefore take
-$\alpha=c_0 L^{-3/2}$ for a small absolute constant $c_0$.
-Start a trial at $x^0$ with all tracked deviations zero. Discard original
-rows of $\ell_1$ norm at most one as in Section~\ref{sec:test}.
+We therefore take $\alpha=c_0 L^{-3/2}$.
+
+\paragraph{Once for all trials.}
+Discard rows of $\ell_1$ norm at most one as in Section~\ref{sec:test}.
+Compute $h_n=\lceil\log_2(2n)\rceil$ by doubling, take $k$ least with
+$L=2^k-1\ge C_0h_n$, and take $q$ least with $6^q\ge L$.
+Allow $T_{\max}=\lceil C_1h_n/\alpha^2\rceil$ moves per trial.
+Choose $c_0$ small, then $C_1$ large, then $C_0$ large.
+Fix $C_2$ as in Section~\ref{sec:test}.
+
+\paragraph{Start or restart.}
+Set $x=x^0$, all tracked deviations $b=0$ and the move count to zero.
+Restore all coordinates and all retained rows. Each draw uses fresh
+independent uniform signs. No evaluation of $F$ or $Q$ is needed.
+
 \begin{enumerate}
-\item Freeze coordinates within $1/(4n)$ of a sign. If none remain active,
-round to the nearest signs, check the answer and return it if correct.
-\item Update the row scales and slacks from Section~\ref{sec:rows}.
-Form $Z$ and the diagonal $B$ in~\eqref{eq:M}. Iterate~\eqref{eq:iterate}
-and compute $V,\tau$ from~\eqref{eq:V}.
-\item Form $J,S,C$ and the operator $P$ from~\eqref{eq:P}. Draw $y$ by
-Lemma~\ref{lem:dir} and put $h=Sy$.
-If $\norm y_\infty>\sqrt L$ or any $|g_i\T h|>\sqrt L$, count
-one move and return to step 1 with $x$ and all deviations unchanged.
-\item Otherwise take $x\gets x+\alpha h$ and update the tracked deviations
-as in Section~\ref{sec:direction}, using the protection decisions
-from \emph{before} the move. Count one move and return to step 1.
+\item \textit{Prepare.}\label{step:prepare}
+Freeze coordinates within $1/(4n)$ of a sign, leaving $x$ and $b$
+unchanged. Restrict the rows still in use to the $s$ active coordinates.
+Keep each large row ($\norm a^2>4$) once. For a small row use both
+signs $a=\pm A_{i,:}$ on these coordinates. Retire both if at most
+$64$ nonzeros remain. Otherwise solve~\eqref{eq:scale} for $r>0$
+by the scan in Section~\ref{sec:rows}. The two signs share $r$
+and keep separate deviations $b$ from the time the row becomes
+small. Compute $u,p_j,c,t$ by~\eqref{eq:clip}, \eqref{eq:prediction}
+and~\eqref{eq:slack}. Protect each sign with $t\le64r$ for this move.
+
+If the count has reached $T_{\max}$, restart. If $s=0$, round to the
+nearest signs and check the discrepancy against $x^0$ on the retained
+rows. Return the result if the discrepancy is at most $64$, and restart
+otherwise.
+
+\item \textit{Test.}
+Form $Z,B$ by~\eqref{eq:Z} and~\eqref{eq:M}. Start at $v=\one$
+and repeat~\eqref{eq:iterate} exactly $C_2 Lk$ times, using
+$Mv=Bv+Z\T(Zv)$ and exponent $1-2^{-k}$. Compute $V,\tau$ by~\eqref{eq:V}.
+Restart if any $V_{jj}>1.01$.
+
+\item \textit{Set up the direction.}
+Stack the large $a\T$ and the protected $c_i\T$ in $J$.
+For the signed small rows compute $g_i,d_i$ by~\eqref{eq:ratio},
+setting both to zero for protected signs. Use~\eqref{eq:D} to compute
+$\beta_i$ and accumulate the diagonal of $\credit$. With $\ell_j$
+from~\eqref{eq:face}, set
+\[
+ S_{jj}=(\ell_j^{-2}+\credit(e_j))^{-1/2},\qquad
+ C_{ij}=\beta_i g_{ij} S_{jj},\qquad H=V-B .
+\]
+
+\item \textit{Draw.}\label{step:draw}
+Draw $s$ fresh independent random signs $\xi$. Apply the map
+of Lemma~\ref{lem:dir} to get $y=R\xi$ and set $h=Sy$.
+The \hyperref[par:draw]{implementation of the draw} uses only
+the sparse factors already specified.
+
+\item \textit{Move.}
+If $\norm y_\infty>\sqrt L$ or any $|g_i\T h|>\sqrt L$, skip the
+move by setting $y=h=0$. Take $\Delta=\alpha h$ on active coordinates
+and zero elsewhere. Update $b$ by~\eqref{eq:update} using the decisions
+from step~\ref{step:prepare}, then set $x\gets x+\Delta$.
+Count one move, even if skipped, and return to step~\ref{step:prepare}.
 \end{enumerate}
-Restart with independent signs if the final check fails, if some $V_{jj}>1.01$
-in step 2, or if we use up the budget of $\lceil C_1\log(2n)/\alpha^2\rceil$
-moves, including skipped moves. We choose $c_0$ small, then $C_1$ large,
-and finally $C_0$ large in the definition of $L$.
+
+For example, suppose an unprotected sign with $65$ nonzero active entries
+crosses $t=64r$ during the move and one of its entries freezes.
+Use the full $a\T\Delta$ in updating $b$, even though the new
+slack would call for protection at the old scale. Then drop the
+frozen entry and lower $r$ all the way to zero. The row retires
+before we draw another direction. No constraint for that sign
+ever has to be added on account of this crossing.
 
 \paragraph{Two immediate checks.}
 A move changes each distance to a face by at most an $\alpha L$ fraction
@@ -527,138 +774,11 @@ start with $t_i\ge23$ and $r_i\le1/4$. Protected slacks can only increase,
 and unprotected slacks start above $64r_i$ and lose at most an
 $\alpha\sqrt L/4$ fraction by~\eqref{eq:ratio}. Shrinking the scale only helps.
 
-\section{How to project random signs}\label{sec:projection}
-
-We prove Lemma~\ref{lem:dir}. Stack the constraints into a single matrix
-$D$ and write $U$ for the same matrix before averaging,
-\[
-              D=\begin{pmatrix}JS\\ P^q C\end{pmatrix},\qquad
-              U=\begin{pmatrix}JS\\ C\end{pmatrix}.
-\]
-We always keep products factored. In particular $M$, $P$ and $D$
-are used only through sparse products and diagonal scalings. If $\norm D\le1$, a polynomial
-in $D\T D$ could suppress motion along the large singular directions.
-The difficulty is that even a single row of $J$ can have norm $\sqrt s$.
-We give the polynomial first and then show how to arrange the norm bound
-in one scan of the columns.
-
-\subsection{Averaging a recurrence}
-
-Let $W$ be any matrix of norm at most one. Repeatedly multiplying
-by $I-W\T W$ damps a singular direction of value $\sigma$ by
-$(1-\sigma^2)^d$ after $d$ products. At $\sigma=2/L$ we would need
-order $L^2$ products just to halve it. To get by with order $L$,
-make the direction oscillate through an angle of order $\sigma$
-per step and average the oscillations.
-
-Starting with a vector $\xi$,
-form
-\begin{equation}\label{eq:rec}
- u_0=\xi,\qquad u_1=(I-W\T W)u_0,\qquad
- u_{j+1}=2(I-W\T W)u_j-u_{j-1}.
-\end{equation}
-Output the average of $u_0,\ldots,u_{d-1}$, denoted $F_d\xi$.
-Consider a right singular vector with singular value $\sigma$. On this
-vector the recurrence multiplies by $\cos(j\theta)$ at time $j$, where
-$\cos\theta=1-\sigma^2$. This is just the cosine addition formula.
-The multiplier of the average is therefore
-\[
-                 f_d(\sigma)=\frac1d\sum_{j=0}^{d-1}\cos(j\theta).
-\]
-A vector in the kernel is unchanged. The other vectors oscillate, and the
-faster ones nearly cancel. More precisely,
-\begin{equation}\label{eq:filter}
-  |f_d|\le1,\qquad \sigma|f_d(\sigma)|\le\sqrt2/d,\qquad
-  f_d(\sigma)=1-o(1)\quad\text{if }d\sigma=o(1).
-\end{equation}
-For the middle bound sum the geometric progression with ratio $e^{i\theta}$
-and use $|1-e^{i\theta}|=\sqrt2\,\sigma$. For the last bound,
-$\theta=O(\sigma)$, so every cosine in the average tends uniformly to one.
-
-\subsection{One scan to bound the norm}
-
-We want a linear map $T$ such that $\norm{UT}$ is bounded and $T$
-preserves most of the expected squared length of random signs.
-Given $b$, construct $y=Tb$ from left to right. We keep the partial
-sum $p$ of the columns of $U$ multiplied by the output entries already
-chosen. Let $u$ be the next column. We would like to output $y_j=b_j$,
-but we also want to keep $p$ small.
-
-To do this, charge the growth in $\eps\norm p^2$, where $\eps=10^{-4}$,
-against $b_j^2-y_j^2$. We can enforce
-\[
- \eps\big(\norm{p+uy_j}^2-\norm p^2\big)
-             =2y_j(b_j-y_j)=b_j^2-y_j^2-(b_j-y_j)^2 .
-\]
-Why keep the extra square $(b_j-y_j)^2$? Charging the entire
-difference $b_j^2-y_j^2$ would leave a quadratic equation in
-$y_j$. Subtracting the square leaves $2y_j(b_j-y_j)$, and the
-change in $\norm p^2$ also has a factor $y_j$. Cancel it to get
-the linear rule
-\begin{equation}\label{eq:scan}
-    y_j=\frac{b_j-\eps u\T p}{1+\eps\norm u^2/2},
-                    \qquad p\gets p+uy_j .
-\end{equation}
-The identity holds even when the formula gives $y_j=0$.
-Starting at $p=0$ and summing until $p=Uy$ gives
-\[
-           \norm y^2+\eps\norm{Uy}^2+\norm{b-y}^2=\norm b^2.
-\]
-In particular $\norm T\le1$ and $\norm{UT}\le1/\sqrt\eps$.
-Moreover, each column of $U$ has squared norm below nine. The coefficient
-of $b_j$ in $y_j$ is at least $1/(1+9\eps/2)$. Just the diagonal therefore
-gives $\norm T_F^2\ge .999s$. To see how to apply $T\T$, substitute $p=\sum_{l<j}u_l y_l$
-in~\eqref{eq:scan}, where $u_l$ is column $l$ of $U$. The resulting
-triangular system has coefficient $\eps u_j\T u_l$ for $l<j$.
-Transposing it replaces $l<j$ by $l>j$ and keeps the same diagonal.
-Thus the same scan in reverse order applies $T\T$.
-
-\subsection{Putting the two operations together}
-
-Set
-\[
- W=\sqrt\eps\,DT,\qquad d=\lceil 2L/\sqrt\eps\rceil,\qquad
-                         R=T F_d .
-\]
-Since $\norm P\le1$, we have $\norm{Dy}\le\norm{Uy}$ and hence
-$\norm W\le1$. Equation~\eqref{eq:filter} gives $\norm R\le1$ and
-$\norm{DR}\le\sqrt2/(d\sqrt\eps)\le1/L$.
-
-To count the remaining length, replace $P$ by $P_>$ in $W$.
-By~\eqref{eq:rank} the new matrix has rank at most $.505s$. The change
-has norm at most $\sqrt\eps\,8^{-q}\norm{CT}\le8^{-q}=o(1/L)$.
-Thus at least $.495s$ singular values of $W$ are $o(1/L)$, by restricting
-to the kernel of the new matrix. By~\eqref{eq:filter} their multipliers
-are $1-o(1)$. Multiplication by $T$ can lose at most $.001s$ more in
-squared Frobenius norm, since
-\[
- \norm{F_d}_F^2-\norm{T F_d}_F^2
-    =\tr\big((I-T\T T)F_d^2\big)
-    \le\tr(I-T\T T)\le .001s .
-\]
-Consequently $\E\norm{R\xi}^2=\norm R_F^2\ge .48s$ for $C_0$ sufficiently large.
-A product with $W$ or $W\T$ takes a scan of $U$ and $O(1+q)$ sparse
-products. This proves Lemma~\ref{lem:dir}.\hfill$\square$
-
-\paragraph{Implementing the direction in step 3.}
-Draw $\xi$ and average~\eqref{eq:rec}. The only matrix product in that
-recurrence is
-\[
-              W\T Wb=\eps T\T\big(SJ\T JS+C\T P^{2q}C\big)Tb .
-\]
-First scan forward to obtain $Tb$. Apply $JS$ and its transpose to this
-vector for the first term. For the second, apply $C$, repeat
-$u\gets Z(H^{-1}(Z\T u))$ exactly $2q$ times, and apply $C\T$.
-Add the two results, scan backward, and multiply by $\eps$.
-Only the two most recent iterates of~\eqref{eq:rec} and their running
-sum are needed. One final forward scan of the average gives $y$.
-
 \section{The cost of changing the test}\label{sec:change}
 
-We now prove the step estimate that finishes the argument.
 Expectations in this section are conditional on the current state.
-For a skipped move set $y=h=0$. Let $\Delta F$ include the effects of
-freezing and updating the active set after the move.
+Let $\Delta F$ include the next preparation, even on the last
+move of a trial.
 
 \begin{lemma}\label{lem:step}
 The expected change of the potential satisfies
@@ -668,14 +788,11 @@ The expected change of the potential satisfies
 \end{equation}
 \end{lemma}
 
-A step with little movement towards the signs decreases $F$ in expectation
-by a fraction of order $\alpha^2$. Let us see how much room the constants
-leave us. The walk retains at least $.47s$ units of expected squared length after the cutoff.
-We already saw that the fluctuations of the current test cost at most
-$\frac54\E\norm{Cy}^2$. We will show that changing the test costs at most
-another $\frac12\E\norm{Cy}^2$ up to lower order terms, all in units of
-$\alpha^2\tau/2$. Since $\E\norm{Cy}^2\le s/4$, the total cost is at most
-$7s/16+o(s)$, leaving room in~\eqref{eq:drift}.
+In units of $\alpha^2\tau/2$ the current test costs
+$\tfrac54\E\norm{Cy}^2$ in fluctuations and we allowed the new test
+another $\tfrac12\E\norm{Cy}^2$, up to lower order terms. This totals
+at most $7s/16+o(s)$. We must check the two estimates and show
+that enough squared length survives the cutoff for~\eqref{eq:drift}.
 
 \subsection{The change at the current test}
 
@@ -771,47 +888,12 @@ $v\T(\one+Mv)\ge\norm v^2$.
 Substitute~\eqref{eq:linear} and use
 $2\langle e_0+e_1,z\rangle\le 8L\norm{e_0+e_1}^2+\norm z^2/(8L)$.
 The first term has expectation $O(s/L^6+\alpha^4 L^2 s)=o(\alpha^2s)$.
-It remains to bound the following quadratic from above for $f=Cy$,
-\begin{equation}\label{eq:gain}
-         2\alpha\langle f,Zz\rangle
-          -z\T\left(H-Z\T Z+\frac1{8L}I\right)z.
-\end{equation}
-
-\subsection{Why the averages suffice}
-
-Change variables to $u=H^{1/2}z$ and put $X=ZH^{-1/2}$, so $XX\T=P$.
-Since $H\preceq 1.01I$, expression~\eqref{eq:gain} is at most
-\[
-             2\alpha\langle f,Xu\rangle
-                      -(1+1/(16L))\norm u^2+\norm{Xu}^2 .
-\]
-Consider a singular direction of $X$ with squared singular value $\mu$.
-If the component of $f$ along the corresponding left singular vector is
-$f_\mu$, maximizing over the matching component of $u$ gives
-\[
-         \max_t\left\{2\alpha f_\mu\sqrt\mu\,t
-               -(1+1/(16L)-\mu)t^2\right\}
-          =\alpha^2 f_\mu^2\frac{\mu}{1+1/(16L)-\mu}.
-\]
-This is where the extra constraints enter. For $\mu\le1/5$ the multiplier
-of $\alpha^2 f_\mu^2$ is at most $1/4$. For larger $\mu$ the component
-of $P^q f$ is $\mu^q f_\mu$. Thus the maximum in~\eqref{eq:gain} is at most
-\[
-     \alpha^2\left(\tfrac14\norm f^2+
-               \big(5^{2q}+16L\,2^{2q}\big)\norm{P^q f}^2\right).
-\]
-Indeed on $[1/5,1/2]$ the multiplier is at most one and
-$\mu^{-2q}\le5^{2q}$. On $[1/2,1]$ the multiplier is at most $16L$ and
-$\mu^{-2q}\le2^{2q}$.
-
-We can now see where the base six comes from. The projection needs
-$8^{-q}=o(1/L)$ so that at most $.505s$ directions are lost.
-Here we need $5^{2q}=o(L^2)$ and $L\,2^{2q}=o(L^2)$ so the cost
-of the surviving components is negligible. Choosing $q=\lceil\log_6 L\rceil$
-satisfies all three inequalities. Any base strictly between five and
-eight would work as well.
-
-By~\eqref{eq:length}, the expected gain is therefore at most
+What remains on the right of~\eqref{eq:comparison} is exactly
+the expression in~\eqref{eq:gain} for $f=Cy$, since $V-M=H-Z\T Z$.
+In~\eqref{eq:gainbound} the coefficient $5^{2q}+16L\,2^{2q}$ is
+$o(L^2)$ by the choice of $q$ in Section~\ref{sec:averages}, while
+$\E\norm{P^q Cy}^2\le s/L^2$ by~\eqref{eq:length}.
+Thus the expected gain is at most
 $\alpha^2(\frac14\E\norm{Cy}^2+o(s))$. Adding~\eqref{eq:first} proves
 \[
  \frac{2\E\Delta F}{\alpha^2\tau}
@@ -826,72 +908,97 @@ This proves Lemma~\ref{lem:step}.\hfill$\square$
 \setlength{\belowdisplayskip}{5pt plus 2pt minus 2pt}
 \setlength{\belowdisplayshortskip}{3pt plus 2pt minus 1pt}
 
-\subsection{Counting steps}
+\subsection{What we have to count}
 
-We chose the units of movement so that a coordinate close to a sign still
-makes measurable progress. To check this, give each coordinate that was
-active initially the value
+Put $N=n+\nnz(A)$. The initial pass costs $O(m+N)$. Thereafter
+we need only visit retained rows, including for the final check.
+Sorting the nonzero magnitudes in each row and scanning the
+breakpoints as in Section~\ref{sec:rows} gives all scales in
+$O(NL)$ time per move. Assembling the
+sparse factors and updating $x,b$ take $O(N)$ time.
+The draw costs $O(NL\log L)$ by Lemma~\ref{lem:dir}.
+
+It remains to count the $O(L\log L)$ iterations of~\eqref{eq:iterate} per
+step. Each takes $O(N)$ work for the matrix product. The entrywise power
+has exponent $1/(p-1)=1-2^{-k}$, so $k=O(\log L)$ square roots and one
+division suffice per active coordinate. The total cost of one move is thus
 \[
-                Q_j=x_j^2-\frac1L\log(1-x_j^2).
+                    O(NL\log L+sL\log^2 L).
 \]
-Retain its value at freezing and let $Q$ be their sum. Every $Q_j$ is
-between zero and an absolute constant since a move can reduce the distance
-to a face by at most half, and a coordinate starting a move is at distance
-at least $1/(4n)$ from both faces.
+Even $T_{\max}=O(L^4)$ moves cost only $O(NL^5\log L)$ in the first
+term. But setting $s=n$ throughout would give $O(nL^5\log^2 L)$ for
+the roots alone, one factor of $\log L$ too many on a sparse input.
+Thus we need bounds on both the number of moves and the sum of $s$
+over the moves.
 
-By symmetry we can average the two moves $x\pm\alpha h$. The square
-contributes $\alpha^2h_j^2$ in expectation. Write the logarithm as the
-sum of the logarithms of the distances to the two faces. At distance $d$
-the average change in the negative logarithm is
-\[
-          -\tfrac12\log\left(1-\frac{\alpha^2 h_j^2}{d^2}\right)
-                               \ge\frac{\alpha^2h_j^2}{2d^2}.
-\]
-Keeping only the nearer face gives $\E\Delta Q\ge\frac12\alpha^2\E\prog(h)$.
+\subsection{Counting moves and active coordinates}
 
+From the calculation near a face in Section~\ref{sec:direction}
+we have $\E\Delta Q\ge\tfrac12\alpha^2\E\prog(h)$. The cutoff
+ensures the required symmetry and bound on relative movement.
 To combine the two kinds of progress, insert the estimate for
 $\E\prog(h)$ into Lemma~\ref{lem:step}. We obtain
 \[
               \E\Delta F\le\tau\,\E\Delta Q-.01\alpha^2\tau s .
 \]
-This is why we measured the change in the row potential in units of
-$\tau\asymp F/s$. Each time we fail to make enough progress towards signs
-we reduce $F$ by a constant times $\alpha^2 F$ in expectation. To count
-these fractional decreases, divide by $1+F$ and use $\log(1+t)\le t$
-and $F\ge s$. This gives
-\begin{equation}\label{eq:time}
-        \E\Delta\log(1+F)\le\frac{C}{s}\E\Delta Q-c\alpha^2
-\end{equation}
-for absolute constants $c,C>0$. Here and below $s$ on the right is the
-number active at the start of the step.
+Since $\tau\asymp F/s$, a move with little expected progress towards
+signs reduces $F$ by a fraction of order $\alpha^2$ in expectation.
+Taking $\log(1+F)$ lets us count these fractional decreases. To count
+a move $s$ times, we would like to multiply by $s$. But
+$s\log(1+F)$ could start as high as order $n\log n$. Instead take
+$s\log(1+F/s)$. The initial value is at most $F\le3n$ and we still
+get the desired factor of $s$ in the derivative, up to constants.
 
-It is tempting to telescope the changes in $Q$ and divide by the
-number of active coordinates. But the last few coordinates get much
-more weight than the first ones to freeze, and a move can decrease
-$Q$. We claim that even on a single trajectory
-$\sum_{\rm steps}\Delta Q/s\le O(\log(2n))$. Consider a single
-coordinate up to its freezing time or the end of the trial. For the
-nondecreasing multipliers $a_t=1/s_t$, summation by parts gives
+Use either $\rho=1$ or $\rho=s$ throughout a trial and put
 \[
- \sum_{t=1}^T a_t(Q_{j,t}-Q_{j,t-1})
- =a_TQ_{j,T}-a_1Q_{j,0}
-       -\sum_{t=1}^{T-1}(a_{t+1}-a_t)Q_{j,t}\le O(a_T).
+                G_\rho(F)=\rho\log(1+F/\rho),\qquad G_0(F)=0 .
 \]
-Order the coordinates by freezing time, placing the ones still active last.
-The last multipliers sum to at most $1/n+1/(n-1)+\cdots+1$ if all $n$
-were initially active, and to at most the corresponding shorter harmonic
-sum otherwise.
+This function is increasing in $\rho$, so any drop in $s$ only helps.
+When $\rho=s$ we use the new $s$ in the new potential. By concavity
+in $F$ and $\rho\le s\le F$ at the start of a move,
+\begin{equation}\label{eq:time}
+ \E\Delta G_\rho(F)
+ \le \frac{\rho}{\rho+F}\E\Delta F
+ \le C\frac{\rho}{s}\E\Delta Q-c\alpha^2\rho
+\end{equation}
+for absolute constants $c,C>0$. Here $\E\Delta Q\ge0$ by~\eqref{eq:face}.
+Stop at completion, a failed test of $V$ or the move budget. In each
+case sum~\eqref{eq:time} up to this bounded stopping time, taking
+later increments to be zero.
 
-Stop at completion, at a failed test of $V$, or at the step budget.
-Sum~\eqref{eq:time} up to this bounded stopping time, taking later
-increments to be zero. Since $F$ starts below $3n$, we obtain
+\paragraph{Active coordinates.} Take $\rho=s$.
+The changes in $Q$ telescope. Since $Q=O(n)$ and $G_s$ starts
+at a value at most $3n$ and ends nonnegative, we get
+\[
+                  \E\sum_{\rm moves}s=O(n/\alpha^2)=O(nL^3).
+\]
+
+\paragraph{Moves.} Take $\rho=1$.
+Now the changes in $Q$ have different multipliers, and a move
+can decrease $Q$. Consider one coordinate $j$ active for $D>0$
+moves. Let $s_t$ count the active coordinates just before move $t$
+and let $Q_{j,t}$ be the value of $Q_j$ just afterwards.
+Since $s_t$ never increases and $Q_{j,t}\ge0$, summation by parts gives
+\[
+ \sum_{t=1}^D\frac{Q_{j,t}-Q_{j,t-1}}{s_t}
+ =\frac{Q_{j,D}}{s_D}-\frac{Q_{j,0}}{s_1}
+   -\sum_{t=1}^{D-1}Q_{j,t}\left(\frac1{s_{t+1}}-\frac1{s_t}\right)
+ \le O(1/s_D).
+\]
+Order these coordinates by freezing time, placing those still active
+last. The $k$th from the end had at least $k$ coordinates active on
+its last move. Thus $\sum_{\rm moves}\Delta Q/s$ is bounded above by
+a constant times the harmonic sum on \emph{every} trajectory.
+Since $F$ is initially at most $3n$, this gives
 \begin{equation}\label{eq:stop}
-     \E\log(1+F_{\rm stop})+c\alpha^2\E[\#\text{steps}]
+     \E\log(1+F_{\rm stop})+c\alpha^2\E[\#\text{moves}]
                                     =O(\log(2n)).
 \end{equation}
-At completion use $F_{\rm stop}=0$. By Markov's inequality we exhaust the
+At completion use $F_{\rm stop}=0$. Applying Markov's inequality
+to~\eqref{eq:stop}, we exhaust the
 budget with probability at most $1/10$ for $C_1$ sufficiently large.
-A failed test requires $\log(1+F_{\rm stop})\ge .009L$, so its probability
+By Section~\ref{sec:count}, a failed test requires
+$\log(1+F_{\rm stop})\ge .009L$, so its probability
 is also at most $1/10$ for $C_0$ sufficiently large.
 
 \subsection{Accounting for the projection errors}
@@ -905,58 +1012,185 @@ conditionally on the past its exponential moment at $\lambda$ is at most
 $\exp(\lambda^2\alpha^2/(2L^2))$. The skip rule replaces symmetric pairs
 of opposite errors by zero, which only decreases the exponential moment.
 
-Let $T$ be the step budget and $X_t$ the accumulated error by step $t$,
+Let $X_t$ be the accumulated error by move $t$,
 using zero increments after retirement or stopping. Taking expectations
 over one step at a time gives
 \[
- \E e^{\lambda X_T}\le e^{\lambda^2\alpha^2/(2L^2)}
-     \E e^{\lambda X_{T-1}}\le\cdots\le e^{T\lambda^2\alpha^2/(2L^2)} .
+ \E e^{\lambda X_{T_{\max}}}\le e^{\lambda^2\alpha^2/(2L^2)}
+     \E e^{\lambda X_{T_{\max}-1}}\le\cdots\le e^{T_{\max}\lambda^2\alpha^2/(2L^2)} .
 \]
-Apply Markov's inequality to both signs with $\lambda=L^2/(2T\alpha^2)$
+Apply Markov's inequality to both signs with $\lambda=L^2/(2T_{\max}\alpha^2)$
 to get
 \[
   \Pr\big(\text{absolute accumulated error}>1/2\big)
-       \le 2\exp\left(-\frac{L^2}{8T\alpha^2}\right).
+       \le 2\exp\left(-\frac{L^2}{8T_{\max}\alpha^2}\right).
 \]
-Since $T\alpha^2=O(C_1\log(2n))$,
+Since $T_{\max}\alpha^2=O(C_1\log(2n))$,
 we can take $C_0$ large enough that the union bound over at most $2n^2$
 signed rows costs at most $1/10$.
 
-At retirement, $b+\sum_jp_j(0)\le63$ bounds the tracked deviation
-under every completion of the active coordinates. Thus their later moves
-introduce no further projection errors to account for. Rounding the frozen coordinates adds at most $1/4$ to each
+At retirement, including in the preparation that freezes the last
+coordinate,~\eqref{eq:retire} bounds the tracked deviation by $63$
+under every completion of the coordinates still active then. Their
+later moves and rounding thus require no further allowance.
+Rounding the coordinates already frozen adds at most $1/4$ to each
 row, since $|A_{ij}|\le1$. Except for the failures just counted our
 discrepancy is therefore at most $63+1/2+1/4<64$. The final check makes
 every returned answer correct. Independent trials succeed with probability
-at least $7/10$ each.
+at least $7/10$ each, so the walk terminates almost surely.
 
-\subsection{Running time}
+\section{How to project random signs}\label{sec:projection}
 
-Put $N=n+\nnz(A)$. After one $O(m+N)$ pass we need only visit nonempty
-rows. On each row sort the breakpoints $|a_j|$. Between consecutive
-breakpoints~\eqref{eq:scale} is a linear equation in $r^2$, so sorting
-and a scan give all scales in $O(NL)$ time per step. The projection
-costs $O(NL\log L)$ by Lemma~\ref{lem:dir}. These costs over the
-$O(L^4)$ steps of a trial total $O(NL^5\log L)$.
+The preceding argument used only the four guarantees of
+Lemma~\ref{lem:dir}. It remains to obtain them at the stated
+cost. The count in~\eqref{eq:rank} would justify projecting away
+a subspace exactly if we had a basis for it. Even writing down
+that basis could take quadratic work. We will use sparse products throughout.
 
-It remains to count the $O(L\log L)$ iterations of~\eqref{eq:iterate} per
-step. Each takes $O(N)$ work for the matrix product. The entrywise power
-has exponent $1/(p-1)=1-2^{-k}$, so $k=O(\log L)$ square roots and one
-division suffice per active coordinate. Charging every coordinate
-for all $O(L^4)$ steps would give $O(nL^5\log^2 L)$ work for the
-roots alone, one factor of $\log L$ too many on a sparse input.
-We need to count the number of steps each coordinate is active.
-
-In detail, repeat the proof of~\eqref{eq:time} with $s\log(1+F/s)$ in
-place of $\log(1+F)$. For fixed $s$ the derivative in $F$ is $s/(s+F)$.
-Decreasing $s$ only helps, since $s\log(1+F/s)$ is increasing in $s$,
-with limit zero at zero. Hence
+Stack the constraints into a single matrix
+$D$ and write $U$ for the same matrix before averaging,
 \[
- \E\Delta\big(s\log(1+F/s)\big)\le C\E\Delta Q-c\alpha^2s .
+              D=\begin{pmatrix}JS\\ P^q C\end{pmatrix},\qquad
+              U=\begin{pmatrix}JS\\ C\end{pmatrix}.
 \]
-The initial value of $s\log(1+F/s)$ and the final $Q$ are both $O(n)$.
-Summing gives $\E\sum_{\rm steps}s=O(n/\alpha^2)=O(nL^3)$.
-Thus the expected work for the roots is $O(nL^4\log^2 L)$.
+Applying $D$ or $D\T$ takes $O(q)$ sparse products, so the
+$O(L\log L)$ passes in Lemma~\ref{lem:dir} allow order $L$
+applications. If $\norm D\le1$, a polynomial
+in $D\T D$ could suppress motion along the large singular directions.
+The difficulty is that even a single row of $J$ can have norm $\sqrt s$.
+We give the polynomial first and then show how to arrange the norm bound
+in one scan of the columns.
+
+\subsection{Averaging a recurrence}
+
+Let $W$ be any matrix of norm at most one. Repeatedly multiplying
+by $I-W\T W$ damps a singular direction of value $\sigma$ by
+$(1-\sigma^2)^d$ after $d$ products. At $\sigma=2/L$ we would need
+order $L^2$ products just to halve it. To get by with order $L$,
+make the direction oscillate through an angle of order $\sigma$
+per step and average the oscillations.
+
+Starting with a vector $\xi$,
+form
+\begin{equation}\label{eq:rec}
+ u_0=\xi,\qquad u_1=(I-W\T W)u_0,\qquad
+ u_{j+1}=2(I-W\T W)u_j-u_{j-1}.
+\end{equation}
+Output the average of $u_0,\ldots,u_{d-1}$, denoted $F_d\xi$.
+Consider a right singular vector with singular value $\sigma$. On this
+vector the recurrence multiplies by $\cos(j\theta)$ at time $j$, where
+$\cos\theta=1-\sigma^2$. This is just the cosine addition formula.
+The multiplier of the average is therefore
+\[
+                 f_d(\sigma)=\frac1d\sum_{j=0}^{d-1}\cos(j\theta).
+\]
+A vector in the kernel is unchanged. The other vectors oscillate, and the
+faster ones nearly cancel. More precisely,
+\begin{equation}\label{eq:filter}
+  |f_d|\le1,\qquad \sigma|f_d(\sigma)|\le\sqrt2/d,\qquad
+  f_d(\sigma)=1-o(1)\quad\text{if }d\sigma=o(1).
+\end{equation}
+For the middle bound sum the geometric progression with ratio $e^{i\theta}$
+and use $|1-e^{i\theta}|=\sqrt2\,\sigma$. For the last bound,
+$\theta=O(\sigma)$, so every cosine in the average tends uniformly to one.
+
+\subsection{One scan to bound the norm}
+
+Before applying the recurrence, can we just divide $D$ by its
+norm if it is large? After rescaling,~\eqref{eq:filter}
+would only give $\sqrt2\,\norm D/d$ for the residual norm. To certify
+accuracy $1/L$ this way we would pay an extra factor $\norm D$ in
+the degree.
+
+Instead seek a linear map $T$ that keeps $\norm{UT}$ bounded
+while preserving most of the expected squared length of random
+signs. Why work with $U$? We can scan all its columns in time
+$O(n+\nnz(A))$, whereas forming the columns of $D$ could be expensive. And bounding $\norm{UT}$
+controls both $\norm{DT}$, since $\norm P\le1$, and $\norm{CT}$,
+which we will need to count the small singular values.
+Given $b$, construct $y=Tb$ from left to right. We keep the partial
+sum $p$ of the columns of $U$ multiplied by the output entries already
+chosen. Let $u$ be the next column. We would like to output $y_j=b_j$,
+but we also want to keep $p$ small.
+
+To do this, charge the growth in $\eps\norm p^2$, where $\eps=10^{-4}$,
+against $b_j^2-y_j^2$. We can enforce
+\[
+ \eps\big(\norm{p+uy_j}^2-\norm p^2\big)
+             =2y_j(b_j-y_j)=b_j^2-y_j^2-(b_j-y_j)^2 .
+\]
+Why keep the extra square $(b_j-y_j)^2$? Charging the entire
+difference $b_j^2-y_j^2$ would leave a quadratic equation in
+$y_j$. Subtracting the square leaves $2y_j(b_j-y_j)$, and the
+change in $\norm p^2$ also has a factor $y_j$. Cancel it to get
+the linear rule
+\begin{equation}\label{eq:scan}
+    y_j=\frac{b_j-\eps u\T p}{1+\eps\norm u^2/2},
+                    \qquad p\gets p+uy_j .
+\end{equation}
+The identity holds even when the formula gives $y_j=0$.
+Starting at $p=0$ and summing until $p=Uy$ gives
+\[
+           \norm y^2+\eps\norm{Uy}^2+\norm{b-y}^2=\norm b^2.
+\]
+In particular $\norm T\le1$ and $\norm{UT}\le1/\sqrt\eps$.
+Moreover, each column of $U$ has squared norm below nine. The coefficient
+of $b_j$ in $y_j$ is at least $1/(1+9\eps/2)$. Just the diagonal therefore
+gives $\norm T_F^2\ge .999s$. To see how to apply $T\T$, substitute $p=\sum_{l<j}u_l y_l$
+in~\eqref{eq:scan}, where $u_l$ is column $l$ of $U$. The resulting
+triangular system has coefficient $\eps u_j\T u_l$ for $l<j$.
+Transposing it replaces $l<j$ by $l>j$ and keeps the same diagonal.
+Thus the same scan in reverse order applies $T\T$.
+
+\subsection{Putting the two operations together}
+
+Set
+\[
+ W=\sqrt\eps\,DT,\qquad d=\lceil 2L/\sqrt\eps\rceil,\qquad
+                         R=T F_d .
+\]
+Since $\norm P\le1$, we have $\norm{Dy}\le\norm{Uy}$ and hence
+$\norm W\le1$. Equation~\eqref{eq:filter} gives $\norm R\le1$ and
+$\norm{DR}\le\sqrt2/(d\sqrt\eps)\le1/L$.
+
+To count the remaining length, replace $P$ by $P_>$ in $W$.
+By~\eqref{eq:rank} the new matrix has rank at most $.505s$. The change
+has norm at most $\sqrt\eps\,8^{-q}\norm{CT}\le8^{-q}=o(1/L)$.
+Thus at least $.495s$ singular values of $W$ are $o(1/L)$, by restricting
+to the kernel of the new matrix. By~\eqref{eq:filter} their multipliers
+are $1-o(1)$. Multiplication by $T$ can lose at most $.001s$ more in
+squared Frobenius norm, since
+\[
+ \norm{F_d}_F^2-\norm{T F_d}_F^2
+    =\tr\big((I-T\T T)F_d^2\big)
+    \le\tr(I-T\T T)\le .001s .
+\]
+Consequently $\E\norm{R\xi}^2=\norm R_F^2\ge .48s$ for $C_0$ sufficiently large.
+A product with $W$ or $W\T$ takes a scan of $U$ and $O(1+q)$ sparse
+products. Thus $d=O(L)$ recurrence steps cost $O(L\log L)$ passes.
+This proves Lemma~\ref{lem:dir}.\hfill$\square$
+
+\paragraph{Implementing the draw in step~\ref{step:draw}.}\label{par:draw}
+Use the scan~\eqref{eq:scan} on the columns of
+$U=\bigl(\begin{smallmatrix}JS\\ C\end{smallmatrix}\bigr)$ with $\eps=10^{-4}$. Write $T$ for a forward scan
+and $T\T$ for a backward scan, starting each with zero partial sum.
+From the input $\xi$ generate $u_0,\ldots,u_{d-1}$
+by~\eqref{eq:rec}, where $d=\lceil2L/\sqrt\eps\rceil$.
+The only product needed in the recurrence is
+\begin{equation}\label{eq:product}
+        W\T Wz=\eps T\T\big(SJ\T JS+C\T P^{2q}C\big)Tz .
+\end{equation}
+Apply $P$ from~\eqref{eq:P} by $w\gets Z(H^{-1}(Z\T w))$,
+repeating this $2q$ times for $P^{2q}$. Keep the two most recent
+iterates and a running sum. Set $y=T\big(\frac1d\sum_{j=0}^{d-1}u_j\big)$
+and $h=Sy$.
+
+Return to the \hyperref[step:draw]{trial} for the cutoff test.
+
+\paragraph{Total work.}
+The bound on $\E\sum_{\rm moves}s$ gives $O(nL^4\log^2 L)$ expected
+work for the roots. The last preparation and possible failed test
+or final check add at most $O(NL\log L+nL\log^2 L)$ per trial.
 Including the initial pass and the constant expected number of trials,
 the expected total work is
 \[
@@ -970,6 +1204,10 @@ This proves Theorem~\ref{thm}.\hfill$\square$
 The author asked OpenAI's GPT-6 Pro to try variants of sign
 descent~\cite{sign_descent} for the Koml\'os problem. The model developed
 and analyzed the algorithm and wrote this paper.
+
+OpenAI Codex revised the exposition, including the choice of row
+scales, the argument at clipping thresholds and the implementation
+of a trial.
 
 \begingroup
 \raggedright

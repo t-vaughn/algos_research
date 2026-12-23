@@ -142,15 +142,19 @@ full matching might tell us only that a tiny set is isolated. We allow a
 small fraction of the weight to go unpaired so that a failed request gives a
 sparse cut with enough weight on both sides to recurse.
 
-Allowing misses creates a problem even when every request succeeds.
-The matcher can bypass the same isolated set in all $r$ rounds.
-Allow a fraction $\tau$ to go unpaired per round. Counting all
-misses as losses could cost $r\tau$ if the missed sets are disjoint.
-Instead, stop a walk with probability $1/(2r)$ each time it goes
-unpaired. A walk missed throughout now stops with probability
-$1-(1-1/(2r))^r\ge1-e^{-1/2}$, while at most a $\tau/2$ fraction
-stops overall. We can try to repair this
-small loss after the game (\Cref{sec:trimming}).
+Even a sequence of successful matchings can bypass the very
+same isolated set in all $r$ rounds. How much should each miss
+count? Erasing every walk on its first miss could cost $r\tau$
+of the total weight if the sets missed in different rounds are
+disjoint, where $\tau$ is the fraction allowed per round.
+We want to spend only $O(\tau)$ altogether. This suggests stopping
+each missed walk with probability of order $1/r$.
+
+Would we still notice the isolated set? Take the probability to be
+$1/(2r)$. A walk missed throughout stops with probability at least
+$1-(1-1/(2r))^r\ge1-e^{-1/2}$, yet at most $\tau/2$ of the
+total weight stops. We can try to repair this small loss after
+the game (\Cref{sec:trimming}).
 
 Start walks of weight $d(v)>0$ at each $v\in V$, and put
 $M=d(V)$ and $\pi=d/M$. For every $S$ with $d(S)\le M/2$ we
@@ -195,13 +199,18 @@ the prediction operator and its adjoint are
 The algorithm computes these averages exactly. Let $R_j(u,v)$
 be the weight moved from $u$ to $v$ in
 round $j$, with departures $o=R_j\one$ and arrivals $i=R_j^\top\one$.
-Each arrival is paired with a stay, so the unpaired and new weights are
+Consider a vertex with ten units of weight that sends three
+and receives two. The two arrivals need two partners who stay.
+This leaves five unpaired units. All nine units present after the
+move count toward the next population, even though a fraction
+$\kappa$ of the five lose their labels. In general,
 \[
            g_j=d_{j-1}-o-i,\qquad d_j=d_{j-1}-o+i .
 \]
-To average labels, add the contributions from moves, paired stays
-and unpaired stays, then divide by the new weight. With $P_0=I$ and
-$D_j=\diag(d_j)$ this gives
+Each column of $R_j$ collects the incoming labels. To these add
+the labels of the paired stays and the surviving fraction of the
+unpaired stays. Dividing by the \emph{entire} new weight gives,
+with $P_0=I$ and $D_j=\diag(d_j)$,
 \begin{equation}\label{eq:physical}
  B_j=R_j+\diag\big(i+(1-\kappa)g_j\big),\qquad
  P_j=K_jP_{j-1},\qquad K_j=D_j^{-1}B_j^\top,\quad K_j^*=D_{j-1}^{-1}B_j .
@@ -391,8 +400,9 @@ its norm when passing from $d_r/M$ to $\pi$.
 
 Increase $f,g$ to weight exactly $w$, which can only increase
 $f^\top Qg$. Put $p=w/M$. Both centered functions have squared
-norm at most $p(1-p)$ since $f^2\le f$ and $g^2\le g$. Expanding
-the inner product and using the marginal and total mass bounds gives
+norm at most $p(1-p)$ since $f^2\le f$ and $g^2\le g$. Expand the centered inner product before using the norm
+bound. Each subtracted marginal costs at most $pw/M=p^2$, and
+the constant term restores at least $(1-\tau)p^2$. Hence
 \[
  \frac{f^\top Qg}M-(1+\tau)p^2
  \le \langle g-p\one,\widehat P(f-p\one)\rangle_\pi
@@ -434,14 +444,18 @@ once we know the starting vertex we may already know the first sign.
 The backward argument fixes the matchings but does not condition on
 either the origin or the erasures.
 
-Now restore the labels. The two ends of a pair contribute their
-difference in total labels to the correlation with $\eta_j$.
-The label entering round $j$ is still present exactly when $T\ge j$, so
+Now restore the labels. A pair receives the sign $+1$ on its
+higher-scoring end and $-1$ on the other. Its contribution to
+the signed average is thus $w|x(u)-x(v)|$. We use the label
+\emph{entering} round $j$, which survives precisely when $T\ge j$.
+To derive the second inequality below, condition the first
+expectation on $(A,T)$ and apply Cauchy--Schwarz to the entering
+label and the conditional mean sign. This gives
 \[
     \Delta_j=\EE[q_j(A)\one_{\{T\ge j\}}\eta_j],\qquad
-    b_j^2\le\EE\big[\EE[\eta_j\mid A,T]^2\big]
+    b_j^2\le\EE\big[\EE[\eta_j\mid A,T]^2\big].
 \]
-by Cauchy--Schwarz. For a value of $(A,T)$ of probability $p$,
+For a value of $(A,T)$ of probability $p$,
 let $z$ be the conditional mean of the vector $\eta$. By Jensen's
 inequality,
 \[
@@ -484,10 +498,12 @@ at least $(1-\tau)/2$. Combining these bounds gives
 which implies \eqref{eq:diameter}.
 
 \paragraph{Copying from one semicircle.}
-The matcher sees $x$. To measure what its reply accomplishes,
-freeze the reply and draw fresh Gaussian scores $y$ from the
-same history, before the sign choice. The sign does not affect
-$|x|$ or $|y|$. Can we reconstruct $y$ from its values on $L$ alone?
+The matcher sees $x$. If it simply paired equal scores, this
+particular prediction would incur no averaging loss. That alone
+would say little about the other well-predicted directions.
+Freeze the reply to $x$ and draw fresh Gaussian scores $y$ from
+the same history, before the sign choice. Can we reconstruct $y$
+from its values on the semicircle $L$ chosen using $x$?
 
 If averaging loses little energy, the two ends of most pairs
 should agree in mean square. Then small scores on $L$ would make
@@ -720,9 +736,11 @@ heights at zero. Keep such receivers at zero and maintain
 $j(v)\le j(w)+1$ on residual arcs $vw$.
 Follow arcs dropping one level. On reaching a receiver we can
 augment along the path, as new reverse arcs point uphill.
-At a dead end raise the current vertex by one and backtrack an
-arc if possible. Fail when the starting vertex reaches a ceiling
-$H$. Heights persist between searches.
+If a search cannot descend from the current
+vertex or absorb there, raise its height by one and backtrack
+an arc if possible. This preserves the inequality because every
+residual neighbor is at least as high as the old height.
+Fail when the starting vertex reaches a ceiling $H$. Heights persist between searches.
 
 For $O(M)$ searches in one orientation this takes $O(MH)$
 time and $O(M)$ space. Keep a stack for the path and a list
@@ -867,16 +885,19 @@ Let $u,h$ be the weights of unused departures and stays
 from the previous round, initially zero. Each missed departure
 leaves an extra unit and each missed arrival leaves a deficit,
 so the population is $\rho+u-h$. To restore $\rho$ we need
-$a$ departures and $z$ stays with $a-z=u-h$. For example, if
-a terminal missed one departure block and no stays, it has an
-extra block. Reducing
-the next departure request would leave us with two extra blocks
-even if that request succeeded. Since both requests are capped at
-$\rho/2$, reduce the stays instead. In general take
+$a$ departures and $z$ stays with $a-z=u-h$. Both requests are capped at $\rho/2$. To correct
+an extra departure block left over at a terminal we therefore
+have to reduce the stays. Interchanging the roles gives the
+correction for a missed stay. Take
 \[
           a=\rho/2-h,\qquad z=\rho/2-u .
 \]
-These have equal totals and leave $2u$ weight aside.
+The totals agree, and the population left aside is
+$(\rho+u-h)-(a+z)=2u$. For example, at a terminal of
+weight $6r$ that missed one departure block and no stays, the
+population is $7r$. Ask for $3r$ departures and $2r$ stays,
+leaving $2r$ aside. On success the departures take away $3r$
+and the stays bring in $2r$ partners. We are back at $6r$.
 
 Place the departures followed by the stays at each terminal on
 the circle in score order. Cut on the grid of blocks of $r$.
@@ -923,12 +944,11 @@ $O(M/r)$ endpoints once the routes are recorded.
 
 \paragraph{Recording the routes.}
 The player needs the ends of each path. Later, deleting a vertex
-must disable every path through it. We can support both operations
-without storing the paths. For a path from $a$ through $v$ to $b$,
-the cut player will scan the pair $(a,b)$ repeatedly. The only
-other information we need is that deleting $v$ should disable this
-pair. We can wait until $v$ is deleted to list the paths using it,
-since that list will be read only once.
+must disable every path through it. Consider a route from $a$
+through $v$ to $b$. The cut player will scan the pair $(a,b)$
+repeatedly. It only needs the fact that the path uses $v$ if we
+later delete $v$. We can therefore postpone listing the paths
+through each vertex until its deletion and read the list just once.
 
 Count flow in blocks of size $r$ for matching and one for collection
 and delivery. Cancel cycles in each flow. One elementary implementation
@@ -941,19 +961,22 @@ Charge stack pushes to the corresponding pops. Each pop on a cycle
 removes a block from an arc, so the work is linear in the graph size
 plus the sum of the arc block counts.
 
-Give each departing block its own identifier and start with one
-list per departure spoke. Include only arcs and spokes used by the
-flow. In topological order concatenate the incoming lists of departure identifiers at
-each vertex. Split the joined list into outgoing lists of the
-prescribed lengths. This takes one scan and defines the endpoint
-pairs. In particular we can now discard the surplus paths at a
-terminal. Use linked lists. A split scans the part taken from the front,
-and a join uses the two tails. Either changes at most one
-successor pointer. Save the head and length of each
-joined list just before splitting it, and keep the time of this
-snapshot. Number the edits in order and log each successor
-change at its identifier. Binary search then recovers each successive entry of a
-snapshot in $O(\log N)$ time.
+Give each departing block its own identifier. At each vertex
+in topological order concatenate the incoming lists of identifiers,
+including departures there. Split the joined list into the prescribed
+outgoing lengths, including any deliveries there. This defines the
+endpoint pairs, so we can now discard surplus paths at a terminal.
+
+How can a later deletion recover which identifiers passed through
+this vertex? Its joined list might have been cut apart many times
+downstream. Save just the head, length and time immediately before
+the split. Use linked lists and number all edits in order. A split
+scans the part taken from the front, and a join uses the two tails.
+Each changes at most one successor pointer. Log each change at
+its identifier. To follow a pointer at the saved time, binary search
+for the last edit at or before that time. This costs $O(\log N)$
+per recovered entry. We keep records only for arcs and spokes used
+by the flow.
 
 Each flow uses $O(M)$ records. Counting blocks on all arcs
 gives at most $\sum_e k_e$ per end flow and $\sum_e k_e/r$
@@ -1142,14 +1165,16 @@ in the corresponding route lists, including collection and delivery.
 Starting with one at surviving inputs, evaluate
 $t_v=\sum_u w_{uv}t_u/m_v$ for surviving copies, using the
 remaining edge weights $w_{uv}$ and the \emph{original} denominators.
-For example, if two unit routes enter a copy of weight two and one
+If two unit routes enter a copy of weight two and one
 is disabled, the other contributes $1/2$ to $t_v$ when its own
 input value is one. Renormalizing to one would let the surviving
-route carry the deleted route's walks. With the original weights,
-$m_vt_v$ counts arriving mass. The reverse pass counts
-surviving starts, since the weight of a path is the product of
-its edge weights divided by the product of its internal copy
-weights in either direction.
+route carry the deleted route's walks.
+
+With the original weights, $m_vt_v$ counts arriving mass.
+For example, a route of weights $a,b,c$ through intermediate
+copies of weights $p,q$ contributes $abc/(pq)$. This is unchanged
+if we traverse the route backwards. Thus the same calculation
+from the outputs gives the surviving mass at each start.
 
 Round each $t_v$ down to a multiple of $1/h$, where
 $h=\lceil\sum_v m_v/(\tau M)\rceil=O(r)$. Each floor loses at most
@@ -1297,16 +1322,24 @@ on every execution, as claimed in \Cref{lem:cleanup}.
 \subsection{Assembling the decomposition}\label{sec:algorithm}
 
 \begin{proof}[Proof of \Cref{thm:main}]
-Finalize singletons and handle $M\le Br$ as in \Cref{sec:pack}.
-Otherwise concentrate the walks and run the game. On a split
-from either \Cref{lem:pack} or \Cref{lem:matching}, recurse on
-both sides in the indicated order. On completion run \Cref{alg:trim},
-stopping on a reported failure. On success finalize $J$ and recurse
-on nonempty $I,O$ in their positions before and after $J$. The walk
-and repair graphs were restricted to the survivors only to certify
-$J$. For each recursive call, restrict the graph from the start of
-the phase to the vertices of that child. This keeps arcs whose
-endpoints we trimmed at different steps. Release the
+Use the following procedure on a piece $C$ of weight $M$ after
+the global rounding in \Cref{sec:normalization}. Keep this phase's
+input graph intact until the children have been formed.
+\begin{enumerate}[leftmargin=2.2em,itemsep=2pt,topsep=3pt]
+\item Finalize a singleton. For $M\le Br$, finalize the strongly
+connected components in topological order as in \Cref{sec:pack}.
+\item Otherwise concentrate the walks by \Cref{lem:pack}, then play
+\Cref{alg:cut-player} using \Cref{lem:matching}. At the first split
+from either procedure, end the phase and recurse on both sides in
+the indicated order.
+\item On game completion run \Cref{alg:trim}. Stop on a reported
+failure. On success finalize $J$ and recurse on nonempty $I,O$ in
+their positions before and after $J$.
+\end{enumerate}
+Form every child by restricting the phase's \emph{input} graph.
+For example, two vertices added to $I$ at different trimming steps
+could share an arc. It disappeared from the repair graph at the first
+deletion but belongs to the recursive problem on $I$. Release the
 parent state before descending.
 
 \proofstep{Two sums of phase weights.}
@@ -1395,8 +1428,9 @@ weight $M=d(C)$. Finalize singletons.
 \proofstep{What we need from the matcher.}
 Run \Cref{alg:cut-player} directly on $d$. For each bisection,
 put its two halves on source and sink spokes of a copy of $4J$.
-Use the matching routine of \emph{Congestion Approximators}~\cite[Section~1.2.1]{congestion_approximators}
-at this fixed scale. A failed request gives a cut of capacity
+Use the matching routine of \emph{Congestion Approximators}~\cite[Sections~1.4.1 and~2.3.1]{congestion_approximators}
+at this fixed scale. Carry the row probabilities forward across
+successful rounds. A failed request gives a cut of capacity
 below $(1-\tau/2)M/2$. Subtracting the spokes gives
 \[
         4\delta_J(X)+\tau M/4<\min\{d(X),d(C\setminus X)\}
@@ -1460,7 +1494,7 @@ Inside a core, $u\phi_0=(\gamma/20)\phi\bar c$, so
 
 \Needspace{8\baselineskip}
 \proofstep{One tree per piece.}
-Use the construction of~\cite[Sections~3.2--3.3]{congestion_approximators} with the same $N$
+Use the construction of~\cite[Sections~2.3--2.4]{congestion_approximators} with the same $N$
 throughout. The positive working capacities and weights lie in
 $[1,M_0]$. Since $d$ is even, we can bisect on the integer grid.
 For $s_J=|V(J)|+|E(J)|$, contraction by $\Theta(\log N)$ and
@@ -1489,6 +1523,8 @@ The AI Methodology section of \emph{Cut--Matching with
 Attenuation}~\cite{cut_matching} describes how AI was used in the original
 work. OpenAI's GPT-6 Pro further simplified and improved the expander
 decomposition and wrote this version.
+OpenAI Codex revised the walk and matching calculations, the route
+records and the procedure for one phase.
 
 \begingroup
 \raggedright

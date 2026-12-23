@@ -12,7 +12,8 @@
 \usepackage[colorlinks=true,linkcolor=blue!62!black,citecolor=green!48!black,urlcolor=blue!70!black]{hyperref}
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
-\newcommand{\drop}{\mathcal D}
+\newcommand{\en}{\mathcal E}
+\newcommand{\imark}{\mathbf 1}
 \newcommand{\E}{\mathbb E}
 \DeclareMathOperator{\im}{im}
 \captionsetup{font=small,labelfont=bf,labelsep=period,skip=5pt}
@@ -41,7 +42,7 @@ Identify graphs with their Laplacians and write $\|x\|_A^2=x^\top Ax$.
 We work modulo component constants, taking inverses on the image and
 returning a vector of mean zero on each component.
 
-\begin{theorem}
+\begin{theorem}\label{thm:linear}
 Let $G$ be the Laplacian of an undirected graph with $n$ vertices, $m$ edges
 and polynomially bounded positive integer weights. Given $f\in\im G$ and
 $0<\epsilon\le1/2$, we can find $x$ with
@@ -49,365 +50,301 @@ $0<\epsilon\le1/2$, we can find $x$ with
    \E\|x-G^\dagger f\|_G^2\le\epsilon f^\top G^\dagger f
    \qquad\text{in expected time}\qquad O(n+m\log(1/\epsilon)).
 \]
-The algorithm is linear in $f$ for fixed randomness. We count exact arithmetic and word operations.
+The algorithm is linear in $f$ for fixed randomness. An exact arithmetic operation, a word operation or a random bit costs one.
 \end{theorem}
 
-\section{How far can we reduce the weights in two solves?}
-A forest system takes linear time to solve. Fix a spanning forest
-$F$ and write $U$ for the remaining edges. We could work our way
-toward a forest by repeatedly halving the weights in $U$. There
-are two obstacles. How do we use a solution at half weight to
-solve the original system? And when does an edge of small weight
-actually become cheaper to process?
-
-\paragraph{First try halving.}
-To solve $(F+U)z=f$ approximately, first solve $(F+U/2)x=f$.
-The forest carries load $Fx$ and the other edges carry $Ux/2$.
-Consider one direction at a time, in coordinates in which $F+U/2=I$
-and $U/2$ is diagonal. If the forest carries all the load, $x$ is
-already right. In the limit where the other edges carry it all,
-$x$ is twice as large as we want. So take half of $x$, then take a second half step
-for just the load carried by the forest. That is, compute
+\begin{theorem}\label{thm:cert}
+With the same input and expected time bound, a second algorithm
+terminates almost surely and every answer $x$ satisfies
 \[
-       (F+U/2)y=f-Ux/2,\qquad z=(x+y)/2.
+                  \|x-G^\dagger f\|_G^2\le\epsilon f^\top G^\dagger f .
 \]
-On a coordinate where $U/2$ has entry $t\in[0,1]$, we return
-$(1-t/2)f$ in place of $f/(1+t)$. The relative excess is
-$(1-t/2)(1+t)-1=t(1-t)/2\le1/8$.
+Here we allow independent uniform random words. The stopping test depends on $f$.
+\end{theorem}
 
-\paragraph{Why go past two?}
-Two copies of an edge at half weight have the same total weight as
-the original. Even if we could pay for edges in proportion to their
-weight, we would pay the same amount at every level.
-We need a divisor $K>2$. How much accuracy does this cost?
-Try changing the two systems to $F+U/K$ while keeping the
-second load $f-Ux/2$. In the limit where $U$ carries all the load,
-the first answer is $K$ times the desired answer. So the second
-load is $(1-K/2)f$, and the average of the two answers is the
-exact answer times
+A solver for Theorem~\ref{thm:linear} can be recorded once and applied
+to many loads, or run backwards to apply its transpose. We use both
+directions in proving Theorem~\ref{thm:cert}. Our error bounds are for
+each fixed load. We count the setup time in both theorems.
+
+\section{Pass on the remaining current}\label{sec:step}
+
+We can solve on a forest in linear time. Choose a spanning forest $T$
+of $G$, increase some of its weights to get $F$, and put $U=G-T$.
+Increasing conductances shortens paths in resistance, which will
+let us spend less time on the edges outside the forest.
+
+To get closer to a forest solve, split the weight of each edge of
+$U$ between two recursive calls. Suppose each gets a fraction $q$.
+Start both calls with the same forest. What load should the second
+one get?
+
+If the first call solves $(F+qU)x=b$, it sends current $qUx$
+off the forest. Pass the remaining load $b-qUx$ to the second
+call, obtaining $y$. The voltage $(x+y)/2$ sends exactly the two
+currents $qUx+qUy$ at the combined weight $2qU$. In a direction
+where only the forest carries current both calls solve the same
+equation, so averaging there also makes sense.
+
+Taking $q=1/2$ would leave the total weight outside the forest
+unchanged from one level to the next. Even charging for each
+edge in proportion to its weight would cost us a logarithm.
+Take $q=2/5$ and write $h=1-2q=1/5$. This leaves a share $h$
+at each node to pay for computing its own product. We can afford
+to do this product only on a sample of the edges.
+
+\begin{algorithm}[H]
+\caption{One correction to a voltage $v$, initially zero.}\label{alg:solve}
+\begin{enumerate}
+\item Make a fresh choice of $T,F,U$. At depth $j$ of a binary tree,
+sample a list of edges with Laplacian $Y$ of mean $S=q^jU$ at
+each internal node. Section~\ref{sec:sample} skips empty subtrees.
+\item Starting with $b=f-Gv$, apply the following map $Q$ at the root.
+At the cutoff depth, or if every list in the subtree is empty,
+return $F^\dagger b$. Otherwise return
 \[
-          \frac{K+K(1-K/2)}2=1-\frac{(K-2)^2}{4}.
+        Qb=(x+y)/2,\qquad x=Q_{\rm left} b,\qquad
+        y=Q_{\rm right}(b-qYx).
 \]
-Thus a small increase in $K$ buys a first-order saving in total weight
-at a second-order cost in this direction. We take $K=25/12$, which
-also leaves room for error in the two recursive solves.
-Across both children the total weight outside the forest now falls
-by a factor $2/K=24/25$ per level. What about directions in which
-both parts carry load? In coordinates where $F+U/K=I$
-and $U/K$ is diagonal, the relative excess on a coordinate with entry $t$ becomes
-\[
-        (1-Kt/4)(1+(K-1)t)-1
-        =\tfrac9{16}t(1-t)-t^2/576\ \in\ [-1/576,9/64].
-\]
+\item Add the root answer to $v$.
+\end{enumerate}
+\end{algorithm}
 
-\paragraph{From weight to work.}
-We need the nonforest edges only to form the second load.
-Sampling that product leaves the systems solved by the two children
-unchanged. Once an edge is light enough, we can sample its contribution
-to the entire subtree in constant expected time per copy. Until then we copy the edge to both children.
-An edge of weight $w$ that becomes safe at weight $\tau<w$ gives us
-\[
-       2^{\lceil\log_K(w/\tau)\rceil}
-       \le 2(w/\tau)^{\log_K 2}
-       \qquad\text{copies at the start of sampling.}
-\]
-If the path joining its endpoints in the forest has resistance $L$,
-we can take $\tau=1/(2048L)$. Thus we pay only a sublinear power of
-$wL$. This will let us afford an occasional long path and still
-pay $O(m)$ in expectation over the choice of forest.
-\section{One correction}\label{sec:correction}
+If only the current list is empty, both children receive $b$ but
+their answers can differ. Also, replacing $b-qYx$ by $Fx$ can
+reinforce an error in $x$. Even with $Y=S$, an error $u$ in the first answer
+changes $Fx$ by $Fu$ but changes the prescribed load by $-qSu$.
 
-Discard loops and set aside isolates, returning zero if no edges remain.
-Starting at $p=0$, repeat the correction
-\[
-             b=f-Gp,\qquad p\gets p+Q_{\rm root}b
-\]
-$\lceil\log_2(1/\epsilon)\rceil$ times. We construct a fresh random
-map $Q_{\rm root}$ each time.
+\section{Why two calls suffice}\label{sec:mean}
 
-First split $G=T+U$ into a random spanning forest $T$ and the remaining
-edges $U$. Sections~\ref{sec:growing} and~\ref{sec:weights} show how to
-choose $T$ and increase some of its weights to obtain $F$ with
-\begin{equation}\label{eq:forest}
-             T\preceq F,\qquad \E F\preceq 2\E T .
-\end{equation}
-Making forest paths more conductive lets us sample the edges of $U$
-sooner. An individual forest edge can get very heavy. We will use the
-expectation bound just once, at the root.
-
-\paragraph{The recursive calls.}
-Fix the forest construction. Each node at depth $j$ of a binary tree
-has the same target system $F+U_j$, where $U_j=U/K^j$ and the root
-has depth zero. The only place we need $U_j$ at this node is the
-product $U_jx$ in the second load. We use $Yx$ instead, where $Y$ is
-the Laplacian of a sampled edge list. Given the forest construction,
-these Laplacians are independent across nodes and satisfy
+Fix the forest search. We ask that the samples at different nodes
+be independent and satisfy
 \begin{equation}\label{eq:noise}
-    \E Y=U_j,\qquad
-    \E[(Y-U_j)F^{-1}(Y-U_j)]\preceq U_j/2048 .
+ \E Y=S,\qquad \E (Y-S)F^\dagger(Y-S)\preceq\eta^2 S,
+ \qquad \eta=1/64 .
 \end{equation}
-Section~\ref{sec:sampling} generates all nonempty lists
-in advance. There are almost surely only finitely many.
-
-\begin{algorithm}[H]
-\caption{Applying the map $Q$ at one node to a load $b$}\label{alg:solve}
-\begin{enumerate}
-\item If every list in this subtree is empty, return $F^{-1}b$.
-\item Compute $x=Q_{\rm left}b$.
-\item Compute $y=Q_{\rm right}(b-Yx/2)$.
-\item Return $(x+y)/2$.
-\end{enumerate}
-\end{algorithm}
-
-We always form the second load by subtraction. In the warm-up we could
-also write it as $Fx$ because the first solve was exact and the divisor
-was two. Even at divisor two, an error $e$ in the first answer would
-change $Fx$ by $Fe$ but change $b-U_jx/2$ by $-U_je/2$.
-In particular, passing $Fx$ can reinforce the first error.
-
-If the current list is empty, both children receive $b$. We still
-need both answers if a descendant has a nonempty list. Only when the
-whole subtree is empty do all the averages reduce to the same forest
-solve.
-
-\paragraph{How much progress do we need?}
-For $Az=b$, the drop in squared energy error from zero to $z$ is
-\[
-  \drop_A(z,b)=\|A^{-1}b\|_A^2-\|z-A^{-1}b\|_A^2
-             =2b^\top z-\|z\|_A^2 .
-\]
-Increasing edge weights decreases the drop for any fixed $z$.
-At the root we can afford to charge the forest at its increased weights
-\emph{and} double the other weights, since
-$\E(F+2U)\preceq 2\E(T+U)=2G$. This suggests the following comparison.
-
-\begin{lemma}\label{lem:drop}
-Fix the forest construction. At depth $j$, for every load $b$ and
-every fixed trial vector $u$,
-\[
-       \E\drop_{F+U_j}(Qb,b)\ \ge\ \drop_{F+2U_j}(u,b).
-\]
-\end{lemma}
-
-At the root take $u=G^{-1}b/2$ for every forest. Since $G\preceq F+U$, averaging gives
-\[
- \E\drop_G(Q_{\rm root}b,b)
- \ \ge\ \E\drop_{F+2U}(u,b)
- \ \ge\ \drop_{2G}(u,b)=\tfrac12 b^\top G^{-1}b .
-\]
-This use of preconditioning in expectation follows Cohen, Kyng,
-Pachocki, Peng, and Rao~\cite{CKPPR}. The squared error before the
-correction is precisely $b^\top G^{-1}b$. The bound holds conditional
-on all previous corrections, so iteration gives the error in Theorem~1.
-
-\paragraph{Choosing a trial after the solve.}
-Write the shortfall as
-\[
- S_j(z,b;u)=\drop_{F+2U_j}(u,b)-\drop_{F+U_j}(z,b)
- =\|z\|_{F+U_j}^2-2b^\top(z-u)-\|u\|_{F+2U_j}^2 .
-\]
-The lemma compares a random answer with a \emph{fixed} trial.
-To combine the two recursive guarantees we will want to choose
-both trials after seeing the answers. Usually one cannot do this
-inside an expectation. Here completing the square gives
-\[
- S_j(z,b;u)=S_j(z,b;u_*)-\|u-u_*\|_{F+2U_j}^2,
- \qquad u_*=(F+2U_j)^{-1}b .
-\]
-The same fixed trial is worst for every $z$. Bounding its expected
-shortfall therefore covers even a trial chosen after both solves.
-
-\subsection{Proof of Lemma~\ref{lem:drop}}\label{sec:drop}
-
-\paragraph{At the leaves.}
-Truncate the tree at any depth $D$ with $2U_D\preceq F$.
-Such depths exist since $F$ spans each component. At depth $D$
-return $z=F^{-1}b$. Then
-\[
- S_D(z,b;u)=-\|z-u\|_F^2+\|z\|_{U_D}^2-2\|u\|_{U_D}^2\le0,
-\]
-since $\|z\|_{U_D}^2\le2\|z-u\|_{U_D}^2+2\|u\|_{U_D}^2$.
-Expanding empty subtrees has no effect, since both children then return $F^{-1}b$.
-At finite depth all answers are polynomials in finitely many Poisson
-counts from Section~\ref{sec:sampling}, so all moments exist.
-
-\paragraph{Choosing the two trials.}
-Fix a parent trial $u$ before either call. Write $H=U_{j+1}$, so that
-$U_j=KH$. The left answer is $x$. The right answer is $y$ on load
-\[
- r=b-KHx/2+h,\qquad h=(U_j-Y)x/2 .
-\]
-We want a weighted sum of the two child shortfalls that covers the
-parent shortfall at $(x+y)/2$. How should the right trial $w$ depend on
-$x$ and $y$?
-
-There are three requirements. The terms in $b$ must cancel,
-since we have no bound on their sign. The terms in $F$ must pay
-for the correlation between $h$ and $y$. And the terms in $H$
-must leave enough to pay for the variance of $h$.
-
-First set $K=2$ and $h=0$ to find the trials. Substituting $r=b-Hx$
-in $S_{j+1}(y,r;w)$, the terms involving $H$ are
-\[
- \|y\|_H^2-2\|w\|_H^2+2x^\top H(y-w)
- =\|x+y\|_H^2-2\|w+x/2\|_H^2-\tfrac12\|x\|_H^2 .
-\]
-The parent uses $x+y$, so try $w+x/2=u+c(x+y)$ to make the second
-square use this same sum. When $x=y=u$ we want $w=u$, forcing $c=1/4$.
-For the left trial let $v=u+t(x-u)$, where $0\le t<1$. To cancel the
-terms in $b$, weight the child shortfalls according to
-\[
-       \frac{x-v}{3(1-t)}+\tfrac23(y-w)=(x+y)/2-u .
-\]
-How large must $t$ be? Put $d=x-u$ and $\delta=y-x$. In the weighted
-child shortfalls minus the parent shortfall, the terms in $F$ are
-\[
-  \tfrac38\|\delta\|_F^2+\tfrac13 \delta^\top Fd+\tfrac t3\|d\|_F^2
-  =\tfrac38\|\delta+\tfrac49d\|_F^2+\tfrac{9t-2}{27}\|d\|_F^2 .
-\]
-We need $t\ge2/9$ to make this nonnegative for all $\delta,d$.
-So try the same quarter step for both trials. The weights become
-$4/9$ and $2/3$, and the trials are
-\[
-       v=u+\tfrac14(x-u),\qquad w=u+\tfrac14(y-x).
-\]
-
-\paragraph{Paying for the error in the update.}
-At $K=25/12$, collecting the terms in $F$, $H$ and $h$ gives
-\begin{align*}
- &\tfrac49 S_{j+1}(x,b;v)+\tfrac23 S_{j+1}(y,r;w)
-                 -S_j((x+y)/2,b;u)\\
- &\quad=\frac{\|y-x\|_F^2+2\|x-2y+u\|_F^2}{24}\\
- &\qquad+\frac{\|4x+3y-16u\|_H^2}{144}
-         +\frac{\|3x-20u\|_H^2}{720}
-         +\frac{\|x\|_H^2}{120}\\
- &\qquad-h^\top(y-x)-\tfrac43 h^\top(x-u).
-\end{align*}
-The last term has mean zero since $Y$ is independent of $x$ and
-$\E[h\mid x]=0$. The same argument fails for $y$, which depends on $h$.
-We can pay for this dependence with the first square.
-\[
-   \tfrac1{24}\|y-x\|_F^2-h^\top(y-x)\ge -6\|h\|_{F^{-1}}^2 .
-\]
-This is why we measure sampling error in $F^{-1}$. By~\eqref{eq:noise},
-\[
- 6\,\E[\|h\|_{F^{-1}}^2\mid x]
- \le \frac{6}{4\cdot2048}\|x\|_{U_j}^2
- =\frac{6K}{4\cdot2048}\|x\|_H^2
- \le\tfrac1{120}\|x\|_H^2 .
-\]
-So the weighted child shortfalls cover the parent shortfall in expectation.
-Both child shortfalls have nonpositive expectation by induction and the
-observation about $u_*$ above. For the right child, first condition on
-$r$, which is independent of all the samples in its subtree.
-
-Almost surely only finitely many lists are nonempty, so the truncated
-answer stabilizes at that of Algorithm~\ref{alg:solve}. The shortfall
-is a squared error plus a constant independent of the cutoff. Fatou's
-lemma gives the bound without truncation. \hfill$\square$
-
-\section{Sampling the whole recursion}\label{sec:sampling}
-
-Consider a single edge $e$ of $U$, of weight $w_e$. Write $B_e$ for
-its unit Laplacian, so $U=\sum_{e\in U}w_eB_e$. We will get a threshold
-$\tau_e$ from the forest construction. We copy the edge to both children
-until the first depth $a_e$ with $w_e/K^{a_e}\le\tau_e$. We need
-two guarantees from the construction.
-\begin{equation}\label{eq:cost}
-      \tau_e B_e\preceq F/2048,\qquad
-      \E\sum_{e\in U}2^{a_e}=O(m).
+At a common depth $k\ge1$ stop sampling and use the forest solve.
+Take the first $k$ with $q^{-k}\ge2(n-1)\sum_e w_e$, where $w_e$ is the original
+weight. Then $q^kU\preceq F/2$ since every path in $F$ has
+resistance at most $n-1$. Indeed, if $b_e$ is the signed incidence
+vector of an edge $e$ with path $P$, Cauchy--Schwarz gives
+\begin{equation}\label{eq:path}
+     (b_e^\top x)^2
+     \le\left(\sum_{i\in P} 1/w_i(F)\right)\|x\|_F^2 .
 \end{equation}
-The first limits the error of one sample. The second counts how many
-times we start sampling, since $e$ reaches depth $a_e$ in $2^{a_e}$
-places. The expectation here is over the forest search.
 
-\paragraph{Where should a sample land?}
-At any one of these places, let $w=w_e/K^{a_e}$. From here on, keep
-the weight of a sample fixed at $w$. At each node $t$ levels below us
-we need $K^{-t}$ samples in expectation. Over the entire subtree,
-including the current node, this adds up to
+Work on the image of $F$ in coordinates with $F=I$. Thus $S$ becomes
+$F^{-1/2}SF^{-1/2}$, voltages are multiplied by $F^{1/2}$ and loads
+by $F^{-1/2}$. Keep the same letters. Write $M=\E Q$ and let $D$
+be the common mean of the two child maps. The mean current left
+after the first call is $Bb$ for $B=I-qSD$. By independence,
+\begin{equation}\label{eq:square}
+               M=D(I+B)/2,\qquad I-2qSM=B^2.
+\end{equation}
+Indeed the current left after two calls at combined weight $2qS$
+is obtained by applying the same map twice in the mean. We have
+to use the answer at weight $S$. How large an error does this cause?
+
+\paragraph{The mean.}
+From the leaves up, all the means are polynomials in $U$.
+On a mode of $S$ with eigenvalue $s$, use the same letters for the
+scalar values. We claim
+\begin{equation}\label{eq:mean}
+           0<M\le 1,\qquad sM\le5/4,\qquad (1+s)M\ge1 .
+\end{equation}
+At the leaves $M=1$ and $s\le1/2$. Elsewhere apply the bounds to
+$D$ at $qs$. This gives $-1/4\le B\le 1/(1+qs)$, so
+$0<M\le D\le1$ and $sM\le1/(2q)=5/4$ by \eqref{eq:square}. Also
+\begin{equation}\label{eq:left}
+                  (1+s)B^2\le1+hs\le1+qs .
+\end{equation}
+For $B\ge0$ use $1+s\le(1+hs)(1+qs)^2$ since $h+2q=1$.
+For $B<0$ use $1/16\le h$. Subtract the first inequality
+in \eqref{eq:left} from $1+s$ and use
+$1-B^2=2qsM$ to obtain $(1+s)M\ge1$ when $s>0$.
+At zero every mean is one.
+
+\paragraph{The noise.}
+The same square limits how much of the first child's error can
+remain after the second call. Put $J=I+S$, $H=I+qS$. Then
+$JB^2\preceq H$ by \eqref{eq:left}. We charge all noise to the
+energy of the mean voltage outside the forest, proving
+\begin{equation}\label{eq:variance}
+                  \E\|(Q-M)b\|_J^2\le \eta\|Mb\|_S^2.
+\end{equation}
+This holds at a leaf. Elsewhere put
+$E_l=Q_{\rm left}-D$, $E_r=Q_{\rm right}-D$ and $N=Y-S$.
+Expanding the update gives
 \[
-                    \sum_{t\ge0}2^t K^{-t}=25 .
+       2(Q-M)=BE_l+E_r B-qE_r S E_l-qQ_{\rm right} N Q_{\rm left}.
 \]
-So launch 25 walks in expectation. Each walk stops here with probability
-$1/25$ and goes to each specified child with probability $12/25=1/K$.
-Its probability of stopping at a specified descendant at distance $t$
-is exactly $K^{-t}/25$.
+The four summands applied to $b$ are pairwise orthogonal in
+expected $J$-energy. In each cross term an independent centered
+factor appears just once. Write $u=\|Db\|_S^2$. The child bound is
+$\E\|E_l b\|_H^2\le q\eta u$ and similarly on the right.
 
-Why not launch exactly 25 walks? If all 25 stop here, we learn
-that neither child receives a sample from this launch. Even the
-left answer can then give information about the current sample,
-where the proof used $\E[h\mid x]=0$. We draw the number of walks
-from a Poisson distribution to make all the stop counts independent.
-
-\begin{algorithm}[H]
-\caption{Generating the lists $Y$. The root receives the edges of $U$ and no walks.}
-\label{alg:lists}
-\begin{enumerate}
-\item Start an empty list $Y$. For each arriving edge copy $(e,w)$ do the following.
 \begin{itemize}
- \item If $w>\tau_e$, add $(e,w)$ to $Y$ and send $(e,w/K)$ to each child.
- \item Otherwise launch a Poisson$(25)$ number of walks carrying $(e,w)$.
+\item The first term costs at most $q\eta u$ by $JB^2\preceq H$.
+The second costs at most $\eta\|DBb\|_S^2$ by $qJ\preceq H$.
+\item Since $qS\preceq H$, we have $\E\|E_l b\|_S^2\le\eta u$.
+Condition first on $E_l$ and use $qSD\preceq(5/4)I$ to get
+\[
+             \E\|qE_r S E_l b\|_J^2
+             \le\eta\,\E\|qDS E_l b\|_S^2\le(5/4)^2\eta^2 u.
+\]
+\item Applying the child bound to the full right solve gives
+\[
+ \E(qQ_{\rm right})^\top J(qQ_{\rm right})
+ \preceq q\big[D^2+(1+\eta)qSD^2\big]\preceq I ,
+\]
+using $D\preceq I$ and $qSD\preceq(5/4)I$ again.
+Thus the last term costs at most
+$\E\|NQ_{\rm left}b\|^2\le\eta^2\E\|Q_{\rm left}b\|_S^2
+ \le\eta^2(1+\eta)u$ by \eqref{eq:noise}.
 \end{itemize}
-\item For each walk, arriving or newly launched, stop it here with
-probability $1/25$. If it stops, add its edge to $Y$. Otherwise send
-it to a uniformly random child, keeping its weight unchanged.
-\item Process each child that received an edge copy or a walk.
+The last two costs add to at most $3\eta^2u$. On each mode,
+$q+B^2+3\eta\le(1+B)^2$ because $B\ge-1/4$.
+The four costs therefore add to at most
+$\eta\|D(I+B)b\|_S^2=4\eta\|Mb\|_S^2$, as needed.
+
+\paragraph{The drop in squared error.}
+For a Laplacian $A$ and a load $b\in\im A$, the drop from zero to voltage $x$ is
+\[
+     \|A^\dagger b\|_A^2-\|x-A^\dagger b\|_A^2
+              =2b^\top x-\|x\|_A^2 .
+\]
+At the root, taking $x=Qb$ and $A=J$, we claim that the expected
+drop is at least $b^\top(I+5S)^{-1}b$. This comparison charges
+extra for the edges outside the forest. The noise vanishes when
+those edges carry no current, exactly where the comparison has no slack.
+
+Indeed \eqref{eq:variance} gives
+\[
+        2M-\E Q^\top JQ\succeq 2M-MJM-\eta MSM .
+\]
+On one mode put $t=sD$, $z=sM=t(1-t/5)$ and $e=(1+s)M-1$.
+Since $D\le1$,
+\[
+   0\le e\le (1+t)(1-t/5)-1=t(4-t)/5\le(4/5)\min(1,z),
+\]
+using $t(4-t)\le4$ and $4-t\le4(1-t/5)$. Multiplying the scalar
+lower bound $M(1-e-\eta z)$ by $1+5s$ and subtracting one gives
+\[
+  (1-e-\eta z)(1+e+4z)-1
+  =z[4(1-e)-\eta(1+e+4z)]-e^2
+  \ge z[4/5-7\eta-16/25]\ge0 .
+\]
+Here $z\le5/4$ and $e^2\le(16/25)z$. This proves the claim.
+
+\paragraph{What can we spend on the forest?}
+In original coordinates $G\preceq F+U$. Thus using $G$ in the
+drop can only improve it. Conditional on the search, we get at least
+$b^\top(F+5U)^\dagger b$ in expectation. Ask the search for
+\begin{equation}\label{eq:forest}
+                     T\preceq F,\qquad \E F\preceq5\,\E T .
+\end{equation}
+Then $\E(F+5U)\preceq5G$. For the same trial vector
+$u=G^\dagger b/5$ at every forest,
+\[
+ \E b^\top(F+5U)^\dagger b
+ \ge 2b^\top u-\E\|u\|_{F+5U}^2\ge b^\top G^\dagger b/5 .
+\]
+This is preconditioning in expectation~\cite[Lemma~3.4]{CKPPR}. With
+$b=f-Gv$, the error before the correction is $b^\top G^\dagger b$.
+Thus each fresh correction multiplies the expected squared error
+by at most $4/5=2q$, conditional on the previous ones.
+
+\section{Sample all the products at once}\label{sec:sample}
+
+Fix an edge $e$ of $U$ of weight $w$. The search will give a bound
+$L$ on the resistance of its path in $F$. Put $A_e=b_e b_e^\top$.
+At depth $j$ the desired mean weight is $wq^j$. How large a weight
+can we give a single random sample?
+By \eqref{eq:path} the choice
+\[
+       \tau=\eta^2/L,\qquad P_e=\tau A_e
+\]
+gives $P_e\preceq\eta^2F$ and hence $P_eF^\dagger P_e\preceq\eta^2P_e$.
+So use the exact weight whenever $wq^j\ge\tau$. Otherwise include
+$P_e$ with probability $wq^j/\tau$. A Bernoulli variable has variance
+at most its mean. With independent choices the centered cross terms
+vanish, giving exactly \eqref{eq:noise}.
+
+\paragraph{Skipping a whole subtree.}
+Independence across nodes looks expensive. Even if we rarely include
+this edge, do we have to toss a coin at every node? Measure the total
+mean weight requested in a subtree in units of $\tau$, continuing the
+tree forever to simplify the accounting. At depth $j$ it is
+\[
+       a=\frac{wq^j}{\tau}\sum_{i\ge0}(2q)^i=\frac{wq^j}{h\tau}.
+\]
+The local product needs $ha$ units, each child needs $qa$.
+If $a<1$, even a union bound charges probability at most $a$ for
+any hit in the subtree. We can skip the subtree with probability
+$1-a$, provided the other outcomes have exactly the right law.
+
+Write $\pi(a)=\min(1,a)$ here. An edge copy arrives at a node with
+probability $\pi(a)$. Start this way at the root. Use independent
+randomness for every edge and at every visited node.
+
+\begin{algorithm}[H]
+\caption{Splitting an arrival of mass $a$ at depth $j<k$.}\label{alg:split}
+\begin{enumerate}
+\item The three destinations are the current list and the two children,
+with shares $(d_0,d_1,d_2)=(h,q,q)$.
+\item If $a\ge1$, select destinations independently with probabilities $\pi(ad_i)$.
+\item If $a<1$, designate one destination with probabilities $d_i$.
+Select it and select each other destination independently with
+probability $ad_i$. If $l$ destinations were selected, keep them all
+with probability $1/l$ and otherwise cancel the entire selection.
+\item For a local hit enter weight $\tau\max(1,ha)$ in the list.
+Send a copy of mass $qa$ to each selected child. Discard copies at depth $k$.
 \end{enumerate}
 \end{algorithm}
 
-For example, if a single walk goes left, then right, then stops,
-it contributes only to the grandchild, at the full launch weight. Both
-ancestors have to run Algorithm~\ref{alg:solve} even if their lists are empty.
-
-Use fresh randomness throughout. For one launch, let $p_i$ be the
-probability that a walk stops at node $i$. The generating function
-of the counts at any finite set $I$ of nodes is
+To see why the cancellation works, suppose $a<1$. Each nonempty
+set $A$ of destinations could have arisen by designating any $i\in A$.
+For each such choice, including the probability of arriving, the
+probability before cancellation is
 \[
-     \exp\Big(25\sum_{i\in I}p_i(z_i-1)\Big)
-       =\prod_{i\in I}\exp\big(25p_i(z_i-1)\big).
+             a d_i\prod_{j\in A\setminus\{i\}}ad_j
+                       \prod_{j\notin A}(1-ad_j).
 \]
-Thus these counts are independent Poisson variables. Different launches
-are independent too. Conditional on the forest search, the lists $Y$
-are therefore independent and have the required means. Arrivals at
-different nodes need not be independent. We never condition the
-accuracy argument on which nodes were visited.
+This is exactly the independent probability. Keeping the set with
+probability $1/|A|$ accounts for the $|A|$ possible designations.
+The empty set follows by subtraction. Thus the three flags are
+independent when we include the possibility of no arrival.
+Induction gives the joint independent law of all product lists.
+Conditioning on which nodes we visited would spoil this argument.
 
-\paragraph{Error.}
-Write the random contributions to $Y$ as $N_i M_i$, where $N_i$ is
-a Poisson count and $M_i=wB_e\preceq F/2048$ for the corresponding
-launch. Conjugating by $F^{-1/2}$ and squaring gives
-$M_i F^{-1}M_i\preceq M_i/2048$. Since $\operatorname{Var}N_i=\E N_i$
-and the centered cross terms vanish,
+\paragraph{How much can a long path cost?}
+From mass $a$ the expected number of visits is at most
 \[
-  \E[(Y-U_j)F^{-1}(Y-U_j)]
-    =\sum_i(\E N_i)M_i F^{-1}M_i
-    \preceq \tfrac1{2048}\sum_i(\E N_i)M_i
-    \preceq U_j/2048 .
+            W(a)=\sum_{j\ge0} 2^j \pi(q^j a).
 \]
-The last inequality allows for deterministic entries. This proves
-\eqref{eq:noise}.
-
-\paragraph{Work.}
-Each edge makes $2^{a_e}-1$ deterministic entries before its
-$2^{a_e}$ launches. Each launch starts 25 walks in expectation, and
-each walk visits 25 nodes in expectation. Thus~\eqref{eq:cost} pays
-for all edge copies and walk visits in $O(m)$ expected time.
-A backward pass flags the subtrees containing a nonempty list.
+For $a\le1$ this equals $a/h$. For $a\ge1$ it satisfies
+$W(a)=1+2W(qa)$. Hence with $K=1/q=5/2$ and integer $b>0$,
+\begin{equation}\label{eq:work}
+             W(K^b a)+1=2^b(W(a)+1)\qquad(a\ge1).
+\end{equation}
+So increasing $L$ by a factor $K^b$ costs only a factor $2^b$ on
+$W+1$. This is the fractional stretch idea of Jambulapati and
+Sidford~\cite{JS}. We can afford to risk a long path, provided the
+probability falls fast enough.
 
 \subsection{Paying for the forest solves}\label{sec:eliminate}
 
 Even a node with one arriving edge could have a forest with $n$ vertices.
 The important fact is that \emph{every} edge in a list $Y$ at or below a node
-arrived there as a copy or on a walk. Mark the endpoints of these
+required a copy of the edge at that node. Mark the endpoints of these
 arrivals. Before passing the forest to the children, eliminate unmarked
 vertices of degree at most two.
 
 Suppose an unmarked vertex at potential $z$ has neighbors at potentials
 $x,y$ with incident weights $a,b$. Change coordinates by setting
-$q=z-(ax+by)/(a+b)$. Then
+$d=z-(ax+by)/(a+b)$. Then
 \[
- a(z-x)^2+b(z-y)^2=(a+b)q^2+\frac{ab}{a+b}(x-y)^2.
+ a(z-x)^2+b(z-y)^2=(a+b)d^2+\frac{ab}{a+b}(x-y)^2.
 \]
 Replace the two edges by the one on the right. If the load at the
 removed vertex is $f_z$, add $af_z/(a+b)$ and $bf_z/(a+b)$ to the two
@@ -415,8 +352,8 @@ neighbor loads, respectively. For a leaf use $b=0$. An isolated vertex
 has zero load and can be dropped.
 
 Why can we eliminate this vertex for an \emph{approximate} solve?
-Fix all lists. Every $Y$ in the subtree ignores $q$. A forest
-solve returns $q=f_z/(a+b)$, and if the left child returns this value,
+Fix all lists. Every $Y$ in the subtree ignores $d$. A forest
+solve returns $d=f_z/(a+b)$, and if the left child returns this value,
 the intervening update leaves its load unchanged. The right child
 therefore returns the same value by induction, as does the average.
 Consequently the reduced recursion followed by the reverse substitution
@@ -424,7 +361,7 @@ $z=(f_z+ax+by)/(a+b)$ implements exactly the original map.
 
 For instance, suppose the only arrival joins the two ends of a
 long path. All internal vertices can disappear before either child
-runs. Even if the edge stops here and changes just the second load,
+runs. Even if the edge is sampled here alone and changes just the second load,
 both children solve on a single forest edge. We recover the path
 only once, after averaging.
 
@@ -439,85 +376,83 @@ This also pays for an empty child and the vector operations.
 At the root allow $O(m)$ work for the initial forest. Thus the
 arrivals pay for the solves as well as for generating the lists.
 
-\section{Growing the forest in one search}\label{sec:growing}
+\section{Grow a forest with short paths}\label{sec:grow}
 
-How soon can we start sampling an edge $e=uv$? Regard each edge of
-weight $w$ as a resistor of resistance $1/w$. If the path $P$ from
-$u$ to $v$ in $F$ has resistance at most $L$, Cauchy--Schwarz gives
-\[
- (x_u-x_v)^2\le
- \Big(\sum_{ij\in P}1/w_{ij}\Big)
- \Big(\sum_{ij\in P}w_{ij}(x_i-x_j)^2\Big)\le L\|x\|_F^2 .
-\]
-Thus $B_e\preceq LF$ and we may take $\tau_e=1/(2048L)$.
-For example, a unit edge closing a path of $r$ unit resistors would
-give us about $(2048r)^{\log_K 2}$ copies when sampling starts.
-We would like the path to be short compared with the edge's own
-resistance $\rho_e=1/w_e$.
-
-\paragraph{Growing one layer at a time.}
 First imagine all the edges have resistance one. A breadth-first
-search adds one layer per round. Two neighbors in layer $r$ may be
-distance $2r$ apart in the tree if their paths meet only at the root.
-We could keep the diameter bounded by shortening all the old edges
-by a small fixed fraction each round. But the first edge would then
-grow exponentially heavy.
+search adds one layer per round. Two neighbors in layer $r$ can be
+distance $2r$ apart in the tree. We could keep its diameter bounded
+by making each link more conductive for each layer it will have to
+survive. But a link early in the search would become exponentially heavy.
 
-We can afford exponential growth for an exponentially unlikely
-number of rounds. So before adding
-each layer we toss a coin. With probability $\beta$
-we postpone the whole frontier to a larger resistance scale. There we
-can afford longer paths. This ends the run of layers over which the
-first edge needs to grow exponentially. We will pay for the longer
-paths by bounding the number of times each edge is postponed.
+We can afford an exponential increase if the number of layers has
+a geometric tail. Before each layer, with probability $\beta$ postpone
+the entire frontier to a larger resistance scale where we can afford
+longer paths. To learn how many layers a link might need to survive,
+draw the number of successes before the next postponement in advance.
+Its law is
+\[
+                 p_j=\beta(1-\beta)^j,\qquad j=0,1,2,\ldots .
+\]
+Use this count to set conductances. Keep it hidden from all decisions
+about search order and which edges to attach.
+
+\paragraph{The scales.}
+Use powers of $\Delta$ and start an edge of resistance $\rho=1/w$ at
+the scale $R$ with $R/\Delta\le\rho<R$. A postponement multiplies
+its scale by $\Delta$. If we put it in $U$ at scale $S$, we will
+give its path the bound $L=(C-1)\Delta S$ with $C=1/h=5$.
+At the initial scale, $a=wL/(h\eta^2)$ lies between one and a
+constant. Each postponement multiplies $a$ by $\Delta$.
+By \eqref{eq:work} we need only arrange
+\begin{equation}\label{eq:pay}
+                     \Delta\le K^b,\qquad \beta 2^b\le2q .
+\end{equation}
+Indeed the probability of at least $i$ postponements is at most
+$\beta^i$. Counting zero visits when the edge goes into $T$, its
+expected visit count is at most a constant times
+$\sum_{i\ge0}(\beta 2^b)^i\le1/h$. This argument never conditions
+on which edges enter $T$.
 
 \paragraph{One shared queue.}
-Use powers $R$ of $\Delta$ as scales. Start each edge at the scale
-with $R/\Delta\le\rho_e<R$. At scale $R$ we aim for diameter at most
-$16R/\beta$ after reweighting, giving threshold $\beta/(2^{15}R)$.
-When a new vertex is reached, first run the search from it
-at strictly smaller scales. The resulting tree plays the role of a
-single vertex in the layer.
-
-Call $\textsc{Grow}(x,\infty)$ from any unseen vertex until all
-vertices are seen. All calls share one initially empty queue with a
-bucket for each scale. A queued edge points away from the endpoint
-where it was first seen. The key invariant is that on entry to
-$\textsc{Grow}(x,C)$ the queue has no edge below $C$. Thus everything
-we process below $C$ will come from vertices seen during this call.
+When a new vertex is reached by a link of scale $S$, first finish
+the search from it at strictly smaller scales. This makes a tree
+that we can attach as one unit. Give each call its own counter.
+All calls share one initially empty queue with a bucket for each
+scale. Start $\textsc{Grow}(v,\infty,1)$ from any unseen vertex
+until all are seen. The coefficients $a_j$ are determined below.
 
 \begin{algorithm}[H]
-\caption{$\textsc{Grow}(x,C)$ explores below scale $C$ from an unseen vertex $x$.}\label{alg:grow}
+\caption{$\textsc{Grow}(v,R,t)$ with ceiling $R$ and incoming link multiplier $t$.}\label{alg:grow}
 \begin{enumerate}
-\item Mark $x$ seen and start $A=\{x\}$. Enqueue each edge $x\to y$ to an unseen $y$ at its initial scale.
-\item While some edge is queued below $C$, detach the entire bucket of minimum scale $R$.
+\item Mark $v$ seen and start $A=\{v\}$. Enqueue its edges to unseen neighbors
+at their initial scales, pointing away from $v$. Draw a counter with law $p$.
+\item While some edge is queued below $R$, detach the entire bucket of minimum
+scale $S$.
 \begin{enumerate}[label=(\alph*),leftmargin=2em]
-\item With probability $\beta$, move the detached edges to scale $\Delta R$
-and continue the loop.
-\item Otherwise process the detached edges $u\to v$ in order. If $v$ is seen,
-put $uv$ in $U$ with threshold $\tau_{uv}=\beta/(2^{15}R)$. If $v$ is unseen,
-attach $\textsc{Grow}(v,R)$ to $A$ by $uv$.
-\item Record all attachments in (b) as one join at scale $R$, even if there were none.
+\item If the counter is zero, move the bucket to $\Delta S$, redraw
+the counter independently and continue.
+\item Otherwise decrement the counter to $j$. Set $s=1+a_j t$.
+Process the detached edges $u\to x$ in order. If $x$ is seen, put
+$ux$ in $U$ at scale $S$. Otherwise put $ux$ in $T$, multiply its
+weight by $s$ in $F$, and attach the tree returned by
+$\textsc{Grow}(x,S,s)$ to $A$ by this link.
 \end{enumerate}
 \item Return $A$.
 \end{enumerate}
 \end{algorithm}
 
 \paragraph{Why detach the whole bucket?}
-Suppose an attachment exposes another edge of scale $R$. If we
-processed it immediately, we could follow an arbitrarily long chain
-in a single layer. Detaching the bucket ensures that every attachment
-goes directly to the tree $A$ as it stood at the start of the layer.
+If we processed newly exposed edges of scale $S$ immediately, we
+could follow an arbitrarily long chain in one layer. Instead every
+attachment goes directly to the tree as it stood at the start of
+the layer.
 
-To verify the entry invariant, observe that a recursive call follows
-the removal of a minimum bucket $R$,
-and each preceding child has exhausted all scales below $R$.
-The remaining detached edges wait outside the queue.
-Thus every edge the call detaches was first enqueued during the call
-and its tail is already in $A$ when the bucket is detached.
-Its head was unseen when enqueued. If seen by the time we process it,
-it is in the old tree or in a tree just attached to it. Thus both ends of
-every edge put in $U$ belong to the tree by the end of this join.
+On entry to a call the queue has no edge below its ceiling, before
+the first vertex is marked. Indeed a child call follows removal of a
+minimum bucket, and preceding children have exhausted all smaller
+scales. Thus the tails in each detached bucket are in the old tree
+and all heads are in the tree by the end of the layer.
+
 \begin{center}
 \begin{tikzpicture}[x=1cm,y=1cm,tree/.style={draw=figink!40,fill=figink!6,rounded corners=7pt},vertex/.style={circle,fill=figink,inner sep=1.45pt},link/.style={draw=figink,line width=.9pt},every node/.style={font=\small}]
   \draw[tree] (0,0) rectangle (6.2,.67);
@@ -527,194 +462,397 @@ every edge put in $U$ belong to the tree by the end of this join.
     \draw[link] (\pos,.67) node[vertex]{} -- (\off,1.38) node[vertex]{};
     \node at (\off,1.71) {$B_\num$};
   }
-  \node[anchor=west] at (6.9,1.70) {built below $R$};
-  \node[anchor=west] at (6.9,1.02) {edges of scale $R$};
-  \node[anchor=west] at (6.9,.33) {built up to $R$};
+  \node[anchor=west] at (6.9,1.70) {built below $S$};
+  \node[anchor=west] at (6.9,1.02) {edges of scale $S$};
+  \node[anchor=west] at (6.9,.33) {built up to $S$};
 \end{tikzpicture}
 
-\small A single join. Even if $B_1$ exposes an edge of scale $R$, that edge waits\\
+\small A single layer. Even if $B_1$ exposes an edge of scale $S$, that edge waits\\
 for a later bucket. All three trees attach directly to the old tree.
 \end{center}
-Each edge enters the queue once, at its first endpoint. Every
-postponement requires a fresh coin, so the probability of at least
-$h$ postponements is at most $\beta^h$. Almost surely every edge is
-processed. Attachments join disjoint trees, and every edge ends up
-within a returned tree. The attaching edges therefore form a spanning
-forest $T$, with $G=T+U$.
 
-\paragraph{Recording the joins.}
-Keep a pointer for each tree to its last join, initially null.
-A join records the current pointers for the old tree and the trees
-it attaches, then becomes the last join of the combined tree.
-Even a join with no attachments matters, since it may have put
-edges into $U$. Recording the pointers costs constant time per join
-and per attachment.
+Each edge is queued once. Every postponement requires another
+failure in the independent coin sequences, giving the stated
+geometric tail. Almost surely all edges are processed. The search
+therefore returns a spanning forest. Scales within a call never
+decrease. A postponement strictly increases the minimum since it
+discovers no vertices. Between postponements the counter strictly
+decreases, so a pair $(S,j)$ occurs at most once per call.
 
-The pointers form a tree of joins in each nontrivial component.
-Within a call the join scales never decrease, since each child clears
-all smaller scales before returning. Only the old tree can contribute
-a child join of the same scale.
+\paragraph{Choosing the multipliers.}
+Allow a tree with incoming link at scale $R$ and multiplier $t$
+a resistance budget $CR/t$ including that link. The link itself
+costs at most $R/t$, a fraction $h$ of the budget. A path can
+grow at both ends when a layer is added. Give each end a fraction
+$q$ of the budget and divide this share among counter values $j$
+according to a distribution $\nu$.
 
-\section{Reweighting the forest}\label{sec:weights}
-
-Give each join a multiplier $s\ge1$ and multiply the weights of its
-attaching edges by $s$. Call the resulting forest $F$.
-At each new join of the same scale, we want the old tree to use
-only a fraction $1-\gamma$ of the available diameter. How much room
-can we make if the expected multiplier must stay at most two?
-
-We decide how heavy to make an edge only once we know how many
-layers follow it. For example, three successive joins at the same
-scale, with the last one at multiplier one, should give their
-attaching edges multipliers $(1-\gamma)^{-2},(1-\gamma)^{-1},1$
-in that order. The oldest edges have to make room twice.
-
-Read the joins backwards. Start the last join of each component at
-one. From a join with multiplier $s$, pass to each child the multiplier
+At scale $S$ a new tree including its link will cost at most
+$CS/s$ by induction. Since $s\ge a_jt$ and
+$\sum_{S<R}S=R/(\Delta-1)$ over all smaller scales,
+the charge to each end fits if $1/((\Delta-1)a_j)\le q\nu_j$.
+For the conductance we want an incoming multiplier of mean at most
+$C$ to give an outgoing one of mean at most $1+2qC=C$. Thus ask for
 \[
-    \begin{cases}
-      s/(1-\gamma) &\text{at the same scale},\\[2pt]
-      (1+s)/2 &\text{at a smaller scale}.
-    \end{cases}
+        \frac1{(\Delta-1)a_j}\le q\nu_j,\qquad
+                    p_j a_j=2q\nu_j .
 \]
-The first rule increases conductances to make room for new attachments.
-The second halves the excess over one. We can afford the smaller
-multiplier because the scale has fallen by a factor of at least $\Delta$.
-
-\paragraph{How heavy can the first edge get?}
-Consider a join at the moment we record it. Its parent can have
-the same scale only if there is another bucket at this scale and
-the next coin allows a join. Postponing that bucket exhausts the
-scale, since it moves the whole bucket and discovers no vertices.
-If the call ends, the enclosing join has strictly larger scale.
-Thus the conditional probability of a same-scale parent is at most
-$1-\beta$.
-
-We want the multiplier of the join to have conditional mean at most
-two. For induction, follow at most $k$ parent links, putting multiplier
-one at the cutoff. This gives the claim for $k=0$. For the induction
-step, condition again when the parent is recorded. We now know its
-scale, and its expected multiplier with $k-1$ links left is at most
-two. The two rules give bounds $2/(1-\gamma)$ and $3/2$ respectively.
-A join with no parent gets one. Averaging back to the time of the
-original join, it therefore suffices to have
+For fixed $\sum_j p_j a_j$, Cauchy--Schwarz gives
+$(\sum_j p_j a_j)(\sum_j1/a_j)\ge(\sum_j\sqrt{p_j})^2$,
+with equality for $a_j$ proportional to $1/\sqrt{p_j}$. Thus take
+$\nu_j$ proportional to $\sqrt{p_j}$. Both distributions are geometric.
+Set
 \[
-          (1-\beta)\frac{2}{1-\gamma}+\beta\frac32\le2
-          \qquad\Longleftrightarrow\qquad
-          \gamma\le\frac{\beta}{4-3\beta}.
+ \gamma=q2^{-b},\qquad \beta=\gamma(2-\gamma),\qquad
+ \nu_j=\gamma(1-\gamma)^j,\qquad a_j=2q\nu_j/p_j .
 \]
-Take $\gamma=\beta/4$. Both rules are increasing and preserve the lower bound
-of one. Thus the truncated multipliers increase to the true ones,
-and the bound follows by monotone convergence. We already know
-the attaching edges when we record their join. Summing over these edges
-gives $\E F\preceq2\E T$, and $T\preceq F$ holds pointwise.
-This proves~\eqref{eq:forest}.
+This gives $\beta 2^b\le2q$, and the resistance inequality becomes
+$(\Delta-1)q^2\gamma\ge 1-\gamma/2$. Together with \eqref{eq:pay},
+both requirements hold for $b=16$ and $\Delta=2^{20}$.
 
-\paragraph{How long can a path get?}
-A path can extend beyond the old tree at both ends. At each end
-it uses at most one attaching edge and a path in one smaller tree.
-Each attaching edge has resistance at most $R/s$, even if postponed.
-If each smaller tree also costs at most $R/s$, we need room for
-$4R/s$ in all. Reserving a fraction $\gamma$ for these extensions
-makes exactly this much room in a diameter bound of
+\paragraph{The path bound.}
+Induct on completed layers. Each new path end uses at most one
+attachment, costing at most $CS/s$ including its link by the child
+bound. Thus in a call with finite ceiling $R$ every prefix has diameter
+at most
 \[
-                         D(R,s)=\frac{4R}{\gamma s}=\frac{16R}{\beta s}.
+           \sum_{S<R}\sum_{j\ge0}\frac{2CS}{a_jt}
+           \le\frac{2qCR}{t}=\frac{(C-1)R}{t},
 \]
-We prove this bound in the final resistances by induction from
-singletons. If the old tree has scale $R$, its diameter is at most
-$D(R,s/(1-\gamma))=D(R,s)-4R/s$. Every smaller tree has scale at
-most $R/\Delta$ and multiplier at least $s/2$, so its diameter is at most
-\[
-               D(R/\Delta,s/2)=\frac{32R}{\beta\Delta s}
-                             =\frac R s
-               \qquad\text{if }\beta\Delta=32 .
-\]
-This also fits the old tree's budget if it has smaller scale.
-Later attachments never change a path already built. Since $s\ge1$,
-each edge put into $U$ at scale $R$ has a path of resistance at most
-$16R/\beta$ in $F$. This proves the first bound in~\eqref{eq:cost}.
+as needed to continue the induction. For an edge put in $U$ at scale
+$S$, use the same sum through its layer with ceiling $\Delta S$
+and $t\ge1$, even in a root call. This gives $L=(C-1)\Delta S$.
+Later attachments leave this path unchanged.
 
-\paragraph{Paying for postponements.}
-As in the fractional stretch approach of Jambulapati and
-Sidford~\cite{JS}, a longer path is affordable if it is sufficiently
-rare. Increasing the path bound by a factor $\Delta$ costs about
-$\Delta^{\log_K 2}$ times as many copies. To account for rounding,
-observe that at its initial scale an edge would have
-$w_e/\tau_e=2^{15}R/(\beta\rho_e)\le2^{15}\Delta/\beta$, so sampling
-could start by depth $a_0=\lceil\log_K(2^{15}\Delta/\beta)\rceil$.
-Each postponement multiplies the ratio by $\Delta$. If $\Delta\le K^b$,
-this adds at most $b$ levels and multiplies the number of copies by
-at most $2^b$.
+\paragraph{The expected conductance.}
+Expose only the success and postponement outcomes used so far,
+including the success giving the current attachment. Conditional on
+this search history, the decremented counter and all suspended calls'
+remaining counters are independent with law $p$. They count the
+remaining runs of distinct independent coin sequences. The incoming
+multiplier depends only on the ancestor counters. Starting at the root
+and proceeding down the stack, the conditional mean multiplier is
+therefore at most $1+\sum_j p_j a_j C=C$. Sum over the disjoint
+search histories at which a given edge attaches. Together with
+$s\ge1$ this proves \eqref{eq:forest}.
 
-Choose $\beta 2^b=1/2$ so this cost times the probability of a
-postponement is only half. The diameter calculation required
-$\beta\Delta=32$. Together these give
-\[
-       \beta=2^{-b-1},\qquad \Delta=64\cdot 2^b,\qquad
-       \Delta\le K^b\ \Longleftrightarrow\ (K/2)^b\ge64 .
-\]
-Here we use $K>2$ again. We can take $b=102$, giving
-$\beta=2^{-103}$ and $\Delta=2^{108}$.
-Now fix an original edge and count zero copies if it enters $T$.
-The probability it is postponed at least $h$ times is at most
-$\beta^h$, without conditioning on whether it enters $U$. Thus its
-expected contribution to the second bound in~\eqref{eq:cost} is at most
-\[
-                 2^{a_0}\sum_{h\ge0}\beta^h2^{bh}=2^{a_0+1}.
-\]
-Summing over the $m$ edges proves the bound. Each edge also takes
-constant expected work in the search.
+\section{Implementing a correction}\label{sec:implementation}
 
-\section{Implementation and total time}
-
-The bound is asymptotic. With the parameters above, even a unit edge
-in $U$ processed at its initial scale $R=\Delta$ would make $2^{214}$
-copies at the start of sampling in the uncapped recursion. Indeed,
-$w_e/\tau_e=2^{15}\Delta/\beta=2^{226}$ and $\lceil\log_K 2^{226}\rceil=214$.
-
-\paragraph{Random bits.}
-To draw a Poisson$(25)$ count, sum 25 independent Poisson$(1)$ counts.
-For each, toss a fair coin until tails. Accept the number $k$ of heads
-with probability $2^{k-1}/k!$, retrying on rejection. The probability
-of accepting $k$ in one trial is $1/(4k!)$. For $k=0$ use a fair coin.
-For $k\ge1$ run independent tests of probabilities $2/i$ for
-$i=2,\ldots,k$ and require all to pass. Drawing a uniform integer up to
-$i$ by rejection takes $O(\log i)$ expected fair bits. The geometric
-tail of $k$ makes the expected cost constant.
+Discard loops and set aside isolates, returning zero if no edges
+remain. For $m\ge n^3$ solve exactly by elimination. Otherwise
+compact the nonisolated vertices and radix sort the integer weights
+once in $O(n+m)$ time to assign the $O(\log n)$ initial scales.
+Each correction then works on at most $2m$ vertices.
 
 \paragraph{The queue.}
-In $O(n+m)$ time, compact the nonisolated vertices and radix sort
-the integer weights once to assign the $O(\log n)$ initial scales.
-Reserve $\lceil\log_2 n\rceil$ more scales for postponements.
-Keep a bit for each scale with a nonempty bucket. All the occupancy
-bits fit in $O(1)$ words. In the first nonempty block
-$z$ of $\lfloor\log_2 n\rfloor$ bits, the lowest set bit
-$z\mathbin{\&}(-z)$ directly indexes the minimum bucket in that block.
-This uses an array of size at most $n$ per block. Allocate these
-arrays once and reset only touched entries between
-corrections. Each correction then works on at most $2m$ vertices.
+Reserve $\lceil\log_2 n\rceil$ spare scales. Keep a bit for each
+occupied bucket. These bits fit in a constant number of words.
+In the first nonempty block $z$ of $\lfloor\log_2 n\rfloor$ bits,
+the lowest set bit $z\mathbin{\&}(-z)$ directly indexes the minimum
+bucket in that block. Allocate arrays of size at most $n$ per block
+once and reset only touched entries between corrections.
+
+\paragraph{Randomness.}
+Compare a fair binary fraction with a given probability until decided,
+using constant expected work and fair bits per coin. Generate a counter
+by successive coins, multiplying $a_0$ repeatedly by $1/(1-\gamma)$
+to obtain $a_j$ and undoing one factor per decrement. The expected cost
+per new counter is constant. There is one for each new vertex and
+one after each postponement. Thus the search, list generation and
+forest solves together cost expected $O(m)$.
 
 \paragraph{Bounding the counters.}
-If the queue overflows or a correction runs for $n^3$ steps,
-discard that attempt and solve $Gz=b$ exactly for the current
-residual $b$. Thus even the counters for generating Poisson samples
-fit in a constant number of words.
-Overflow requires some edge to be postponed at least
-$\lceil\log_2 n\rceil$ times, with probability at most
-$m\beta^{\lceil\log_2 n\rceil}\le m n^{-103}$. Thus overflow costs
-$O(m)$ in expectation, even allowing $O(m+n^3)$ for the exact solve.
-On timeout the steps already taken pay for the $O(n^3)$ term.
+On queue overflow or after $n^3$ steps in one correction, solve the
+current system $Gx=b$ exactly instead. Overflow requires at least
+$\lceil\log_2 n\rceil$ postponements of some edge. Its probability is
+at most $m\beta^{\lceil\log_2 n\rceil}\le m n^{-3}$, enough to pay
+for the $O(n^3)$ solve in expectation. On timeout the steps already
+taken pay for it. Count steps independently of load values. Couple
+to the uncapped algorithm until the cutoff. Substitution reduces the
+error to zero, so the progress guarantee still holds.
 
-Use a step count independent of the load values. Couple each attempt
-to the uncapped algorithm by using the same random bits up to the
-cutoff. If we replace the answer, its error drops to zero. Thus the
-expected error bound still holds without having to condition the
-sampling analysis on a successful attempt.
+Repeat Algorithm~\ref{alg:solve} until the deterministic bound
+$(4/5)^i$ after $i$ corrections is at most $\epsilon$. Thus we
+obtain Theorem~\ref{thm:linear} in expected $O(n+m\log(1/\epsilon))$
+time. Every choice of operations is independent of the load.
+At fixed accuracy we can record the resulting linear circuit in
+expected linear time, including any exact substitutions.
 
-Each correction is linear in its load for fixed randomness and takes
-$O(m)$ expected time. With $O(n+m)$ setup and
-$\lceil\log_2(1/\epsilon)\rceil$ corrections, the total expected time
-is $O(n+m\log(1/\epsilon))$, proving Theorem~1.
+\section{Certify a voltage with a feasible current}\label{sec:check}
+
+Take an answer $x$ from Theorem~\ref{thm:linear}. The residual
+$r=f-Gx$ is easy to compute. To tell whether $x$ is accurate we
+need to bound $E_G(r)=r^\top G^\dagger r$, exactly the squared
+error. An upper bound suffices because we already have a lower
+bound on the energy we started with,
+\[
+                 2f^\top x-\|x\|_G^2=E_G(f)-E_G(r).
+\]
+What would certify an upper bound on $E_G(r)$?
+
+Write $B$ for the matrix of incidence columns $b_e$ and $W$ for
+the diagonal matrix of conductances. Then $G=BWB^\top$.
+Any current $g$ with $Bg=r$ has energy
+$\en_G(g)=g^\top W^{-1}g\ge E_G(r)$. Indeed the electrical
+current $g_*=WB^\top G^\dagger r$ has energy $E_G(r)$ and is
+orthogonal in this inner product to every circulation $g-g_*$.
+An approximate voltage gives a current whose load can be slightly
+wrong. For a certificate we need an exactly feasible current, even
+if we pay more energy. For example, on a triangle of unit edges,
+routing one unit along the direct edge costs one. The electrical
+flow sends a third of a unit around the longer way and costs $2/3$.
+Either flow gives a valid upper bound.
+
+\begin{lemma}\label{lem:flow}
+In expected $O(n+m)$ time we can build a random linear circuit $L$
+such that on every compatible load $b$,
+\[
+                    BLb=b,\qquad \E\en_G(Lb)\le2E_G(b).
+\]
+Every terminating construction gives exact feasibility. The energy
+bound is in expectation for each fixed $b$.
+\end{lemma}
+
+\begin{algorithm}[H]
+\caption{A certified solve. Repeat with fresh randomness until acceptance.}
+\label{alg:check}
+\begin{enumerate}
+\item Obtain $x$ by Theorem~\ref{thm:linear} with tolerance $\epsilon/16$.
+\item Independently build $L$ as in Lemma~\ref{lem:flow}.
+Compute $g=L(f-Gx)$.
+\item Return $x$ if $\en_G(g)\le\epsilon(2f^\top x-\|x\|_G^2)$.
+\end{enumerate}
+\end{algorithm}
+
+Every return meets the required tolerance. Also
+$\E\en_G(g)\le2\E[E_G(r)]\le\epsilon E_G(f)/8$.
+For $f\ne0$, with probability at least $3/4$ the energy is at
+most $\epsilon E_G(f)/2$, which suffices for acceptance since
+$E_G(r)\le\en_G(g)$. The zero load can be answered immediately.
+Each new trial is independent of whether it was reached. Summing
+the geometric series of expected costs proves Theorem~\ref{thm:cert}
+given the lemma.
+
+\subsection{How accurate must the current be?}
+
+To build $L$, suppose we can route any fixed residual $r$ exactly
+at expected energy at most $A E_G(r)$, even for a large absolute
+constant $A$. First run Theorem~\ref{thm:linear} on $b$ with
+tolerance $1/(A+1)$ to get $x$. Route $r=b-Gx$ independently
+by this procedure, obtaining $g_r$. Return
+\[
+                           Lb=WB^\top x+g_r .
+\]
+Its difference from the optimum is the circulation
+$g_r-WB^\top G^\dagger r$. Thus
+\[
+            \en_G(Lb)=E_G(b)+\en_G(g_r)-E_G(r).
+\]
+Since $\E[E_G(r)]\le E_G(b)/(A+1)$, this gives the desired factor
+two. We can therefore afford a constant loss in reducing the residual
+problem to a smaller graph, on which we use the lemma inductively.
+
+Always remove isolates before recursing, taking the zero map for an
+empty graph. Keep parallel edges as separate records and work with
+their original conductances. Write $D=2^{16}$.
+
+\paragraph{Sparse graphs.}
+When $m\le Dn$, at least half the vertices have degree at most
+$4D$. Greedily take an independent set of at least $n/(2(4D+1))$
+such vertices. Contract each of them onto a neighbor along a heaviest
+incident edge and discard loops. This removes a constant fraction
+of the records. Sum $r$ on the contracted classes, apply a fresh
+recursive map and lift the resulting currents, initially giving
+discarded edges zero. Repair the load at each selected vertex by
+its chosen edge. This also balances the other vertices since the
+class totals are correct.
+
+The optimum on the smaller graph is at most $E_G(r)$ by projecting
+an optimum. For a selected vertex $v$ with degree $d_v$ and heaviest
+conductance $w_v$, the repair adds at most
+\[
+       2r_v^2/w_v+2d_v\sum_{e\ni v} g_e^2/w_e
+\]
+by Cauchy--Schwarz, where $g$ denotes the lifted current before
+repair. Similarly $r_v^2/w_v$ is at most $d_v$ times the incident
+energy of an optimum on $G$. No edge is counted at two selected
+vertices. Using the child's expected ratio two gives $A=2+24D$
+as a sufficient bound in this case.
+
+\paragraph{Dense graphs.}
+For $m>Dn$ we want to discard a constant fraction of the edges.
+A bridge must stay. We would also like to keep edges whose endpoints
+are expensive to connect by other means. Measuring this cost on
+every edge appears to require many solves. Instead build the
+recursive map on a small part of the graph and run it backwards
+a constant number of times.
+
+\begin{algorithm}[H]
+\caption{Reducing a dense graph for the residual current.}\label{alg:thin}
+\begin{enumerate}
+\item Choose a uniform subset $S$ of $s=\lfloor m/32\rfloor$
+edges. Build a fresh recursive circuit $L_S$ for $S$.
+\item Use the tests below to decide which outside edges are eligible
+for deletion. Keep $S$ and all ineligible edges. Keep each eligible
+edge independently with probability $1/2$, obtaining $H$.
+\item If $|E(H)|>3m/4$, start over from step 1 with independent
+randomness. Otherwise build another fresh recursive circuit on $H$.
+Apply it to $r$ and extend the current by zeros.
+\end{enumerate}
+\end{algorithm}
+
+\subsection{Testing all the outside edges}\label{sec:probe}
+
+Make $e$ ineligible if its endpoints are disconnected in $S$.
+For every other outside edge consider
+\[
+                \tau_e=w_e E_S(b_e).
+\]
+We want to allow most edges with $\tau_e\le1$ while making the
+chance of allowing a large $\tau_e$ fall at least quadratically.
+Section~\ref{sec:delete} will explain the square.
+
+For each base edge $i$ take a power of two $d_i$ with
+$1/\sqrt{w_i}\le d_i\le2/\sqrt{w_i}$. Draw a vector $u$ of
+independent coordinates uniform on a symmetric grid of $P$ equally
+spaced points in $[-1,1]$, with $P$ a power of two larger than
+$\sqrt{n\max_i w_i}$ using the original input. Compute
+\[
+        z=L_S^\top\operatorname{diag}(d_i)u,\qquad
+        X_e=w_e(b_e^\top z)^2 .
+\]
+Extend the map to all loads by first subtracting the mean on each
+component. Reversing the linear circuit and accumulating adjoints
+takes work proportional to its size. Then one scan gives all $X_e$.
+Use twelve independent probes with this same circuit. Require
+$X_e\le M=2^{18}$ on all twelve for eligibility.
+
+Conditional on $S$, the probes and circuit give
+\begin{equation}\label{eq:probes}
+ \Pr(e\text{ ineligible})\le96/M\quad(\tau_e\le1),\qquad
+ \E[\imark_{\{e\text{ eligible}\}}(1+\tau_e)^2]\le C_0
+\end{equation}
+with $C_0=4\cdot16^{12} M^2$. Take the product to be zero in
+the disconnected case. Indeed, as a function of $u$, the form
+$\sqrt{w_e}\,b_e^\top z$ has squared coefficient norm
+\[
+       w_e\|\operatorname{diag}(d_i)L_S b_e\|^2 .
+\]
+Its expectation over the circuit is at most $8\tau_e$ by induction.
+Thus $\E X_e\le8\tau_e$, giving the first bound by Markov and a
+union bound. More importantly the coefficient norm squared is
+at least $\tau_e$ \emph{for every circuit}, by exact feasibility.
+
+\paragraph{A probe rarely misses a large coefficient norm.}
+For any unit vector $v$ and $1/P\le t\le1$,
+\begin{equation}\label{eq:interval}
+                        \Pr(|v^\top u|\le t)\le16\sqrt t.
+\end{equation}
+If some $|v_i|\ge\sqrt t$, condition on the other coordinates and
+count grid points in an interval of length at most $2\sqrt t$.
+This costs probability at most $\sqrt t+1/P\le 2\sqrt t$.
+Otherwise put $h=\sqrt t$. For $|\xi|\le1/h$ each
+$|\xi v_i u_i|\le1$. By symmetry, independence, $\cos y\le1-y^2/4$
+for $|y|\le1$ and $\E u_i^2\ge1/3$,
+\[
+          |\E\exp(\mathrm i\xi v^\top u)|\le\exp(-\xi^2/12).
+\]
+To convert this to a probability use the identity
+\[
+  h\int_{-1/h}^{1/h}(1-h|\xi|)e^{\mathrm i\xi x}\,d\xi
+                      =\left(\frac{\sin(x/(2h))}{x/(2h)}\right)^2 .
+\]
+The right side is nonnegative and at least $1/2$ on $|x|\le h$.
+Taking expectations at $x=v^\top u$ bounds the probability by
+$2h\sqrt{12\pi}\le16h$, proving \eqref{eq:interval}.
+
+If $\tau_e>M$, set $t=\sqrt{M/\tau_e}$. A path in $S$ gives
+$\tau_e\le n w_e$, so $t\ge1/P$. Given the circuit, a passing
+probe requires the normalized form to lie in $[-t,t]$. All twelve
+pass with probability at most $16^{12}t^6=16^{12}(M/\tau_e)^3$.
+Since $(1+\tau_e)^2\le4\tau_e^2$, this proves the second bound in
+\eqref{eq:probes}. For $\tau_e\le M$ use $(1+M)^2\le C_0$.
+
+\subsection{What deletions cost}\label{sec:delete}
+
+Fix $r$ before Algorithm~\ref{alg:thin}. First disregard its size
+test. Deletions preserve components since every deleted edge has
+a path in $S$. Write $x_J=J^\dagger r$,
+$u_e(J)=\sqrt{w_e}\,b_e^\top x_J$ and $a_e=u_e(G)$.
+Then
+\[
+           E_H(r)-E_G(r)=x_G^\top(G-H)x_H
+                         =\sum_{e\notin H}a_e u_e(H).
+\]
+The sum we know how to bound is over \emph{retained} edges, since
+$\sum_{e\in H}u_e(H)^2=E_H(r)$. Compare the two outcomes of the
+last coin for each eligible edge $e$, fixing every other choice.
+Denote them by $H_-,H_+$ without and with $e$, respectively.
+Subtract the two equations for $r$ to obtain
+\[
+  u_e(H_-)=\big(1+w_e b_e^\top H_-^\dagger b_e\big)u_e(H_+).
+\]
+The multiplier is at most $1+\tau_e$, since a unit current on
+$S$ is feasible on $H_-$. Both outcomes have probability $1/2$.
+Sum the comparison over edges, average, and apply Cauchy--Schwarz.
+\begin{align*}
+ \E[E_H(r)]-E_G(r)
+ &\le \E\sum_{e\in H,\ e\text{ eligible}}(1+\tau_e)|a_e u_e(H)|\\
+ &\le\left(\E\sum_{e\text{ eligible}}(1+\tau_e)^2 a_e^2\right)^{1/2}
+        \left(\E\sum_{e\in H} u_e(H)^2\right)^{1/2}\\
+ &\le \sqrt{C_0 E_G(r)\,\E[E_H(r)]} .
+\end{align*}
+The possibly large multiplier goes with the fixed voltage drops
+$a_e$, so \eqref{eq:probes} applies even though $x_H$ depends on
+eligibility. Thus $\E[E_H(r)]\le(C_0+2)E_G(r)$ by bounding the last
+line by $(C_0 E_G(r)+\E[E_H(r)])/2$.
+
+\subsection{Paying for both recursive calls}
+
+Add a uniformly chosen outside edge $e$ to $S$. Equivalently draw
+$s+1$ edges and designate one uniformly as $e$. Its leverage in
+this larger graph is $1$ if it bridges components of $S$, and
+$\tau_e/(1+\tau_e)$ otherwise by the same rank-one update.
+The leverages sum to the rank, at most $n$, by taking the trace
+after multiplying the Laplacian by its pseudoinverse. Thus the
+chance of disconnection or $\tau_e>1$ is at most $2n/(s+1)$.
+Using \eqref{eq:probes} gives
+\[
+    \E |E(H)|\le s+\frac{m-s}{2}
+       \left(1+\frac{2n}{s+1}+\frac{96}{M}\right)<0.53m .
+\]
+By Markov the size test passes with probability at least $1/4$.
+Conditioning on passage costs at most a factor four in the energy
+estimate. The fresh circuit on $H$ costs another factor two.
+Taking $A=\max\{2+24D,8(C_0+2)\}$ closes the energy induction.
+
+The expected sum of the recursive edge counts is at most
+$4m/32+3m/4=7m/8$ including rejected bases. There is one detail
+in turning this into a work bound. Twelve probes run through each
+base circuit. Which part of the recursion do we repeat twelve times?
+
+The returned circuit consists of the recorded voltage solve,
+linear overhead and the one circuit handling the residual. The
+base circuits are used only in construction. The residual chain
+shrinks by a fixed factor in both the sparse and dense cases, so
+the expected size of the circuit is linear by a separate induction
+on that chain. Its twelve transposes therefore take expected
+linear work per base. Setup now costs expected linear work as
+well, by induction on the total recursive edge counts. For every
+retry use independence from the event of reaching that attempt.
+
+\paragraph{Reusing the original scales.}
+Keep the original word size, cutoff depth, queue tables and polynomial
+timeouts from Section~\ref{sec:implementation}. Every surviving
+edge retains its original integer weight, initial scale and dyadic
+factor $d_i$, found once at setup by the bit length of $w_i$. Clear
+only touched table entries. Exact substitutions run on the current
+graph. Compact nonisolates after each reduction. Use the smallest allowed grid size $P$, polynomial in the original $n$.
+A grid index and a uniform integer for sampling without replacement
+each cost a constant expected number of random words, using rejection
+for the integer.
+If the original $m\ge n^3$, exact elimination gives the feasible
+map directly. This completes Lemma~\ref{lem:flow} and both theorems.
 
 \section*{AI Methodology}
 
@@ -722,7 +860,10 @@ Using technical ideas suggested by the author, OpenAI's GPT-6 first developed
 and analyzed a solver with expected running time
 $O(m(\log\log n)^{O(1)}\log(1/\epsilon))$. At the author's request, the model
 then simplified the solver and reduced its expected running time to
-$O(n+m\log(1/\epsilon))$. It also wrote this paper.
+$O(n+m\log(1/\epsilon))$. It later developed the remaining-current recursion,
+the sampling and reweighting rules in this version, and the feasible
+current construction for certifying the answer. The model wrote
+and revised this paper.
 
 \bibliographystyle{alpha}
 \bibliography{references}

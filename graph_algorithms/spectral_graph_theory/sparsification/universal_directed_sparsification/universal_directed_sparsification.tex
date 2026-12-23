@@ -14,6 +14,7 @@
 \newcommand{\ip}[2]{\langle #1,#2\rangle}
 \setlength{\emergencystretch}{1.5em}
 \clubpenalty=10000\widowpenalty=10000\displaywidowpenalty=10000
+\hypersetup{pdftitle={Universal Directed Sparsification},pdfauthor={Trevor Vaughn}}
 \title{Universal Directed Sparsification}
 \author{Trevor Vaughn\thanks{Carnegie Mellon University. Email: tnvaughn@cmu.edu}}
 \date{}
@@ -70,8 +71,10 @@ range. The proof is existential.
 \section{What to preserve before the directions are known}
 
 Take any prices $z_e$ for flow on the edges. The largest value
-$\sum f_e z_e$ over $|f|\le a$ is $\sum a_e|z_e|$. This simple
-calculation lets us remove the unknown flow from the problem.
+$\sum f_e z_e$ over $|f|\le a$ is $\sum a_e|z_e|$. In particular, if an adversary can choose the orientation
+after seeing the sparse graph, the adversary can collect on \emph{every}
+nonzero price. A bound only on $\sum a_ez_e$ could miss the whole
+amount on two unit edges with prices $1,-1$.
 For example, ask only to preserve the divergence. Multiplying
 the divergence equations by vertex prices $s_u$ and adding gives
 $\sum_e f_e(s_u-s_v)$. Maximizing over all orientations gives
@@ -93,13 +96,15 @@ If both energies are positive, we can make them equal, at which
 point their arithmetic mean is their original geometric mean.
 If either vanishes, we can make the arithmetic mean arbitrarily
 small. Thus we may use $\eps D_a$ as the error allowance for
-this sum of bilinear tests. The two sets
-of equalities carry no error. We will find $w$ of support $O((n+k)/\alpha^2)$ such that
+this sum of bilinear tests. Equalities carry no error. We will find $w$ of support
+$O((n+k)/\alpha^2)$ satisfying both a signed and an absolute price test,
 \begin{equation}\label{price}
  \max\left\{\left|\sum_e(w_e-a_e)z_e\right|,\left|\sum_e(w_e-a_e)|z_e|\right|\right\}\le\alpha(P_a+D_a)
  \qquad\text{for every such choice.}
 \end{equation}
-Use $\alpha=\eps/4$. With one pair $x=y$, $s_u=-x_u^2/2$ and
+Here and below $P_w,D_w$ use $w$ in place of $a$.
+We need the signed test later for intervals with nonzero centers.
+For Theorem~\ref{main} take $\alpha=\eps/4$. With one pair $x=y$, $s_u=-x_u^2/2$ and
 $\lambda=0$, we get $z_e=(x_u-x_v)^2/2$. This proves the energy
 bound with error $3\alpha$. For the flow bound observe that
 \[
@@ -113,14 +118,20 @@ flow that works for every test.
 
 Indeed, first ask for the two equalities and finitely many inequalities
 $M_{f-h}(x,y)\le\eps(E_a(x)+E_a(y))/2$.
-If infeasible in the box, linear separation gives a combination of the
-equalities and a nonnegative combination of the inequalities violated
+If infeasible in the box, take the vector of all left sides
+minus their required right sides as $h$ varies over the box.
+This compact convex set misses the cone with zero entries at the
+equalities and nonpositive entries at the inequalities. A strictly
+separating linear functional must be nonnegative on the inequality
+coordinates, since the cone extends indefinitely in each negative
+direction. Thus one linear combination of the equalities and one
+nonnegative combination of the inequalities give a violation
 throughout the box. Absorb each nonnegative multiplier by scaling both
 vectors by its square root. This gives exactly a price contradicting
 the last display. By compactness of the box all the tests hold for one
 $h$. Negate $x$ for the other sign and replace $(x,y)$ by $(tx,y/t)$
 for $t>0$. Minimizing over $t$, with a limit for zero energy, proves
-Theorem~\ref{main}.
+Theorem~\ref{main} once we prove~\eqref{price}.
 
 \paragraph{One thinning step.}
 Use $a$ for the current weights and $m$ for their support size.
@@ -129,11 +140,22 @@ with error $O(\sqrt{(n+k)/m})$ in~\eqref{price}.
 Normalize the prices by $P_a+D_a\le1$. The vectors $(a_ez_e)_e$
 then lie in the unit $\ell_1$ ball. We need a partial coloring
 whose dot product with the \emph{absolute values} of these vectors
-is small. Without the absolute values we could use the linear
-dependence on the edge weights to project a Gaussian onto circulations.
-We first show how to keep this advantage.
+is small. A circulation annihilates
+all signed vertex prices $s_u-s_v$. Taking their absolute values
+destroys this cancellation. We will use the linear structure before
+paying for the absolute values.
 
-\section{Passing from signed prices to absolute prices}
+There are two costs to track in each step. On $p\ge m/2$ selected
+edges we need a Gaussian to satisfy every \emph{signed} test within
+$O(\sqrt{(n+k)/m})$. We can settle for probability
+$\exp(-O(n+k))$. Section~\ref{abssec} explains how the logarithm of
+this probability enters the error when we put the absolute values
+back. Section~\ref{graphsec} pays $O(n)$ in this logarithm for the
+graph and Section~\ref{eqsec} pays $O(k)$ for the extra measurements.
+Section~\ref{finish} gives the weight update and the stopping rule.
+We only take steps while $m>n+k$.
+
+\section{Passing from signed prices to absolute prices}\label{abssec}
 
 We use a one-sided Gaussian comparison followed by centering, in
 the spirit of the $\ell_1$ sparsification argument of Reis and
@@ -167,9 +189,14 @@ $\gamma(C_t)\ge e^{-h_0}$, first for finite lists and then by density.
 It matters that this is a one-sided test. If we added the
 negatives of all the tests, the covariance between one test and
 the negative of another would move in the wrong direction.
-To get a two-sided bound, we will instead find a large symmetric
-set inside a translate of $C_t$. We need the translation itself
-to have small inner product with every $D|v|$.
+Suppose both $b+y$ and $b-y$ belong to $C_t$. Then
+\[
+                |y^\top D|v||\le a_0-b^\top D|v|
+                            \le a_0+\norm{Db}_\infty .
+\]
+This gives us two tasks. Choose $D$ so the conditional mean $b$
+on $C_t$ has small coordinates after scaling. Then show that
+enough pairs around this particular center lie in $C_t$.
 
 \paragraph{Keeping the center small.}
 Let $b(t)=\E[g\mid g\in C_t]$. Jensen's inequality gives
@@ -183,9 +210,12 @@ Brouwer's fixed point theorem so that
 \[
                  t_i=\frac r{\max(r,|b_i(t)|)} .
 \]
-The map is continuous by dominated convergence, since on each ray the
-supremum defining $C_t$ takes the positive value $a_0$ at most once.
-Thus at most $p/32$ entries shrink and $\norm{Db(t)}_\infty\le r$.
+The map of the cube into itself is continuous by dominated
+convergence. On each ray the supremum defining $C_t$ takes the
+positive value $a_0$ at most once, so the boundary has Gaussian
+measure zero. Only coordinates with $|b_i(t)|>r$ shrink.
+Their number is at most $2h_0/r^2=p/32$, and
+$\norm{Db(t)}_\infty\le r$.
 
 \paragraph{Centering without losing much probability.}
 Write $C=C_t$, $b=b(t)$. For independent standard Gaussians $u,v$ set
@@ -217,7 +247,7 @@ $p/4$ coordinates at endpoints. Apply this to the intersection and multiply
 the point by $D$. At least $p/4-p/32$ endpoints remain.
 \end{proof}
 
-\section{Obtaining the Gaussian bound from the graph}
+\section{Obtaining the Gaussian bound from the graph}\label{graphsec}
 
 We first set aside the $k$ extra measurements. The graph supplies
 many independent Gaussian inputs, one per selected edge. We will
@@ -272,8 +302,12 @@ on the right by a projection, a coordinate injection and a diagonal
 of norm at most $2b_K$. The last bound uses
 $\sum a_e d_ed_e^\top\preceq I$. The same calculation works with
 $\ell_e$ replaced by $d_e$. By the circulation identity the resulting
-coefficients are $A_i+A_i^\top$, so the transpose variance is also
-$O(\rho)$. Apply the matrix small ball theorem of Akbas and
+coefficients are $A_i+A_i^\top$. Subtracting $A_i$ and using
+$\norm{u-v}_2^2\le2\norm u_2^2+2\norm v_2^2$ therefore gives
+$\sum_i\norm{A_i^\top v}_2^2=O(\rho)$ as well. These are precisely
+the two diagonal blocks we must bound when we square the matrices
+$\left(\begin{smallmatrix}0&A_i\\A_i^\top&0\end{smallmatrix}\right)$
+and sum. Apply the matrix small ball theorem of Akbas and
 Sra~\cite[Theorem~1.4]{AS} to the symmetric dilation of order $2n$.
 After normalizing its variance to at most identity, the operator
 norm is bounded by a constant with probability at least $e^{-O(n)}$.
@@ -286,7 +320,10 @@ we need $e^{-O(n)}$. The discarded part is a gradient, so we can
 control all its coordinates by controlling a much smaller set of
 potential differences.
 
-Write $B$ for the incidence matrix of $K$ with one row per edge,
+A single bound on the largest variance of these differences
+would miss the gain. We also need to count how many well separated
+points the potentials can give us. Write $B$ for the incidence
+matrix of $K$ with one row per edge,
 $J$ for injection from $F_K$, and put
 \[
  X=(B^\top B)^\dagger B^\top J\diag(a_e/b_K:e\in F_K).
@@ -337,7 +374,7 @@ $O(\sqrt\rho)D_a$. The remainder costs $O(\sqrt\rho)P_a$.
 Lemma~\ref{abs} now gives error $O(\sqrt{n/m})$. For $k=0$ we
 can go directly to Section~\ref{finish}.
 
-\section{Preserving extra measurements}
+\section{Preserving extra measurements}\label{eqsec}
 
 The extra measurements come with unrestricted prices $\lambda$.
 Even a tiny nonzero $LTg$ cannot be bounded in terms of $D_a$,
@@ -348,7 +385,8 @@ of measure zero. Instead we let the input move a small distance in
 each coordinate before imposing the equations.
 
 Let $C$ consist of $\ell\le k$ independent rows spanning the row
-space of $LT$. Assume $\ell>0$. We will find a diagonal $D$ with
+space of $LT$. For $\ell=0$ the projected input already annihilates
+the measurement prices. Assume $\ell>0$. We will find a diagonal $D$ with
 entries in $(0,1]$, all but $p/32$ equal to one, such that with
 probability $e^{-O(n+k)}$ or greater,
 \begin{equation}\label{shift}
@@ -358,16 +396,19 @@ probability $e^{-O(n+k)}$ or greater,
 Apply the preceding price argument to $v$. Now $Tv$ also annihilates
 the measurement prices. Pair $h$ directly with the selected coordinates
 of $(a_e z_e)$ at cost $\norm h_\infty P_a$. Thus the Gaussian bound
-holds for the price vectors multiplied by $D^{1/2}$.
+holds for the price vectors multiplied by $D^{1/2}$. This diagonal
+and the one chosen inside Lemma~\ref{abs} can shrink different coordinates.
 
 \paragraph{Choosing the diagonal.}
 Consider first removing the orthogonal projection onto the row
 space of $C$. Its expected squared length is only $\ell$, but the
 entire projection could be supported on $\ell$ coordinates.
-For instance, an equation forcing the first coordinate to zero
-would require correcting a whole standard Gaussian there.
-We can afford to shrink a few coordinates before projecting, since
-we only need a constant fraction of the coloring at endpoints.
+For instance, take the equation $v_1=0$. With $D=I$ we
+would have to correct a whole standard Gaussian in that coordinate.
+With $d_1=1/p$ and all other entries one, a correction of size
+$1/\sqrt p$ suffices with constant probability. Losing that one
+coordinate is cheap since we only need a constant fraction of
+the coloring at endpoints.
 
 Let $c_i$ be the columns of $C$ and $\beta=32\ell/p$. Minimize
 \[
@@ -380,6 +421,8 @@ $d_i^2 c_i^\top Z^{-1}c_i\le\beta$, with equality if $d_i<1$.
 Write the columns of $U=Z^{-1/2}CD^{1/2}$ as
 $\sqrt{\lambda_i}u_i$ for unit vectors $u_i$, ignoring zero columns.
 Then $UU^\top=I$, $d_i\lambda_i\le\beta$ and $\sum_i\lambda_i=\ell$.
+Here $\lambda_i=d_i c_i^\top Z^{-1}c_i$ is the $i$th diagonal
+of the projection $U^\top U$.
 Each shrunken coordinate has $\lambda_i\ge\beta$, so at most $p/32$
 shrink.
 
@@ -425,9 +468,17 @@ Since $Uh'=Ug$, this proves~\eqref{shift} with $h=D^{1/2}h'$.
 \Needspace{8\baselineskip}
 \section{Finishing the sparsification}\label{finish}
 
-Apply Lemma~\ref{abs} to the scaled price vectors, using $D=I$
-if there are no independent measurements. Multiply the resulting
-coloring by $D^{1/2}$. At least $7p/32-p/32=3p/16$ coordinates
+At each step discard zero weights, restrict the measurements
+to the remaining edges and recompute the partition. Apply
+Lemma~\ref{abs} to the closure of the selected price vectors
+$(a_ez_e)$ scaled by $D^{1/2}$ as in Section~\ref{eqsec}.
+For $LT=0$ use $D=I$. They are symmetric and still in the unit
+$\ell_1$ ball. We can take $h_0=O(n+k)=O(p)$ and
+$a_0=O(\sqrt{(n+k)/m})$. Thus the centering cost
+$\sqrt{h_0/p}$ also fits this bound.
+
+Multiply the resulting coloring by $D^{1/2}$. Since the diagonal
+is positive, this transfers both price bounds to the unscaled tests. At least $7p/32-p/32=3p/16$ coordinates
 remain at endpoints. Reverse the signs if needed to make at least
 half of these negative. Set the other, unselected coordinates to zero.
 Replace $a_e$ by $(1+c_e)a_e$ using this coloring. A constant
@@ -516,12 +567,19 @@ inequality yields
  \sum_j\norm{W_{:j}}_2\le br\sqrt r+\sqrt2\Delta=O(\eps br^2).
 \]
 Each column has sum at least $r$ by the singleton cut. If it has
-$s_j$ nonzeros, its norm is at least $r/\sqrt{s_j}$. Jensen's
-inequality now gives $\sum_j s_j=\Omega(br/\eps^2)$, as claimed.
+$s_j$ nonzeros, its norm is at least $r/\sqrt{s_j}$. Writing
+$\bar s$ for the mean over the $br$ columns, Jensen gives
+\[
+          \frac{r}{\sqrt{\bar s}}
+          \le\frac{1}{br}\sum_j\frac{r}{\sqrt{s_j}}
+          \le O(\eps r).
+\]
+Thus $\sum_j s_j=\Omega(br/\eps^2)$. By the choice of $b$ and
+$r=\Theta(\eps^{-2})$, this is $\Omega(\min\{n^2,k/\eps^2\})$.
 
 \section*{AI Methodology}
 At the author's request, OpenAI's GPT-6 developed the argument and
-wrote this paper. The proof uses the resistance partition of Peng,
+wrote and revised this paper. The proof uses the resistance partition of Peng,
 Sachdeva, Zhang and Zhao, the matrix small ball theorem of Akbas
 and Sra, and ideas from the work of Reis and Rothvoss on
 $\ell_1$ sparsification.

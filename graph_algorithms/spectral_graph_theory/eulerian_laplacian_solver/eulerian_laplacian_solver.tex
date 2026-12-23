@@ -72,19 +72,22 @@ This is why a large \emph{constant} $h$ suffices.
 \section{What one elimination step must do}
 
 Split the vertices into those to eliminate, $F$, and those to keep,
-$C$. Put $B=A_{FF}$ and let $K$ extend by zero from $F$. Let
-$R$ extend a terminal vector to a potential satisfying $(Rx)_C=x$
-and $(ARx)_F=0$. Define $P$ in the same way for $A^\top$.
-Why do we need two extensions? Suppose $Av=b$. We want to eliminate
-$v_F$ from the equation on $C$. In block form,
+$C$. Put $B=A_{FF}$ and let $K$ extend by zero from $F$.
+To pass a load $b$ down to the smaller system and recover the
+eliminated potentials on the way back, solve the first block of
+$Av=b$ for $v_F$ and substitute into the second.
 \[
  v_F=B^{-1}b_F-B^{-1}A_{FC}v_C,\qquad
  \underbrace{(A_{CC}-A_{CF}B^{-1}A_{FC})}_{S}v_C
              = b_C-A_{CF}B^{-1}b_F.
 \]
-Thus $R$ fills in the unknown potentials, while $P^\top$ transfers
-the known load. Interchanging them would reverse the arcs in one
-of these formulas. In particular,
+Read the left identity with $b_F=0$. It defines the extension
+$R$ by $(Rx)_C=x$ and $(ARx)_F=0$. The coefficient of $b_F$ in
+the right identity is $-A_{CF}B^{-1}$, whereas the coefficient
+of $v_C$ on the left is $-B^{-1}A_{FC}$. Thus to transfer loads we
+need $P^\top$, where $P$ is the extension for $A^\top$. Even
+when the two systems have the same symmetric part, interchanging
+these maps would reverse the wrong arcs. In particular,
 \[
  P^\top Av=S v_C,\qquad v=KB^{-1}(Av)_F+R v_C .
 \]
@@ -135,6 +138,13 @@ Prepare its solver recursively, aiming for relative error $1/16$.
 Stop directly on small graphs. Inside a block no other compression
 is required.
 
+One correction starts with a load $b_0$. At step $i$ save
+$(b_i)_{F_i}$ and pass $(P'_i)^\top b_i$ down as $b_{i+1}$.
+This is a zero-sum load since $P'_i$ preserves constants.
+Solve once with the prepared solver at level $h$. On the way back
+use the saved loads to fill in the eliminated coordinates. Thus we
+need the same maps on every correction but a new set of saved loads.
+
 Let $v$ be the exact solution at the start of the block.
 For $0\le i\le h$ let $v_i$ be its restriction to the vertices
 still present, $U_i=\sy A_i$, and
@@ -149,10 +159,13 @@ error at every level is a bound in this very same norm. We can pay
 the factor $8^h$ just once, after all the corrections.
 
 \paragraph{Passing the load down.}
-Start with $b_0=A_0v$. At each step set
-$b_{i+1}=(P'_i)^\top b_i$. The ideal load at level $i$ would be
-$A_i v_i$. Write $d_i=b_i-A_i v_i$. By duality in~\eqref{norm}
-and the error bound~\eqref{forward},
+The ideal load at level $i$ would be $A_i v_i$. For the error
+$d_i=b_i-A_i v_i$ we have
+\[
+ d_{i+1}=(P'_i)^\top d_i+
+          \big((P'_i)^\top A_i v_i-A_{i+1}v_{i+1}\big).
+\]
+By duality in~\eqref{norm} and the error bound~\eqref{forward},
 \[
  \N{d_{i+1}}_{U_{i+1}^{-1}}\le
  (1+4\tau)\N{d_i}_{U_i^{-1}}+10\tau X(v).
@@ -231,9 +244,11 @@ upper and inverse-polynomial lower bounds, using the elementary
 initial gap bound from a spanning tree.
 
 Before each sparsifier call remove arcs below $n^{-K}$ for
-a sufficiently large constant $K$. Restore balance by connecting
-each imbalanced vertex to one hub with two opposite arcs, one
+a sufficiently large constant $K$. Choose one hub. For every
+other imbalanced vertex add two opposite arcs to the hub, one
 of weight $n^{-K}$ and the other heavier by the required imbalance.
+Point the heavier arc toward the vertex if it has excess outflow.
+This also balances the hub because all imbalances sum to zero.
 The sum of positive imbalances is at most the removed weight.
 The operator norm of the change is at most twice the mass of
 removed and added arcs, hence negligible relative to the current
@@ -250,18 +265,25 @@ per query. The exponent in the count is below $0.51$, so the
 total remains linear. All arithmetic here is exact.
 
 
+\Needspace{12\baselineskip}
 \section{Choosing vertices and extending potentials}
 
 Delete loops. With $p$ vertices and $q$ arcs, consider only vertices
 incident to at most $4q/p$ arcs. At least half qualify. Mark each
 eligible vertex with probability $1/16$ independently. Writing
-$s_v$ for the indicator, the expected value of
+$s_v$ for its indicator, we have
 \[
- \sum_v s_v \left(1-4\sum_u s_u (W_{vu}+W_{uv})/D_{vv}\right)
+ \mathbb E\sum_v s_v \left(1-4\sum_u s_u (W_{vu}+W_{uv})/D_{vv}\right)
+ \ \ge\ \frac p2\cdot\frac1{16}\left(1-\frac{4\cdot2}{16}\right)
+ =\frac{p}{64}.
 \]
-is at least $p/64$. Fix the bits in turn to maximize conditional
-expectation, scanning incident arcs. Keep $\lceil p/64\rceil$
-vertices with positive contributions as $F$. Each has internal
+Indeed, the incoming and outgoing weights at $v$ each sum to
+$D_{vv}$. To evaluate a conditional expectation substitute the marking
+probability for each undecided bit. Every product uses distinct
+vertices. Fix each bit to the better of its two values, comparing
+only terms on its incident arcs and the bit's own linear term.
+Each positive contribution is at most one, so we can keep
+$\lceil p/64\rceil$ such vertices as $F$. Each has internal
 incoming and outgoing weight at most a quarter of its degree.
 
 In this section let $D_F$ denote the degree diagonal on $F$ and
@@ -304,9 +326,15 @@ bound with $\N u_{\sy S}$ on the right.
 
 Choose $20\cdot4^{-t}\le\tau$. The extension bounds and
 $(1-\tau)\sy S\preceq U_+\preceq(1+\tau)\sy S$ give~\eqref{norm}.
-Dualizing the bound for $K$ and summing the geometric series for
-$J$ gives~\eqref{pivot}. The tail of that series applied to
-$(Av)_F$, together with the extension error, gives~\eqref{back}.
+Dualizing the bound for $K$ gives
+$\N{b_F}_{D_F^{-1}}\le\sqrt{5/4}\N b_{U^{-1}}$. Summing the
+geometric series for $J$ now gives~\eqref{pivot}. For~\eqref{back}
+the error on $F$ is
+\[
+  -M^t B^{-1}(Av)_F + (R'-R)_Fv_C.
+\]
+Both terms have a factor $4^{-t}$ in $D_F$ norm, and the error
+vanishes on $C$.
 Finally
 \[
  (P')^\top Av-A_+v_C=(P'-P)^\top Av+(S-A_+)v_C.
@@ -319,23 +347,25 @@ $4\tau\N u_{\sy S}\N v_U$, proving~\eqref{forward}.
 
 \section{Finishing all walks in two more steps}
 
-To finish Lemma~\ref{local}, we need a sparse approximation of $S$.
-Keep all terminal-to-terminal arcs. Each arc from a terminal into
-$F$ starts a packet of its own weight, labeled by its source.
-Split packets proportionally to the outgoing arc weights until
-they return to terminals. Replacing each path by one arc between
-its endpoints gives $S$, by the series for $B^{-1}$.
-Exact walks may take arbitrarily many steps. Simply dropping
-the unfinished ones could upset the balance at the terminals.
+Each arc between terminals already belongs to the Schur
+complement $S$. For every arc entering $F$ from a terminal,
+start a packet of that arc's weight and remember the terminal.
+At each internal vertex divide the packet among outgoing arcs
+in proportion to their weights. When a piece reaches a terminal,
+join its remembered source directly to that terminal. Summing the
+series for $B^{-1}$ shows that these arcs complete $S$.
+
+How long do we wait? Some pieces may still be walking after any
+fixed number of steps. Dropping them can leave the mass sent by a
+terminal unmatched by returning mass. To end the walks early we
+must first account for the arrivals still owed.
 
 Let $d$ be the degree vector on $F$. Initial arrivals have mass
 $d-M^\top d$, so total visits are $d$ by telescoping.
-We want to finish with at most one more internal step followed by
-an exit. The difficulty is local. A vertex might have unused outgoing
-arcs but no packet waiting there. To put some mass at every vertex,
-hold back the same fraction of every initial packet. We choose this
-fraction to match the largest possible fraction still walking after
-$s$ steps.
+To finish in one internal step and one exit we need packets waiting
+wherever there are unused internal arcs. Hold back a fraction of
+each initial packet matching the largest possible fraction still
+walking after $s$ steps.
 
 Reserve a fraction $\gamma=4^{-s}$ of each initial packet and run
 the others for $s$ transitions or until exit. The outgoing weights
@@ -348,23 +378,26 @@ Indeed the mass already sent is the telescoping sum
 $(1-\gamma)\sum_{j=0}^{s-1}(M^\top)^j(d-M^\top d)$.
 Each outgoing arc at $v$ has the same fraction $r_v/d_v$ unused.
 
-Imagine that all the unused internal arcs have already delivered
-their packets. There would then be exactly $r_v$ units available
-at $v$, since its total incoming and outgoing weights agree.
-So the amount waiting \emph{now}, including the reserve, is
-$r_v-(M^\top r)_v$. Can we fill all the internal arcs from this
-mass alone? We have
+Of the $r_v$ units still to leave $v$, precisely $(M^\top r)_v$
+have yet to arrive along unused internal arcs, by balance.
+Can we fill those arcs from the waiting packets alone? We have
 \[
  (M^\top r)_v\le 2\gamma (M^\top d)_v
  \le\gamma d_v/2\le r_v/2,
 \]
 and the internal arcs leaving $v$ need at most $r_v/4$.
-Fill all those arcs simultaneously. Send the
-rest and all new arrivals directly to terminals using the remaining
-exit quotas. Both operations just match two lists
-of masses greedily. Every arc is used to exactly its original
-weight. In particular the shortcuts preserve both terminal margins
-if loops are counted.
+Fill those internal arcs simultaneously from the packets already
+waiting, keeping each packet's terminal of origin. Put the new
+arrivals in a separate list. If we used $a_v$ units to fill the arcs
+leaving $v$, the mass now available there is
+\[
+ \underbrace{r_v-(M^\top r)_v-a_v}_{\text{still waiting}}
+ +\underbrace{(M^\top r)_v}_{\text{new arrivals}}
+ = r_v-a_v .
+\]
+Send this exact exit quota to terminals. Both steps match packets
+to arc quotas greedily. Every arc is used to its full weight, so
+the shortcuts preserve both terminal margins if loops are counted.
 
 Why does a small reserve suffice for spectral accuracy?
 Extend test potentials $x,y$ by $R$. Write $E(x)$ for the sum
@@ -386,7 +419,9 @@ positions $i,j$ by $\sqrt{c_i c_j E(x)E(y)}$. For the initial
 arc take $c_1=1$. For the next $s$ positions take $1,1/4,1/16,\ldots$
 since $M^\top d\le d/4$. Reserved packets skip those positions.
 The two greedy completion steps use at most $2\gamma$ each.
-For exact continuation the bounds are $2\gamma,2\gamma/4,\ldots$.
+For exact continuation the waiting mass is at most $2\gamma d$.
+Each further internal transition multiplies this upper bound by
+$1/4$, giving $2\gamma,2\gamma/4,\ldots$ for the arc fractions.
 Thus the sum of $\sqrt{c_i}$ over the prefix is bounded by three
 and over either suffix by $2\sqrt{2\gamma}$. Pairs touching the
 suffix cost $O(\sqrt\gamma)\N x_{\sy S}\N y_{\sy S}$ in all.
@@ -403,6 +438,8 @@ $D_0$ and $\tau$ alone. This proves Lemma~\ref{local}.
 \section*{AI Methodology}
 At the author's request, OpenAI's GPT-6 developed the argument
 and wrote this paper.
+OpenAI Codex revised the presentation of the elimination maps and
+the return of unfinished walks.
 \bibliographystyle{alpha}
 \bibliography{references}
 \end{document}

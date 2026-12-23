@@ -34,10 +34,6 @@
 \hypersetup{pdftitle={Flow Sparsification and Oblivious Routing on Terminals},pdfauthor={Trevor Vaughn}}
 \begin{document}
 \maketitle
-\setlength{\abovedisplayskip}{7pt plus 2pt minus 2pt}
-\setlength{\belowdisplayskip}{7pt plus 2pt minus 2pt}
-\setlength{\abovedisplayshortskip}{0pt plus 2pt}
-\setlength{\belowdisplayshortskip}{4pt plus 2pt minus 1pt}
 
 Let $G=(V,E)$ be a connected loopless undirected multigraph with $n$ vertices, $m$ edges of positive capacity
 $u_e$, and a set $T$ of $k\ge2$ terminals. A terminal demand specifies a net outflow at each
@@ -96,16 +92,23 @@ $O(\log k)$ for routing~\cite{englert}.
 \Needspace{8\baselineskip}
 \section{Routing the edges of the sparsifier}
 
-Suppose we replace a region of a network by $H$. A commodity may enter and leave the region many
-times. Still, its restriction to the region has net outflow only on the interface, so we can replace
-all these flows at once if we include the interface and any demand vertices as terminals. We can
-even replace several edge-disjoint regions at once. We pay only the largest of their qualities.
+One use of a terminal sparsifier is to replace part of a larger
+network. Make its interface and any request endpoints inside it
+terminals. A path can enter and leave many times. Restrict each
+commodity to this region and take its net outflows there. These
+give one terminal demand per commodity. Replacing the restricted
+flows together costs the quality factor just once, even if we do
+this in several edge-disjoint regions.
 
-We use the tree method of R\"acke~\cite{racke} and its terminal version~\cite{englert}. We will
-build $H$ using the router. The proof of Theorem~\ref{th:router} starts in Section~\ref{sec:router}
-and can be read independently. Here we need one more property of the construction. Orient the edges
-arbitrarily, write $B$ for the vertex-by-edge incidence matrix, positive at the tail, and put
-$A=B\diag(u)$. A normalized flow $x$ carries demand $Ax$.
+We use the tree method of R\"acke~\cite{racke} and its terminal
+version~\cite{englert}. To build $H$ we will need to turn an edge
+whose endpoints might both be relays into a demand on terminals.
+Here is exactly what we use from the router. Its independent
+construction begins in Section~\ref{sec:router}.
+
+Orient the edges arbitrarily. Write $B$ for the vertex-by-edge
+incidence matrix, positive at the tail, and put $A=B\diag(u)$.
+A normalized flow $x$ carries demand $Ax$.
 
 \paragraph{The router on edge vectors.}
 The construction gives a matrix $P$ applicable in either direction in $\wt(m)$ time. It satisfies
@@ -169,7 +172,10 @@ vector $\ell^0$ satisfying
  \ell^0=\diag(u)^{-1}|P|\tr p,\qquad
  \sum_f u_f\ell^0_f\le\alpha,\qquad d(a,b)\le\dist_{\ell^0}(a,b).
 \]
-Here matrix absolute values are entrywise. Section~\ref{sec:average} explains how we obtain lengths
+Indeed $P_{ef}=u_f(g_e(i)-g_e(j))$ for an oriented edge $f=ij$.
+Summing the prices along a path and applying the triangle inequality
+for each $g_e$ gives the distance bound. Matrix absolute values are
+entrywise. Section~\ref{sec:average} explains how we obtain lengths
 $\ell\ge\ell^0$ of polynomial ratio with $\sum u_f\ell_f=O(\alpha)$, without forming $P$.
 
 \subsection{Keeping a cheap edge from being overloaded}
@@ -269,8 +275,13 @@ capacities and sum.
 At each scale process terminals in their random order, running a radius-limited Dijkstra search from
 each. Expand a vertex only when its distance strictly improves the best distance so far. An earlier
 source doing at least as well at a pruned vertex also does at least as well along any continuation.
-Record the first source reaching a vertex as its label. Each vertex is expanded at most as many
-times as there are decreasing records among the randomly ordered source distances. The expectation
+Keep two fields at a vertex. Its label is the first source to
+reach it and never changes at this scale. Its distance can still
+improve. For example, a later source arriving at distance three
+after a first arrival at five must expand the vertex again. It
+may be the first to cover a neighbor. Each vertex is expanded at
+most as many times as there are decreasing records among the
+randomly ordered source distances. The expectation
 is at most $\sum_{i\le k}1/i$, even with ties. This bounds the total number of edge scans. Prefix
 identifiers follow by sorting.
 \end{proof}
@@ -423,6 +434,12 @@ identity. Lemmas~\ref{lem:metric} and~\ref{lem:split} now give \eqref{eq:price}.
 
 \section{Averaging without listing the cliques}\label{sec:average}
 
+The tree depends on the prices. The next prices depend in turn on
+the loads of that tree's graph. We can discard the prices from a
+round once we have updated the edge weights, but we must keep the
+graph for the final average. This is where the factored form of the
+cliques saves space. In the algorithm below each graph edge keeps its
+original capacity $u_e$. Its changing weight is used only to set prices.
 \begin{algorithm}[H]
 \caption{Constructing the sparsifier}
 \begin{enumerate}
@@ -438,9 +455,9 @@ identity. Lemmas~\ref{lem:metric} and~\ref{lem:split} now give \eqref{eq:price}.
 \end{enumerate}
 \end{algorithm}
 
-To update prices we seem to need every terminal pair's load on every edge. We only need the
-\emph{sum} over pairs for each edge. There is a similar sum over edges in our formula for the
-lengths. Both can be estimated with matrix-vector products.
+To set the lengths we need sums of absolute values over edges.
+To update prices we need such sums over terminal pairs. We can
+estimate both with matrix-vector products.
 
 \paragraph{Estimating absolute row sums.} To estimate absolute row sums of a matrix given by a
 linear circuit, apply the circuit to $O(\log N)$ independent vectors of standard Cauchy entries.
@@ -472,16 +489,19 @@ independent copy $X'$,
 \[
           \E|X-\E X|\le\E|X-X'|\le2\E|X-\E X|.
 \]
-Apply this to $X=g_e(a)$ for $a\sim\mu_v$. The absolute row sums of $RM$ lie between $L_e(F)/2$ and
-$L_e(F)$. Doubling the upper sketches gives estimates
+Take $X=g_e(a)$ for $a\sim\mu_v$. This clique contributes
+$4(S_v-w_v)\E|X-X'|$ to the load on $e$, since the expectation
+counts each unordered pair twice. Its columns in $RM$ contribute
+$4(S_v-w_v)\E|X-\E X|$ to the absolute row sum. Thus the row
+sum lies between $L_e(F)/2$ and $L_e(F)$. Doubling the upper
+sketches gives estimates
 \[
                          L_e(F)\le z_e\le 4L_e(F).
 \]
 
 \paragraph{Averaging.}
-Start all edge weights at one. Normalize them to $p$, construct the priced graph $F$, estimate $z$
-and multiply each weight by $1+z_e/U_0$. Here $U_0$ is a common polylogarithmic upper bound for
-$z_e$, for example $32(W+1+2D)Q\alpha$ by the proof of \eqref{eq:ref}. In $r=\lceil
+Use a common polylogarithmic upper bound $U_0$ on $z_e$ in the
+weight update, for example $32(W+1+2D)Q\alpha$ by the proof of \eqref{eq:ref}. In $r=\lceil
 U_0\ln(2m)\rceil$ rounds the logarithm of the total weight increases by at most $\sum_i(p^{(i)})\tr
 z^{(i)}/U_0$. Since $\ln(1+x)\ge x/2$ for $0\le x\le 1$, each individual log weight increases by at
 least $\sum_i z_e^{(i)}/(2U_0)$. Thus
@@ -533,7 +553,9 @@ representative terminal. Use terminal $i$ for at most $\lfloor2h\mu_i\rfloor$ sl
 slots greedily, comparing the next integer count with $2h\mu_i$. This is possible since the
 allowances sum to at least $2h-s\ge h$. To connect terminals to slots, intersect consecutive
 intervals of lengths $\mu_i$ partitioning $[0,1)$ with $h$ equal subintervals. The overlap masses
-$x_{ia}$ have row sums $\mu_i$, column sums $1/h$ and $O(s)$ nonzeros. Add an edge of capacity
+$x_{ia}$ have row sums $\mu_i$, column sums $1/h$ and $O(s)$ nonzeros.
+A terminal may represent no slot at all and still send its entire
+mass through these overlaps. Add an edge of capacity
 $2x_{ia}$ between $i$ and the representative of slot $a$ for each positive overlap.
 
 Split the address bits into $t$ consecutive blocks of nearly equal sizes, allowing empty blocks. If
@@ -587,19 +609,25 @@ for the optimum congestion of a list of demands. We use fresh notation for the a
 this proof.
 
 \paragraph{Why should the bound depend on $k$?}
-Imagine routing one unit between the ends of an arbitrary edge. Now short all the terminals together
-and route the same unit again. Subtract the second flow from the first. Every relay sees identical
-net demand in the two experiments, so the difference is a flow between terminals. If the original
-request was already between terminals the second experiment sends nothing. Thus subtracting the
-second routing leaves every terminal request unchanged. The point of subtracting it will be to
-measure the variation of a function on just $k$ vertices.
+Route one unit from one endpoint of an edge to the other. What
+part of the routing can we see at the terminals? Short all terminals
+together and route the same request again. At a relay the net demands
+of the two routings coincide, including at a relay that is itself an
+endpoint. Their difference therefore has demand only on terminals.
+If both endpoints were terminals, shorting them left a zero request,
+so subtraction preserved the entire original routing. By linearity
+the same holds for every demand supported on the terminals.
+
+The gain will come from measuring the variation of a function on
+just these $k$ vertices. It matters that we subtract \emph{before}
+taking absolute values.
 
 The all-vertex electrical routing framework is due to Goranci et al.~\cite{routing}. We use the
 entropy proof of localization~\cite{entropy}, diffusion on the terminal Schur complement as
 in~\cite{ghmrs}, and the clipping and capacity doubling strategy of the graphLLM
 manuscript~\cite{graphllm}, which gives a $(2+o(1))\ln n$ bound for all vertices. We prove the
-estimates we use. We need to bound the absolute values \emph{after} subtracting the electrical flows
-and repair overloads without leaving net demand at a relay.
+estimates we use. In particular, even when we repair an overload
+we must leave every relay with zero net demand.
 
 \subsection{What to average}
 
@@ -671,12 +699,13 @@ For any positive conductances, $\norm{|H|}_{2\to2}\le 2\ln k$.
 \begin{proof}
 Since $|H|$ is symmetric and nonnegative it suffices by continuity to bound $w\tr|H|w$ for $w>0$
 with $\norm w_2=1$. Give each endpoint of an edge $e$ half its mass $w_e^2$, producing a vertex
-distribution $\nu$. Move that distribution onto the terminals by setting $\mu=J\tr\nu$. The reason
-for this choice is that
+distribution $\nu$. Move that distribution onto the terminals by setting $\mu=J\tr\nu$. This choice lets us normalize a pulse at the terminals but
+apply Cauchy--Schwarz on the edges. For $z=Jh$ we have
 \[
-              \nu\tr Jh=\mu\tr h.
+       \sum_{e=ij}w_e^2(z_i+z_j)/2=\nu\tr z=\mu\tr h.
 \]
-In particular, a density of mass one on the terminals has mass one when extended to the entire graph.
+The left side is exactly the factor we want to keep equal to one
+as the pulse spreads.
 
 Set $M=\diag(\mu)$. For each $a\in T$, start a unit of heat at $a$ and let its density evolve by
 \[
@@ -735,9 +764,13 @@ remaining relay demands. This gives
 \begin{equation}\label{eq:repair}
             C=Z\big[S_0+Q(I-S_0)Z\big].
 \end{equation}
-For $x\in X$, the vector inside the brackets applied to $x$ has demand $Ax$, so the outer $Z$ leaves
-it alone. On a circulation $x$, we have $Zx=x$, $S_0x=0$ and $Qx=0$. Thus $C$ satisfies all of
-\eqref{eq:admissible}.
+The two copies of $Z$ act on different vectors. To evaluate $Cx$,
+take the clipped answer $S_0x$ on the original input. Separately
+put $z=Zx$ and add the full-graph routing of the residual $z-S_0z$.
+Apply the outer $Z$ to the sum. For $x\in X$, $z=x$ and the sum
+already has demand $Ax$, so the last operation changes nothing.
+On a circulation $x$, we have $Zx=x$, $S_0x=0$ and $Qx=0$. Thus
+$C$ satisfies all of \eqref{eq:admissible}.
 
 Put $Y=P-S_0$. Without clipping, $ZP=P$ and $Q(I-P)Z=0$. Subtracting this unmodified expression from
 \eqref{eq:repair} gives
@@ -767,9 +800,16 @@ signed linear maps only. Use the response for the prices
 \[
  q=\frac{p+\delta b/B_0+\delta\one/m}{1+\delta\one\tr b/B_0+\delta}.
 \]
-The last term prevents very small prices. Each of the first two terms will pay for its own part of the bound.
-
-Choose $\tau=10B_0\Lambda/\delta^2$. This will make the cost of all repairs at most $\delta\Lambda$.
+The last term prevents very small prices. The other two give
+\[
+ p\le (1+2\delta)q,\qquad
+ b\le (1+2\delta)(B_0/\delta)q .
+\]
+Paying the second factor on every row would lose the leading
+constant. If we clip only above load $\tau/2$, we can charge the
+lost load to the squared load times $2/\tau$. This suggests taking
+$\tau$ of order $B_0\Lambda/\delta^2$ to keep the repair cost
+below $\delta\Lambda$. Take $\tau=10B_0\Lambda/\delta^2$.
 Estimate every row sum of $P$ from above within a factor two and shrink each row by the factor
 $\min(1,\tau/\widehat\rho_e)$, with factor one at zero. This gives $S_0$ with
 $\rho(S_0)\le\tau\one$. A row loses load only if it originally had more than $\tau/2$, so
@@ -820,8 +860,11 @@ stage to bring the bound back down. For example $K=32\ln N$ suffices throughout 
 explicit bound. Do this separately on $G$ and on $G/T$, ignoring loops and taking the zero router
 for a one-vertex graph. Then run the terminal construction once.
 
-A naive implementation would replicate all earlier stages for each summand of the next average.
-Instead use the fact that $Q,Z$ are fixed throughout one stage, so
+If we stored a copy of the old router in every round, the
+circuit would grow by a polylogarithmic \emph{factor} per stage.
+Once the prices have served to choose the clipped maps $S_0$,
+discard the price calculations. In the final average $Q,Z$ are
+fixed throughout the stage, so
 \[
               \bar C= Z\big[\bar S_0+Q(I-\bar S_0)Z\big].
 \]
@@ -848,8 +891,12 @@ is a contraction.
 Route the remaining physical demand exactly along a maximum-conductance spanning tree. In the $W$
 coordinates a tree row has entries of magnitude $\sqrt{c_j/c_e}$ for edges $j$ crossing the
 fundamental cut of $e$, zero otherwise. Each is at most one, so the tree operator has norm at most
-$m$. The residual is the divergence of the electrical error up to sign. The corrected operator thus
-differs from the exact one by at most $(1+m)\zeta$. It depends only on input divergence. Apply this
+$m$. Write $\Pi$ for the electrical projection, $\widehat\Pi$ for
+its approximation and $T_0$ for tree routing in these coordinates.
+We return $\widehat\Pi+T_0(I-\widehat\Pi)$. Since
+$T_0(I-\Pi)=0$, its error is
+$(I-T_0)(\widehat\Pi-\Pi)$, of norm at most $(1+m)\zeta$.
+Both terms in the returned flow depend only on input divergence. Apply this
 procedure to both graphs before subtracting. The difference still satisfies \eqref{eq:admissible}
 exactly. The perturbation $E$ of $H$ obeys
 \[
@@ -938,22 +985,31 @@ capacity. Keep zero and infinity separately. By induction the answer overestimat
 at most $(1+1/(2h))^h<2$ and has a feasible witness costing no more than the estimate. The ratio
 between the sum of tree capacities and the minimum positive capacity is polynomial, so there are
 only polylogarithmically many cost levels. For each pair of finite levels convolve their zero-one
-count indicators by ordinary fast polynomial multiplication. A positive coefficient certifies that
-count. Take the least rounded sum certified for each count. Coefficients have $O(\log N)$ bits. At
+count indicators by ordinary fast polynomial multiplication. A positive coefficient at $j$ certifies that some split of
+$j$ black leaves attains this pair of levels. Take the least
+rounded sum certified for each count. To recover a split, scan one
+input array at the chosen level and look up the complementary
+count in the other. Only the one count chosen by the parent needs
+such a scan. Coefficients have $O(\log N)$ bits. At
 equal depth the arrays cover disjoint sets of leaves up to the two colors, so their total lengths
-are $O(k)$. Scanning for the chosen splits during reconstruction costs near-linear work too.
+are $O(k)$ in both the forward computation and the reconstruction.
 
 \paragraph{Multicut.} Process the request paths in order of decreasing depth of their lowest common
 ancestor, as in the tree algorithm of Garg, Vazirani and Yannakakis~\cite{gvy}. If a path has no
 selected edge, increase its packing weight by the minimum residual capacity along it, then select
 all its tight edges. In reverse insertion order delete each selected edge whose removal leaves all
-paths hit. Each survivor is tight. Each path with positive packing weight has at most one survivor
-on either arm from its lowest common ancestor. Indeed, if two survive on one arm, consider the
-witness path preventing deletion of the deeper one. It misses all other edges selected at that
-moment, including every edge selected before the positive path was processed. Had the witness
-request been processed earlier, it would already have been hit by such an edge. Thus its request was
-processed no earlier. Its lowest common ancestor is no deeper, forcing it to use the shallower
-survivor too. This contradiction proves that the cost is at most twice the packing value. Explicit
+paths hit. Each survivor is tight. For a path $P$ with positive packing weight, all its surviving
+edges were selected when processing $P$ or later. Suppose two
+survive on one arm from its lowest common ancestor. When we tried
+to delete the deeper edge, some request path $P'$ had just this one
+selected edge. Every edge selected before processing $P$ was
+still present, by the reverse order. Hence $P'$ could not have
+been processed before $P$, since it would already have been hit.
+Its lowest common ancestor is therefore no deeper than that of $P$.
+From the deeper edge it must climb through the shallower survivor
+too, a contradiction. Thus each positive path pays for at most one
+tight edge on each arm. Summing the packing weights over surviving
+edges gives cost at most twice the packing value. Explicit
 path lists and counts of selected edges on each path suffice for near-linear work because all depths
 are polylogarithmic.
 
@@ -973,6 +1029,8 @@ problem, scanning the incident edges of all chosen witnesses costs $\wt(m)$ work
 At the author's request, OpenAI's GPT-6 developed the algorithms and proofs and wrote this paper.
 The oblivious routing algorithm adapts the method of the graphLLM manuscript~\cite{graphllm} to
 terminal demands.
+OpenAI Codex revised the explanation of terminal demands,
+averaging and the two electrical flows.
 
 \begingroup
 \raggedright
